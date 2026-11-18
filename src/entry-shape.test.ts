@@ -17,6 +17,14 @@ describe('entry shape', () => {
     expect(senseMarks(labels, regions, t)).toEqual(['British', 'mainly American', 'informal', 'humorous', 'figurative', 'computing']);
   });
 
+  it('names a country or a UN area the app has no variety for from its own lists, and leaves only an unknown tag as it came', () => {
+    const regions = [
+      { variety: 'en-IE', extent: 'only' }, { variety: 'es-419', extent: 'mainly' }, { variety: 'en-021', extent: 'only' },
+      { variety: 'en-ZZ', extent: 'only' }, { variety: 'it', extent: 'only' },
+    ];
+    expect(senseMarks(noLabels, regions, t)).toEqual(['Ireland', 'mainly Latin America', 'North America', 'en-ZZ', 'it']);
+  });
+
   it('shows a label this build does not know as it came', () => {
     expect(senseMarks({ ...noLabels, style: ['very_new'], domain: 'beekeeping' }, [], t)).toEqual(['very new', 'beekeeping']);
   });

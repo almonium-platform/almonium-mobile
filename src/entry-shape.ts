@@ -1,6 +1,7 @@
 import type { DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
 import { msg } from './i18n';
 import { languageVarieties } from './language-varieties';
+import { countryName } from './rights-report';
 
 /**
  * The lexicon's keys in the words the sheet prints. An entry says what a word is with closed sets of keys (a label
@@ -115,6 +116,12 @@ const PARTS_OF_SPEECH: Record<string, string> = {
   PART: msg('particle'), PRON: msg('pronoun'), PROPN: msg('proper noun'), SCONJ: msg('conjunction'), VERB: msg('verb'),
 };
 
+/** The UN M.49 areas a region may name besides a country; the backend's EntrySchema.UN_REGIONS lists the same. */
+const UN_AREAS: Record<string, string> = {
+  '419': msg('Latin America'), '029': msg('the Caribbean'), '005': msg('South America'), '013': msg('Central America'),
+  '021': msg('North America'), '150': msg('Europe'), '002': msg('Africa'), '142': msg('Asia'), '009': msg('Oceania'),
+};
+
 function named(table: Record<string, string> | undefined, key: string, t: Translate): string {
   const known = table?.[key];
   return known ? t(known) : key.replace(/_/g, ' ');
@@ -130,31 +137,33 @@ export function partOfSpeechLabel(partOfSpeech: string | null, t: Translate): st
   return known ? t(known) : partOfSpeech.toLowerCase();
 }
 
-/** "British" for en-GB; for a tag the product has no variety for, its country or UN area, else the tag. */
-export function varietyName(tag: string, t: Translate, locale = 'en'): string {
+/**
+ * "British" for en-GB; for a tag the product has no variety for, its country (en-IE, "Ireland") or UN area
+ * (es-419, "Latin America"). The names are the app's own, translated like the rest of its text: Hermes has no
+ * Intl.DisplayNames to ask. Only a tag that names neither stands as it came.
+ */
+export function varietyName(tag: string, t: Translate): string {
   const known = Object.values(languageVarieties).flat().find((variety) => variety.tag.toLowerCase() === tag.toLowerCase());
   if (known) return t(known.label);
-  const area = tag.split('-')[1];
-  try {
-    // Hermes ships Intl.DisplayNames on recent builds only; without it the tag stands.
-    return (area && new Intl.DisplayNames([locale], { type: 'region' }).of(area)) || tag;
-  } catch {
-    return tag;
-  }
+  const area = (tag.split('-')[1] ?? '').toUpperCase();
+  if (!area) return tag;
+  if (UN_AREAS[area]) return t(UN_AREAS[area]);
+  const country = countryName(area);
+  return country !== area ? country : tag;
 }
 
 /** Where a sense is used: "British", "mainly Latin America". */
-export function regionLabel(region: DiscoverRegion, t: Translate, locale?: string): string {
-  const place = varietyName(region.variety, t, locale);
+export function regionLabel(region: DiscoverRegion, t: Translate): string {
+  const place = varietyName(region.variety, t);
   return region.extent === 'mainly' ? t('mainly {place}', { place }) : place;
 }
 
 /** What kind of word a sense is, as the short marks beside it: where it is used first, then how, then its field. */
-export function senseMarks(labels: DiscoverLabels, regions: DiscoverRegion[], t: Translate, locale?: string): string[] {
+export function senseMarks(labels: DiscoverLabels, regions: DiscoverRegion[], t: Translate): string[] {
   const keys = [labels.formality, labels.politeness, ...labels.attitude, labels.time, ...labels.style, labels.normativity]
     .filter((key): key is string => !!key);
   return [
-    ...regions.map((region) => regionLabel(region, t, locale)),
+    ...regions.map((region) => regionLabel(region, t)),
     ...keys.map((key) => named(LABELS, key, t)),
     ...(labels.figurative ? [t('figurative')] : []),
     ...(labels.rare ? [t('rare')] : []),
@@ -268,9 +277,9 @@ export interface SenseFacts {
   note: string | null;
 }
 
-export function senseFacts(sense: DiscoverSense, language: string, t: Translate, locale?: string): SenseFacts {
+export function senseFacts(sense: DiscoverSense, language: string, t: Translate): SenseFacts {
   return {
-    marks: senseMarks(sense.labels, sense.regions, t, locale),
+    marks: senseMarks(sense.labels, sense.regions, t),
     grammar: grammarMarks(sense.grammar, language, t),
     note: text(sense.grammar.note),
   };

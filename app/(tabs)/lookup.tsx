@@ -39,7 +39,7 @@ import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@
 const lookupLanguageKey = 'almonium:lookup-language';
 
 export default function LookupScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
   const params = useLocalSearchParams<{ text?: string }>();
@@ -87,10 +87,10 @@ export default function LookupScreen() {
   // What each sense and each word says besides the meaning, in words, by its index.
   const facts = useMemo(
     () => ({
-      senses: new Map(lookup?.senses.map((sense) => [sense.index, senseFacts(sense, lookup.language, t, i18n.language)]) ?? []),
+      senses: new Map(lookup?.senses.map((sense) => [sense.index, senseFacts(sense, lookup.language, t)]) ?? []),
       lexemes: new Map(lookup?.lexemes.map((lexeme) => [lexeme.index, lexemeFacts(lexeme, lookup.language, t)]) ?? []),
     }),
-    [lookup, t, i18n.language],
+    [lookup, t],
   );
   /** "meaning 2", for a form or a relation that belongs to some senses only. */
   const onlyFor = (senses: number[]) =>
