@@ -5,6 +5,7 @@ import {
   normalizedLookupEntry,
   orderedPronunciations,
   parseDiscoverLookup,
+  senseMeanings,
   tokenizeSentence,
   type DiscoverPronunciation,
 } from './discover';
@@ -34,6 +35,40 @@ describe('parseDiscoverLookup', () => {
     senses: [{ index: 1, headword: 'house', partOfSpeech: 'noun', transcription: 'haʊs', translations: ['будинок'] }],
   };
 
+  it('reads the words behind the senses and what a sense is said with', () => {
+    const lookup = parseDiscoverLookup({
+      ...legacy,
+      senses: [{
+        index: 1, headword: 'Kraft', partOfSpeech: 'NOUN', translations: [], definition: 'körperliche Stärke', lexeme: 1,
+        labels: { formality: 'formal', style: ['official'], figurative: true }, regions: [{ variety: 'de-AT', extent: 'mainly' }],
+        grammar: { countability: 'Mass' }, frames: ['Kraft für etw. haben'], collocations: ['mit aller Kraft'], antonyms: ['Schwäche'],
+      }],
+      lexemes: [{
+        index: 1, lemma: 'Kraft', partOfSpeech: 'NOUN', grammar: { gender: 'Fem' },
+        forms: [{ form: 'Kräfte', features: { Number: 'Plur', Person: 3 }, senses: [1] }],
+        relations: [{ type: 'derived_from', lemma: 'kräftig', partOfSpeech: 'ADJ' }],
+      }],
+    });
+    const sense = lookup.senses[0];
+    expect(sense.lexeme).toBe(1);
+    expect(sense.labels).toMatchObject({ formality: 'formal', style: ['official'], figurative: true, rare: false, attitude: [] });
+    expect(sense.regions).toEqual([{ variety: 'de-AT', extent: 'mainly' }]);
+    expect([sense.frames, sense.collocations, sense.antonyms]).toEqual([['Kraft für etw. haben'], ['mit aller Kraft'], ['Schwäche']]);
+    expect(senseMeanings(sense)).toEqual(['körperliche Stärke']);
+    expect(lookup.lexemes[0].forms).toEqual([
+      { form: 'Kräfte', features: { Number: 'Plur', Person: '3' }, varieties: [], senses: [1], reading: null, note: null },
+    ]);
+    expect(lookup.lexemes[0].relations[0]).toEqual({ type: 'derived_from', lemma: 'kräftig', partOfSpeech: 'ADJ', senses: [] });
+  });
+
+  it('means its translations when a sense has them, and nothing when it has neither', () => {
+    const lookup = parseDiscoverLookup(legacy);
+    expect(senseMeanings(lookup.senses[0])).toEqual(['будинок']);
+    expect(lookup.lexemes).toEqual([]);
+    expect(lookup.senses[0].lexeme).toBeNull();
+    expect(senseMeanings(parseDiscoverLookup({ senses: [{ index: 1 }] }).senses[0])).toEqual([]);
+  });
+
   it('keeps a response without the lexicon fields working, with empty lists and nulls', () => {
     const lookup = parseDiscoverLookup(legacy);
     expect(lookup.entry).toBe('house');
@@ -50,6 +85,14 @@ describe('parseDiscoverLookup', () => {
         definition: null,
         cefr: null,
         examples: [],
+        lexeme: null,
+        labels: { formality: null, attitude: [], time: null, style: [], normativity: null, domain: null, politeness: null, figurative: false, rare: false },
+        regions: [],
+        grammar: {},
+        frames: [],
+        collocations: [],
+        antonyms: [],
+        standardAlternative: null,
       },
     ]);
   });
@@ -117,6 +160,7 @@ describe('parseDiscoverLookup', () => {
       frequency: null,
       pronunciations: [],
       senses: [],
+      lexemes: [],
     });
   });
 });

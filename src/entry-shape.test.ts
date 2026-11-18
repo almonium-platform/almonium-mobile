@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseDiscoverLookup, type DiscoverForm } from './discover';
+import { formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, senseMarks, type Translate } from './entry-shape';
+
+// The English text is the key, so the test's translator only fills the places.
+const t: Translate = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {}): DiscoverForm => ({
+  form: 'x', features, varieties: [], senses: [], reading: null, note: null, ...extra,
+});
+const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
+
+describe('entry shape', () => {
+  it('says where a sense is used first, then how, then its field', () => {
+    const labels = { ...noLabels, formality: 'informal', attitude: ['humorous'], domain: 'computing', figurative: true };
+    const regions = [{ variety: 'en-GB', extent: 'only' }, { variety: 'en-US', extent: 'mainly' }];
+    expect(senseMarks(labels, regions, t)).toEqual(['British', 'mainly American', 'informal', 'humorous', 'figurative', 'computing']);
+  });
+
+  it('shows a label this build does not know as it came', () => {
+    expect(senseMarks({ ...noLabels, style: ['very_new'], domain: 'beekeeping' }, [], t)).toEqual(['very new', 'beekeeping']);
+  });
+
+  it('gives a German noun its article and plural, and other languages the name of the gender', () => {
+    expect(grammarMarks({ gender: 'Fem', plural_class: '-¨e', countability: 'Both' }, 'DE', t))
+      .toEqual(['die', 'plural -¨e', 'countable or uncountable']);
+    expect(grammarMarks({ gender: 'Fem' }, 'FR', t)).toEqual(['feminine']);
+    expect(grammarMarks({ gender: 'Masc', by_variety: { 'de-AT': { gender: 'Neut' } } }, 'DE', t)).toEqual(['der', 'Austria: das']);
+  });
+
+  it('says "usually" for a value that holds for most uses, and names the auxiliary in the language’s own word', () => {
+    expect(grammarMarks({ position: 'Attr', mainly: ['position'] }, 'EN', t)).toEqual(['usually before a noun']);
+    expect(grammarMarks({ valency: 'Intr', auxiliary: 'be', irregular: true, separable: true, separable_prefix: 'auf' }, 'DE', t))
+      .toEqual(['intransitive', 'with sein', 'irregular', 'separable', 'prefix auf']);
+    expect(grammarMarks({ auxiliary: 'both' }, 'FR', t)).toEqual(['with avoir or être']);
+    expect(grammarMarks({ comparable: false, conjugation: '1', declension: 'weak', note: 'said of people' }, 'FR', t))
+      .toEqual(['not comparable', 'conjugation 1', 'weak declension']);
+  });
+
+  it('names a form by its features in the order a learner says them', () => {
+    expect(formLabel(form({ Case: 'Gen', Number: 'Sing' }), t)).toBe('genitive singular');
+    expect(formLabel(form({ Person: '3', Number: 'Sing', Tense: 'Pres' }), t)).toBe('3rd person singular present');
+    expect(formLabel(form({ Tense: 'Past', VerbForm: 'Part' }), t)).toBe('past participle');
+    expect(formLabel(form({ Tense: 'Past', VerbForm: 'Fin,Part' }), t)).toBe('past and past participle');
+    expect(formLabel(form({ Tense: 'Past', VerbForm: 'Part' }, { varieties: ['en-US'], note: 'in the passive' }), t))
+      .toBe('past participle, American, in the passive');
+    expect(formLabel(form({}), t)).toBe('');
+  });
+
+  it('heads a word by the lexicon’s tag in words and lets a provider’s own word through', () => {
+    expect(partOfSpeechLabel('NOUN', t)).toBe('noun');
+    expect(partOfSpeechLabel('Phrase', t)).toBe('phrase');
+    expect(partOfSpeechLabel(null, t)).toBe('');
+  });
+
+  it('gathers what holds for the whole word', () => {
+    const lexeme = parseDiscoverLookup({
+      lexemes: [{
+        index: 1, lemma: 'program', partOfSpeech: 'VERB', grammar: { note: 'also written program in computing' },
+        spellings: [{ text: 'program', varieties: ['en-US'] }, { text: 'programme', varieties: ['en-GB'] }],
+        forms: [{ form: 'programmed', features: { Tense: 'Past', VerbForm: 'Fin,Part' } }],
+        relations: [{ type: 'derived_from', lemma: 'program', partOfSpeech: 'NOUN', senses: [2] }],
+      }],
+    }).lexemes[0];
+    expect(lexemeFacts(lexeme, 'EN', t)).toEqual({
+      grammar: [],
+      note: 'also written program in computing',
+      spellings: [{ text: 'program', where: 'American' }, { text: 'programme', where: 'British' }],
+      forms: [{ form: 'programmed', label: 'past and past participle', senses: [] }],
+      relations: [{ label: 'from', lemma: 'program', partOfSpeech: 'noun', senses: [2] }],
+    });
+  });
+});

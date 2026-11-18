@@ -26,9 +26,11 @@ import {
   clipUri,
   normalizedLookupEntry,
   orderedPronunciations,
+  senseMeanings,
   tokenizeSentence,
   type DiscoverLookup,
 } from '@/src/discover';
+import { lexemeFacts, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -37,7 +39,7 @@ import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@
 const lookupLanguageKey = 'almonium:lookup-language';
 
 export default function LookupScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
   const params = useLocalSearchParams<{ text?: string }>();
@@ -82,6 +84,17 @@ export default function LookupScreen() {
     [lookup, learnerVariety],
   );
   const hasClip = pronunciations.some((item) => item.clipUrl);
+  // What each sense and each word says besides the meaning, in words, by its index.
+  const facts = useMemo(
+    () => ({
+      senses: new Map(lookup?.senses.map((sense) => [sense.index, senseFacts(sense, lookup.language, t, i18n.language)]) ?? []),
+      lexemes: new Map(lookup?.lexemes.map((lexeme) => [lexeme.index, lexemeFacts(lexeme, lookup.language, t)]) ?? []),
+    }),
+    [lookup, t, i18n.language],
+  );
+  /** "meaning 2", for a form or a relation that belongs to some senses only. */
+  const onlyFor = (senses: number[]) =>
+    senses.length ? t('{count, plural, one {meaning} other {meanings}} {numbers}', { count: senses.length, numbers: senses.join(', ') }) : '';
   const itemsQuery = useQuery({
     queryKey: ['cards', firebaseUser?.uid, language],
     queryFn: () => api.cards(language),
@@ -119,16 +132,18 @@ export default function LookupScreen() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!lookup || !selectedSense) return;
+      // A lexicon sense may have no translation yet: its definition is kept as the meaning then.
+      const meanings = senseMeanings(selectedSense);
       const draft = createCardDraft(
         selectedSense.headword || lookup.entry,
         lookup.language,
-        selectedSense.translations.join('\n'),
+        meanings.join('\n'),
         '',
         '',
       );
       if (lookup.sourceContext) draft.examples = [{ example: lookup.sourceContext }];
       draft.partOfSpeech = selectedSense.partOfSpeech || undefined;
-      draft.selectedSense = `${selectedSense.index}: ${selectedSense.translations.join(', ')}`;
+      draft.selectedSense = `${selectedSense.index}: ${meanings.join(', ')}`;
       draft.sourceContext = lookup.sourceContext || undefined;
       draft.learningIntents = produce ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];
       await api.createCard(draft);
@@ -271,7 +286,7 @@ export default function LookupScreen() {
               <View style={styles.entryCopy}>
                 <Text style={styles.entry}>{selectedSense?.headword || lookup.entry}</Text>
                 <Text style={styles.entryMeta}>
-                  {selectedSense?.partOfSpeech || t('word')}
+                  {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
                   {selectedSense?.transcription && !pronunciations.length ? ` · /${selectedSense.transcription}/` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
@@ -329,21 +344,82 @@ export default function LookupScreen() {
 
             <View style={styles.senses}>
               {lookup.senses.length ? (
-                lookup.senses.map((sense, index) => (
+                lookup.senses.map((sense, index) => {
+                  const said = facts.senses.get(sense.index);
+                  // A word is headed where its first sense stands: its part of speech, its grammar and what holds for all its senses.
+                  const word =
+                    sense.lexeme !== null && lookup.senses[index - 1]?.lexeme !== sense.lexeme
+                      ? lookup.lexemes.find((lexeme) => lexeme.index === sense.lexeme)
+                      : undefined;
+                  const wordFacts = word && facts.lexemes.get(word.index);
+                  const collocations = index === senseIndex ? sense.collocations : sense.collocations.slice(0, 3);
+                  return (
+                  <View key={`${sense.index}-${sense.headword}`}>
+                  {word && wordFacts && (
+                    <View style={[styles.word, index > 0 && styles.senseDivider]}>
+                      <Text style={styles.wordHead}>
+                        {word.lemma !== (selectedSense?.headword || lookup.entry) && <Text style={styles.wordLemma}>{word.lemma}  </Text>}
+                        <Text style={styles.wordPart}>{partOfSpeechLabel(word.partOfSpeech, t)}</Text>
+                        {wordFacts.grammar.map((mark) => ` · ${mark}`).join('')}
+                      </Text>
+                      {!!wordFacts.note && <Text style={styles.wordFact}>{wordFacts.note}</Text>}
+                      {wordFacts.spellings.length > 0 && (
+                        <Text style={styles.wordFact}>
+                          {t('Spelled')}{'  '}
+                          {wordFacts.spellings.map((spelling, at) => (
+                            <Text key={`${spelling.text}-${at}`}>
+                              {at > 0 && '  ·  '}
+                              <Text style={styles.wordForm}>{spelling.text}</Text>
+                              {spelling.where ? ` ${spelling.where}` : ''}
+                            </Text>
+                          ))}
+                        </Text>
+                      )}
+                      {wordFacts.forms.length > 0 && (
+                        <Text style={styles.wordFact}>
+                          {t('Forms')}{'  '}
+                          {wordFacts.forms.map((form, at) => (
+                            <Text key={`${form.form}-${at}`}>
+                              {at > 0 && '  ·  '}
+                              <Text style={styles.wordForm}>{form.form}</Text>
+                              {[form.label, onlyFor(form.senses)].filter(Boolean).map((part) => ` ${part}`).join(',')}
+                            </Text>
+                          ))}
+                        </Text>
+                      )}
+                      {wordFacts.relations.length > 0 && (
+                        <Text style={styles.wordFact}>
+                          {t('Related')}{'  '}
+                          {wordFacts.relations.map((relation, at) => (
+                            <Text key={`${relation.lemma}-${at}`}>
+                              {at > 0 && '  ·  '}
+                              {relation.label}{' '}
+                              <Text
+                                accessibilityRole="link"
+                                onPress={() => openWord(relation.lemma)}
+                                style={styles.wordLink}>
+                                {relation.lemma}
+                              </Text>
+                              {[relation.partOfSpeech, onlyFor(relation.senses)].filter(Boolean).map((part) => ` ${part}`).join(',')}
+                            </Text>
+                          ))}
+                        </Text>
+                      )}
+                    </View>
+                  )}
                   <Pressable
-                    key={`${sense.index}-${sense.headword}`}
                     onPress={() => {
                       setSenseIndex(index);
                       setSaved(false);
                     }}
-                    style={[styles.sense, index > 0 && styles.senseDivider]}>
+                    style={[styles.sense, index > 0 && !word && styles.senseDivider]}>
                     <Text style={[styles.senseNumber, index !== senseIndex && styles.senseNumberMuted]}>
                       {sense.index}
                     </Text>
                     <View style={styles.senseCopy}>
                       <View style={styles.meaningRow}>
                         <Text style={[styles.meaning, index !== senseIndex && styles.meaningMuted]}>
-                          {sense.translations.join(', ') || t('Meaning not supplied')}
+                          {sense.translations.join(', ') || sense.definition || t('Meaning not supplied')}
                         </Text>
                         {!!sense.cefr && (
                           <View style={styles.cefr}>
@@ -351,11 +427,19 @@ export default function LookupScreen() {
                           </View>
                         )}
                       </View>
-                      {!!sense.definition && (
+                      {said && (said.marks.length > 0 || said.grammar.length > 0) && (
+                        <Text style={styles.marks}>
+                          <Text style={styles.mark}>{said.marks.join(' · ')}</Text>
+                          {said.marks.length > 0 && said.grammar.length > 0 && ' · '}
+                          {said.grammar.join(' · ')}
+                        </Text>
+                      )}
+                      {!!sense.definition && sense.translations.length > 0 && (
                         <Text style={[styles.definition, index !== senseIndex && styles.definitionMuted]}>
                           {sense.definition}
                         </Text>
                       )}
+                      {!!said?.note && <Text style={styles.saidWith}>{said.note}</Text>}
                       {index === senseIndex && lookup.sourceContext && (
                         <Text style={styles.context}>“{lookup.sourceContext}”</Text>
                       )}
@@ -368,6 +452,41 @@ export default function LookupScreen() {
                             )}
                           </View>
                         ))}
+                      {sense.frames.length > 0 && (
+                        <Text style={styles.saidWith}>
+                          {t('Pattern')}{'  '}
+                          <Text style={styles.frame}>{sense.frames.join('  ·  ')}</Text>
+                        </Text>
+                      )}
+                      {collocations.length > 0 && (
+                        <Text style={styles.saidWith}>
+                          {t('Often')}{'  '}
+                          <Text style={styles.collocation}>{collocations.join('  ·  ')}</Text>
+                          {collocations.length < sense.collocations.length && `  +${sense.collocations.length - collocations.length}`}
+                        </Text>
+                      )}
+                      {sense.antonyms.length > 0 && (
+                        <Text style={styles.saidWith}>
+                          {t('Opposite')}{'  '}
+                          {sense.antonyms.map((antonym, at) => (
+                            <Text key={antonym}>
+                              {at > 0 && '  ·  '}
+                              <Text accessibilityRole="link" onPress={() => openWord(antonym)} style={styles.wordLink}>{antonym}</Text>
+                            </Text>
+                          ))}
+                        </Text>
+                      )}
+                      {!!sense.standardAlternative && (
+                        <Text style={styles.saidWith}>
+                          {t('Standard word')}{'  '}
+                          <Text
+                            accessibilityRole="link"
+                            onPress={() => openWord(sense.standardAlternative!)}
+                            style={styles.wordLink}>
+                            {sense.standardAlternative}
+                          </Text>
+                        </Text>
+                      )}
                     </View>
                     <Ionicons
                       name={index === senseIndex ? 'checkmark-circle' : 'ellipse-outline'}
@@ -375,7 +494,9 @@ export default function LookupScreen() {
                       color={index === senseIndex ? colors.primary : colors.border}
                     />
                   </Pressable>
-                ))
+                  </View>
+                  );
+                })
               ) : (
                 <Text style={styles.subhead}>{t('No structured dictionary sense is available yet.')}</Text>
               )}
@@ -393,7 +514,7 @@ export default function LookupScreen() {
               </Pressable>
             </View>
             <Button
-              disabled={!selectedSense?.translations.length || saveMutation.isPending || saved}
+              disabled={!senseMeanings(selectedSense).length || saveMutation.isPending || saved}
               onPress={keepWord}>
               {saved ? t('Kept') : saveMutation.isPending ? t('Keeping…') : t('Keep this word')}
             </Button>
@@ -486,6 +607,19 @@ const useStyles = createThemedStyles((colors) => ({
   cefrText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 0.5 },
   definition: { color: colors.ink, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   definitionMuted: { color: colors.metadata },
+  // A word's heading over its senses: its part of speech and grammar, then what holds for all its senses.
+  word: { gap: 3, paddingTop: 12, paddingLeft: 29 },
+  wordHead: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 19 },
+  wordLemma: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  wordPart: { color: colors.raspberry, fontFamily: fonts.serifRegular, fontSize: 14, fontStyle: 'italic' },
+  wordFact: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 20 },
+  wordForm: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
+  wordLink: { color: colors.primary, fontFamily: fonts.serifRegular, fontSize: 14 },
+  marks: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  mark: { color: colors.raspberry, fontStyle: 'italic' },
+  saidWith: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 20 },
+  frame: { color: colors.ink, fontFamily: fonts.sans, fontSize: 13 },
+  collocation: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
   example: { gap: 2 },
   exampleTranslation: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19 },
   context: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },

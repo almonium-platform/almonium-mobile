@@ -31,7 +31,8 @@ import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
-import { normalizedLookupEntry } from '@/src/discover';
+import { normalizedLookupEntry, senseMeanings } from '@/src/discover';
+import { partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -682,16 +683,18 @@ export default function ReaderScreen() {
   async function keepSelectedWord() {
     const lookup = selectionQuery.data;
     const sense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
-    if (!lookup || !sense?.translations.length || savingWord) return;
+    // A lexicon sense may have no translation yet: its definition is kept as the meaning then.
+    const meanings = senseMeanings(sense);
+    if (!lookup || !sense || !meanings.length || savingWord) return;
     if (!profile?.premium && (itemsQuery.data?.length ?? 0) >= freeSavedItemLimit) {
       closeWords();
       setPaywallContext('item-cap');
       return;
     }
-    const draft = createCardDraft(sense.headword || lookup.entry, lookup.language, sense.translations.join('\n'), '', '');
+    const draft = createCardDraft(sense.headword || lookup.entry, lookup.language, meanings.join('\n'), '', '');
     if (lookup.sourceContext) draft.examples = [{ example: lookup.sourceContext }];
     draft.partOfSpeech = sense.partOfSpeech || undefined;
-    draft.selectedSense = `${sense.index}: ${sense.translations.join(', ')}`;
+    draft.selectedSense = `${sense.index}: ${meanings.join(', ')}`;
     draft.sourceContext = lookup.sourceContext || undefined;
     draft.learningIntents = produceSelected ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];
     setSavingWord(true);
@@ -753,7 +756,7 @@ export default function ReaderScreen() {
               <View style={styles.sheetHeadingCopy}>
                 <Text style={styles.sheetEntry}>{selectedSense?.headword || lookup.entry}</Text>
                 <Text style={styles.sheetMeta}>
-                  {selectedSense?.partOfSpeech || t('word')}
+                  {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
                   {selectedSense?.transcription ? ` · /${selectedSense.transcription}/` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
@@ -783,8 +786,11 @@ export default function ReaderScreen() {
                       <Text style={[styles.senseIndex, !selected && styles.senseIndexMuted]}>{sense.index}</Text>
                       <View style={styles.definitionCopy}>
                         <Text style={[styles.definitionText, !selected && styles.definitionMuted]}>
-                          {sense.translations.join(', ') || t('Meaning not supplied')}
+                          {senseMeanings(sense).join(', ') || t('Meaning not supplied')}
                         </Text>
+                        {senseMarks(sense.labels, sense.regions, t).length > 0 && (
+                          <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
+                        )}
                         {selected && !!lookup.sourceContext && <Text style={styles.sourceContext}>„{lookup.sourceContext}“</Text>}
                       </View>
                     </Pressable>
@@ -797,12 +803,12 @@ export default function ReaderScreen() {
             {guest ? (
               <>
                 <Button onPress={() => askAccount({ kind: 'save', word: selectedSense?.headword || lookup.entry, book: bookTitle },
-                  selectedSense?.translations.length ? () => void keepSelectedWord() : undefined)}>
-                  {selectedSense?.translations.length ? t('Save to review — free account') : t('Write a meaning — free account')}
+                  senseMeanings(selectedSense).length ? () => void keepSelectedWord() : undefined)}>
+                  {senseMeanings(selectedSense).length ? t('Save to review — free account') : t('Write a meaning — free account')}
                 </Button>
                 <Text style={styles.capLine}>
                   {t('Keep 100 words, no card required.')}{' '}
-                  <Text onPress={() => askAccount({ kind: 'signin' }, selectedSense?.translations.length ? () => void keepSelectedWord() : undefined)} style={styles.capLink}>{t('Sign in')}</Text>
+                  <Text onPress={() => askAccount({ kind: 'signin' }, senseMeanings(selectedSense).length ? () => void keepSelectedWord() : undefined)} style={styles.capLink}>{t('Sign in')}</Text>
                 </Text>
               </>
             ) : (
@@ -818,7 +824,7 @@ export default function ReaderScreen() {
                 <Text style={produceSelected ? styles.sheetIntentActiveText : styles.sheetIntentText}>{t('Say it too')}</Text>
               </Pressable>
             </View>
-            <Button disabled={savingWord || wordSaved || !selectedSense?.translations.length} onPress={() => void keepSelectedWord()}>
+            <Button disabled={savingWord || wordSaved || !senseMeanings(selectedSense).length} onPress={() => void keepSelectedWord()}>
               {wordSaved ? t('Kept') : savingWord ? t('Keeping…') : t('Keep this word')}
             </Button>
             {!!wordSaveError && <Text style={styles.sheetError}>{wordSaveError}</Text>}
@@ -1397,6 +1403,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   definitionCopy: { flex: 1, gap: 7 },
   definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },
+  senseMarks: { color: colors.raspberry, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
   sheetIntents: { flexDirection: 'row', gap: 8 },
   sheetIntentActive: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.accentSoft },

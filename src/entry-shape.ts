@@ -1,0 +1,277 @@
+import type { DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
+import { msg } from './i18n';
+import { languageVarieties } from './language-varieties';
+
+/**
+ * The lexicon's keys in the words the sheet prints. An entry says what a word is with closed sets of keys (a label
+ * "informal", a grammar value "Mass", a form's feature "Plur"); this file is the one place they become text. A key
+ * this build does not know is shown as it came, so a new label reads plainly before it is named here. Keep the
+ * wording aligned with the web client's `entry-shape.ts`.
+ */
+
+/** `t` of react-i18next or of `src/i18n`: the English text is the key. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+const LABELS: Record<string, string> = {
+  formal: msg('formal'), informal: msg('informal'), slang: msg('slang'),
+  derogatory: msg('derogatory'), offensive: msg('offensive'), vulgar: msg('vulgar'), humorous: msg('humorous'),
+  ironic: msg('ironic'), euphemistic: msg('euphemistic'), endearing: msg('endearing'), disapproving: msg('disapproving'),
+  dated: msg('dated'), archaic: msg('archaic'), historical: msg('historical'),
+  literary: msg('literary'), poetic: msg('poetic'), elevated: msg('elevated'), official: msg('official'),
+  nonstandard: msg('nonstandard'), proscribed: msg('often considered wrong'),
+  familiar: msg('familiar'), polite: msg('polite'), honorific: msg('honorific'), humble: msg('humble'),
+};
+
+const DOMAINS: Record<string, string> = {
+  agriculture: msg('agriculture'), anatomy: msg('anatomy'), architecture: msg('architecture'), art: msg('art'),
+  astronomy: msg('astronomy'), aviation: msg('aviation'), biology: msg('biology'), botany: msg('botany'),
+  chemistry: msg('chemistry'), computing: msg('computing'), cooking: msg('cooking'), economics: msg('economics'),
+  education: msg('education'), electricity: msg('electricity'), finance: msg('finance'), fishing: msg('fishing'),
+  geography: msg('geography'), geology: msg('geology'), grammar: msg('grammar'), history: msg('history'),
+  hunting: msg('hunting'), law: msg('law'), linguistics: msg('linguistics'), literature: msg('literature'),
+  mathematics: msg('mathematics'), medicine: msg('medicine'), military: msg('military'), music: msg('music'),
+  mythology: msg('mythology'), nautical: msg('nautical'), philosophy: msg('philosophy'), photography: msg('photography'),
+  physics: msg('physics'), politics: msg('politics'), psychology: msg('psychology'), religion: msg('religion'),
+  sport: msg('sport'), technology: msg('technology'), theatre: msg('theatre'), transport: msg('transport'),
+  zoology: msg('zoology'),
+};
+
+/** A grammar value in words, by key; a value under `mainly` is said with "usually" in front. */
+const GRAMMAR: Record<string, Record<string, string>> = {
+  countability: { Count: msg('countable'), Mass: msg('uncountable'), Both: msg('countable or uncountable') },
+  valency: {
+    Tr: msg('transitive'), Intr: msg('intransitive'), Both: msg('transitive or intransitive'),
+    Refl: msg('reflexive'), Impers: msg('impersonal'),
+  },
+  number: { Sing: msg('singular only'), Plur: msg('plural only') },
+  position: { Attr: msg('only before a noun'), Pred: msg('not before a noun') },
+  aspect: { Imp: msg('imperfective'), Perf: msg('perfective') },
+  animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
+  gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter'), Com: msg('common gender') },
+};
+
+const MAINLY: Record<string, Record<string, string>> = {
+  countability: { Count: msg('usually countable'), Mass: msg('usually uncountable') },
+  valency: { Tr: msg('usually transitive'), Intr: msg('usually intransitive') },
+  number: { Sing: msg('usually singular'), Plur: msg('usually plural') },
+  position: { Attr: msg('usually before a noun'), Pred: msg('usually not before a noun') },
+};
+
+/** A grammar key that is true or false, in words: [when true, when false]; an empty word says nothing. */
+const FLAGS: Record<string, [string, string]> = {
+  irregular: [msg('irregular'), ''],
+  reflexive: [msg('reflexive'), ''],
+  separable: [msg('separable'), msg('inseparable')],
+  invariable: [msg('never changes its form'), ''],
+  comparable: ['', msg('not comparable')],
+  h_aspire: [msg('h aspiré'), ''],
+  suru: [msg('makes a verb with する'), ''],
+};
+
+/** The perfect auxiliary in the language's own word: a German verb takes "sein", a French one "être". */
+const AUXILIARIES: Record<string, { have: string; be: string }> = {
+  DE: { have: 'haben', be: 'sein' }, FR: { have: 'avoir', be: 'être' }, IT: { have: 'avere', be: 'essere' },
+  PT: { have: 'ter', be: 'ser' }, ES: { have: 'haber', be: 'ser' }, NL: { have: 'hebben', be: 'zijn' },
+};
+
+const GERMAN_ARTICLES: Record<string, string> = { Masc: 'der', Fem: 'die', Neut: 'das' };
+
+const FEATURES: Record<string, Record<string, string>> = {
+  Number: { Sing: msg('singular'), Plur: msg('plural'), Dual: msg('dual') },
+  Case: {
+    Nom: msg('nominative'), Gen: msg('genitive'), Dat: msg('dative'), Acc: msg('accusative'),
+    Ins: msg('instrumental'), Loc: msg('locative'), Voc: msg('vocative'),
+  },
+  Gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter') },
+  Degree: { Cmp: msg('comparative'), Sup: msg('superlative') },
+  Mood: { Sub: msg('subjunctive'), Imp: msg('imperative'), Cnd: msg('conditional') },
+  Tense: { Past: msg('past'), Pres: msg('present'), Fut: msg('future'), Imp: msg('imperfect'), Pqp: msg('pluperfect') },
+  Person: { 1: msg('1st person'), 2: msg('2nd person'), 3: msg('3rd person') },
+  Polite: { Infm: msg('informal'), Form: msg('polite'), Elev: msg('honorific'), Humb: msg('humble') },
+};
+
+/** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
+const FEATURE_ORDER = ['Person', 'Gender', 'Case', 'Number', 'Degree', 'Mood', 'Tense', 'Polite'];
+
+const RELATIONS: Record<string, string> = {
+  derived_from: msg('from'),
+  diminutive_of: msg('diminutive of'),
+  augmentative_of: msg('augmentative of'),
+  endearing_of: msg('endearing form of'),
+  feminine_of: msg('feminine of'),
+  agent_noun_of: msg('the one who does it:'),
+  verbal_noun_of: msg('noun of the verb'),
+  abstract_noun_of: msg('abstract noun of'),
+  adjective_of: msg('adjective of'),
+  adverb_of: msg('adverb of'),
+  aspect_partner: msg('aspect partner'),
+  confusable: msg('not to be confused with'),
+};
+
+/** Universal part-of-speech tags as the sheet heads its words; a provider's own word ("noun") passes through. */
+const PARTS_OF_SPEECH: Record<string, string> = {
+  ADJ: msg('adjective'), ADP: msg('preposition'), ADV: msg('adverb'), AUX: msg('auxiliary verb'), CCONJ: msg('conjunction'),
+  CONJ: msg('conjunction'), DET: msg('determiner'), INTJ: msg('interjection'), NOUN: msg('noun'), NUM: msg('numeral'),
+  PART: msg('particle'), PRON: msg('pronoun'), PROPN: msg('proper noun'), SCONJ: msg('conjunction'), VERB: msg('verb'),
+};
+
+function named(table: Record<string, string> | undefined, key: string, t: Translate): string {
+  const known = table?.[key];
+  return known ? t(known) : key.replace(/_/g, ' ');
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null;
+}
+
+export function partOfSpeechLabel(partOfSpeech: string | null, t: Translate): string {
+  if (!partOfSpeech) return '';
+  const known = PARTS_OF_SPEECH[partOfSpeech.toUpperCase()];
+  return known ? t(known) : partOfSpeech.toLowerCase();
+}
+
+/** "British" for en-GB; for a tag the product has no variety for, its country or UN area, else the tag. */
+export function varietyName(tag: string, t: Translate, locale = 'en'): string {
+  const known = Object.values(languageVarieties).flat().find((variety) => variety.tag.toLowerCase() === tag.toLowerCase());
+  if (known) return t(known.label);
+  const area = tag.split('-')[1];
+  try {
+    // Hermes ships Intl.DisplayNames on recent builds only; without it the tag stands.
+    return (area && new Intl.DisplayNames([locale], { type: 'region' }).of(area)) || tag;
+  } catch {
+    return tag;
+  }
+}
+
+/** Where a sense is used: "British", "mainly Latin America". */
+export function regionLabel(region: DiscoverRegion, t: Translate, locale?: string): string {
+  const place = varietyName(region.variety, t, locale);
+  return region.extent === 'mainly' ? t('mainly {place}', { place }) : place;
+}
+
+/** What kind of word a sense is, as the short marks beside it: where it is used first, then how, then its field. */
+export function senseMarks(labels: DiscoverLabels, regions: DiscoverRegion[], t: Translate, locale?: string): string[] {
+  const keys = [labels.formality, labels.politeness, ...labels.attitude, labels.time, ...labels.style, labels.normativity]
+    .filter((key): key is string => !!key);
+  return [
+    ...regions.map((region) => regionLabel(region, t, locale)),
+    ...keys.map((key) => named(LABELS, key, t)),
+    ...(labels.figurative ? [t('figurative')] : []),
+    ...(labels.rare ? [t('rare')] : []),
+    ...(labels.domain ? [named(DOMAINS, labels.domain, t)] : []),
+  ];
+}
+
+/**
+ * Grammar in words, in the order a dictionary gives it. `language` is the entry's code in capitals: it picks the
+ * auxiliary's own word, and for German the article in place of the gender's name.
+ */
+export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Translate): string[] {
+  const mainly: unknown[] = Array.isArray(grammar.mainly) ? grammar.mainly : [];
+  const marks: string[] = [];
+  const gender = text(grammar.gender);
+  if (gender) marks.push(language === 'DE' && GERMAN_ARTICLES[gender] ? GERMAN_ARTICLES[gender] : named(GRAMMAR.gender, gender, t));
+  const plural = text(grammar.plural_class);
+  if (plural) marks.push(t('plural {ending}', { ending: plural }));
+  for (const key of ['countability', 'number', 'valency', 'position', 'aspect', 'animacy']) {
+    const value = text(grammar[key]);
+    if (!value) continue;
+    const usually = mainly.includes(key) ? MAINLY[key]?.[value] : undefined;
+    marks.push(usually ? t(usually) : named(GRAMMAR[key], value, t));
+  }
+  const auxiliary = text(grammar.auxiliary);
+  if (auxiliary) {
+    const words = AUXILIARIES[language];
+    const verb = !words
+      ? auxiliary
+      : auxiliary === 'both'
+        ? t('{have} or {be}', { have: words.have, be: words.be })
+        : auxiliary === 'be' ? words.be : words.have;
+    marks.push(t('with {auxiliary}', { auxiliary: verb }));
+  }
+  for (const [key, [yes, no]] of Object.entries(FLAGS)) {
+    if (typeof grammar[key] !== 'boolean') continue;
+    const word = grammar[key] ? yes : no;
+    if (word) marks.push(t(word));
+  }
+  const prefix = text(grammar.separable_prefix);
+  if (prefix) marks.push(t('prefix {prefix}', { prefix }));
+  for (const key of ['conjugation', 'declension']) {
+    const value = text(grammar[key]);
+    if (!value) continue;
+    const kind = key === 'conjugation' ? t('conjugation') : t('declension');
+    marks.push(/^\d$/.test(value) ? `${kind} ${value}` : `${value} ${kind}`);
+  }
+  const byVariety = grammar.by_variety;
+  if (byVariety && typeof byVariety === 'object') {
+    for (const [variety, own] of Object.entries(byVariety as Record<string, DiscoverGrammar>)) {
+      const differing = grammarMarks(own, language, t);
+      if (differing.length) marks.push(`${varietyName(variety, t)}: ${differing.join(', ')}`);
+    }
+  }
+  return marks;
+}
+
+/** What a form is: "plural", "past participle", "3rd person singular present"; empty when its features say nothing. */
+export function formLabel(form: DiscoverForm, t: Translate): string {
+  const { features } = form;
+  const words = FEATURE_ORDER.filter((name) => features[name])
+    .map((name) => features[name].split(',').map((value) => named(FEATURES[name], value, t)).join(' / '));
+  const verbForms = (features.VerbForm ?? '').split(',');
+  if (verbForms.includes('Part')) {
+    const participle = features.Tense === 'Past' ? t('past participle') : features.Tense === 'Pres' ? t('present participle') : t('participle');
+    const tense = features.Tense ? words.indexOf(named(FEATURES.Tense, features.Tense, t)) : -1;
+    // "Fin,Part" is one form doing both jobs: "past and past participle".
+    if (tense >= 0) {
+      words.splice(tense, 1, verbForms.includes('Fin') ? t('{tense} and {participle}', { tense: words[tense], participle }) : participle);
+    } else words.push(participle);
+  } else if (verbForms.includes('Inf')) words.push(t('infinitive'));
+  else if (verbForms.includes('Ger')) words.push(t('gerund'));
+  return [words.join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
+}
+
+/** What the sheet prints under a word's part of speech. */
+export interface LexemeFacts {
+  /** "die · plural -¨e · countable or uncountable". */
+  grammar: string[];
+  note: string | null;
+  /** Each spelling with who writes it so: "colour" (British, Australian). */
+  spellings: { text: string; where: string }[];
+  forms: { form: string; label: string; senses: number[] }[];
+  relations: { label: string; lemma: string; partOfSpeech: string; senses: number[] }[];
+}
+
+export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Translate): LexemeFacts {
+  return {
+    grammar: grammarMarks(lexeme.grammar, language, t),
+    note: text(lexeme.grammar.note),
+    spellings: lexeme.spellings.map((spelling) => ({
+      text: spelling.text,
+      where: [...spelling.varieties.map((variety) => varietyName(variety, t)), ...(spelling.preReform ? [t('before the spelling reform')] : [])].join(', '),
+    })),
+    forms: lexeme.forms.map((form) => ({ form: form.reading ?? form.form, label: formLabel(form, t), senses: form.senses })),
+    relations: lexeme.relations.map((relation) => ({
+      label: named(RELATIONS, relation.type, t),
+      lemma: relation.lemma,
+      partOfSpeech: partOfSpeechLabel(relation.partOfSpeech, t),
+      senses: relation.senses,
+    })),
+  };
+}
+
+/** What the sheet prints on a sense besides its meaning and example. */
+export interface SenseFacts {
+  /** Where and how it is used, and its field: "British", "informal", "computing". */
+  marks: string[];
+  /** Its grammar where it differs from the word's: "uncountable", "usually plural". */
+  grammar: string[];
+  note: string | null;
+}
+
+export function senseFacts(sense: DiscoverSense, language: string, t: Translate, locale?: string): SenseFacts {
+  return {
+    marks: senseMarks(sense.labels, sense.regions, t, locale),
+    grammar: grammarMarks(sense.grammar, language, t),
+    note: text(sense.grammar.note),
+  };
+}

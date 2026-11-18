@@ -19,6 +19,28 @@ export interface DiscoverExample {
   translation: string | null;
 }
 
+/** What kind of word a sense is, each axis by itself; the lexicon's own keys, absent ones null, empty or false. */
+export interface DiscoverLabels {
+  formality: string | null;
+  attitude: string[];
+  time: string | null;
+  style: string[];
+  normativity: string | null;
+  domain: string | null;
+  politeness: string | null;
+  figurative: boolean;
+  rare: boolean;
+}
+
+/** The language with a country (en-GB) or a UN area (es-419), and whether the sense is used only or mainly there. */
+export interface DiscoverRegion {
+  variety: string;
+  extent: string;
+}
+
+/** Grammar as the lexicon writes it: gender "Fem", countability "Mass", irregular true, mainly ["position"]. */
+export type DiscoverGrammar = Record<string, unknown>;
+
 export interface DiscoverSense {
   index: number;
   headword: string;
@@ -28,6 +50,55 @@ export interface DiscoverSense {
   definition: string | null;
   cefr: string | null;
   examples: DiscoverExample[];
+  /** `DiscoverLexeme.index` of the word the sense belongs to; null when no lexicon entry stands behind it. */
+  lexeme: number | null;
+  labels: DiscoverLabels;
+  regions: DiscoverRegion[];
+  /** What differs from the word's own grammar in this sense. */
+  grammar: DiscoverGrammar;
+  /** How the word is built into a sentence, every open place marked: "decide on sth". */
+  frames: string[];
+  /** The words the sense is commonly said with, the less guessable first. */
+  collocations: string[];
+  antonyms: string[];
+  /** The standard word for a nonstandard one. */
+  standardAlternative: string | null;
+}
+
+export interface DiscoverSpelling {
+  text: string;
+  /** The varieties that write it so; empty for all of them. */
+  varieties: string[];
+  preReform: boolean;
+}
+
+export interface DiscoverForm {
+  form: string;
+  /** Universal Dependencies features: {Number: "Plur"}, {Tense: "Past", VerbForm: "Part"}. */
+  features: Record<string, string>;
+  varieties: string[];
+  /** `DiscoverSense.index` of the senses the form belongs to; empty for all. */
+  senses: number[];
+  reading: string | null;
+  note: string | null;
+}
+
+export interface DiscoverRelation {
+  type: string;
+  lemma: string;
+  partOfSpeech: string | null;
+  senses: number[];
+}
+
+/** One word behind the sheet's senses: a lemma in one part of speech, with what holds for all its senses. */
+export interface DiscoverLexeme {
+  index: number;
+  lemma: string;
+  partOfSpeech: string | null;
+  grammar: DiscoverGrammar;
+  spellings: DiscoverSpelling[];
+  forms: DiscoverForm[];
+  relations: DiscoverRelation[];
 }
 
 export interface DiscoverLookup {
@@ -39,12 +110,16 @@ export interface DiscoverLookup {
   frequency: DiscoverFrequency | null;
   pronunciations: DiscoverPronunciation[];
   senses: DiscoverSense[];
+  /** The words the senses belong to; empty unless the lexicon answered. */
+  lexemes: DiscoverLexeme[];
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
 const record = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 const list = (value: unknown) => (Array.isArray(value) ? value : []);
+const strings = (value: unknown) => list(value).filter((item): item is string => typeof item === 'string' && !!item);
+const numbers = (value: unknown) => list(value).filter((item): item is number => typeof item === 'number');
 
 function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   const data = record(value);
@@ -77,12 +152,80 @@ function parseSense(value: unknown): DiscoverSense | null {
     definition: text(data.definition),
     cefr: text(data.cefr),
     examples: list(data.examples).flatMap((item) => parseExample(item) ?? []),
+    lexeme: typeof data.lexeme === 'number' ? data.lexeme : null,
+    labels: parseLabels(data.labels),
+    regions: list(data.regions).flatMap((item) => {
+      const region = record(item);
+      const variety = region && text(region.variety);
+      return variety ? [{ variety, extent: text(region.extent) ?? 'only' }] : [];
+    }),
+    grammar: record(data.grammar) ?? {},
+    frames: strings(data.frames),
+    collocations: strings(data.collocations),
+    antonyms: strings(data.antonyms),
+    standardAlternative: text(data.standardAlternative),
+  };
+}
+
+function parseLabels(value: unknown): DiscoverLabels {
+  const labels = record(value) ?? {};
+  return {
+    formality: text(labels.formality),
+    attitude: strings(labels.attitude),
+    time: text(labels.time),
+    style: strings(labels.style),
+    normativity: text(labels.normativity),
+    domain: text(labels.domain),
+    politeness: text(labels.politeness),
+    figurative: labels.figurative === true,
+    rare: labels.rare === true,
+  };
+}
+
+function parseLexeme(value: unknown): DiscoverLexeme | null {
+  const data = record(value);
+  const lemma = data && text(data.lemma);
+  if (!lemma || typeof data.index !== 'number') return null;
+  return {
+    index: data.index,
+    lemma,
+    partOfSpeech: text(data.partOfSpeech),
+    grammar: record(data.grammar) ?? {},
+    spellings: list(data.spellings).flatMap((item) => {
+      const spelling = record(item);
+      const written = spelling && text(spelling.text);
+      return written ? [{ text: written, varieties: strings(spelling.varieties), preReform: spelling.pre_reform === true }] : [];
+    }),
+    forms: list(data.forms).flatMap((item) => {
+      const form = record(item);
+      const written = form && text(form.form);
+      if (!written) return [];
+      // A person may come as a number (3); every feature is read as its text.
+      const features = Object.fromEntries(Object.entries(record(form.features) ?? {}).map(([name, feature]) => [name, String(feature)]));
+      return [{ form: written, features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note) }];
+    }),
+    relations: list(data.relations).flatMap((item) => {
+      const relation = record(item);
+      const target = relation && text(relation.lemma);
+      const type = relation && text(relation.type);
+      return target && type ? [{ type, lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
+    }),
   };
 }
 
 /**
+ * What a sense means, as the lines a card keeps: its translations, or, for a lexicon sense that has none yet, its
+ * definition in the word's own language. Empty when the sense says neither.
+ */
+export function senseMeanings(sense: DiscoverSense | null | undefined): string[] {
+  if (!sense) return [];
+  return sense.translations.length ? sense.translations : sense.definition ? [sense.definition] : [];
+}
+
+/**
  * Shapes a lookup response for the screen. The lexicon fields (pronunciations, definitions, CEFR,
- * examples) are additive; a backend that does not send them yet yields empty lists and nulls.
+ * examples, the words behind the senses and what a sense is said with) are additive; a response
+ * without them yields empty lists and nulls.
  */
 export function parseDiscoverLookup(value: unknown): DiscoverLookup {
   const data = record(value) ?? {};
@@ -99,6 +242,7 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
         : null,
     pronunciations: list(data.pronunciations).flatMap((item) => parsePronunciation(item) ?? []),
     senses: list(data.senses).flatMap((item) => parseSense(item) ?? []),
+    lexemes: list(data.lexemes).flatMap((item) => parseLexeme(item) ?? []),
   };
 }
 
