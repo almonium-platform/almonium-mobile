@@ -27,6 +27,7 @@ import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
+import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
@@ -359,7 +360,11 @@ export default function ReaderScreen() {
     : profile?.fluentLangs.find((language) => language !== lookupLanguage) ?? (lookupLanguage === 'EN' ? 'UK' : 'EN');
   const selectionQuery = useQuery({
     queryKey: ['discover', selection?.entry, lookupLanguage, translationLanguage, selection?.context],
-    queryFn: () => api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context),
+    queryFn: async () => {
+      const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context);
+      void trackFirst('first_lookup', profile?.id);
+      return result;
+    },
     enabled: Boolean(selection && lookupLanguage),
   });
   const itemsQuery = useQuery({
@@ -445,6 +450,7 @@ export default function ReaderScreen() {
     }
     void sync.restorePending().then((pending) => {
       const restored = carried.current ?? pending ?? infoQuery.data.progressPercentage ?? 0;
+      analytics.track('book_opened', { book_id: String(bookId) });
       progressRef.current = restored;
       setProgress(restored);
       if (carried.current !== null) {
@@ -452,7 +458,7 @@ export default function ReaderScreen() {
         void sync.record(restored).then(() => sync.flush()).catch(() => undefined);
       } else if (pending !== null) void sync.flush().catch(() => undefined);
     });
-  }, [sync, infoQuery.data]);
+  }, [sync, infoQuery.data, bookId]);
 
   const flush = useCallback(async () => {
     if (!sync) return;
@@ -620,6 +626,7 @@ export default function ReaderScreen() {
     if (!Number.isFinite(percentage) || (!sync && !guest)) return;
     activity.tick();
     const next = Math.max(0, Math.min(100, Math.round(percentage)));
+    trackBookProgress(String(bookId), progressRef.current, next);
     progressRef.current = next;
     setProgress(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -703,6 +710,7 @@ export default function ReaderScreen() {
       await api.createCard(draft);
       await queryClient.invalidateQueries({ queryKey: ['cards', firebaseUser?.uid] });
       lightImpact();
+      void trackFirst('first_save', profile?.id);
       setWordSaved(true);
     } catch (error) {
       setWordSaveError(error instanceof Error ? error.message : t('The word could not be kept.'));
