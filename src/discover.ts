@@ -112,6 +112,12 @@ export interface DiscoverLookup {
   senses: DiscoverSense[];
   /** The words the senses belong to; empty unless the lexicon answered. */
   lexemes: DiscoverLexeme[];
+  /** When a standalone miss was answered in another language, the language originally asked for. */
+  requestedLanguage: string | null;
+  /** Other lexicon languages that also hold the word. */
+  availableLanguages: string[];
+  /** True when the word is written in an alphabet the requested language does not use. */
+  scriptMismatch: boolean;
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -243,6 +249,9 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     pronunciations: list(data.pronunciations).flatMap((item) => parsePronunciation(item) ?? []),
     senses: list(data.senses).flatMap((item) => parseSense(item) ?? []),
     lexemes: list(data.lexemes).flatMap((item) => parseLexeme(item) ?? []),
+    requestedLanguage: text(data.requestedLanguage),
+    availableLanguages: strings(data.availableLanguages),
+    scriptMismatch: data.scriptMismatch === true,
   };
 }
 

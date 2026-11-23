@@ -75,10 +75,11 @@ export default function LookupScreen() {
     });
   }, [activeLanguages]);
 
-  const translationLanguage =
-    profile?.fluentLangs.find((code) => code !== language) ?? (language === 'EN' ? 'UK' : 'EN');
+  const translationLanguageFor = (target: string) =>
+    profile?.fluentLangs.find((code) => code !== target) ?? (target === 'EN' ? 'UK' : 'EN');
+  const sheetLanguage = lookup?.language || language;
   const selectedSense = lookup?.senses[senseIndex];
-  const learnerVariety = profile?.learners.find((learner) => learner.language === language)?.variety;
+  const learnerVariety = profile?.learners.find((learner) => learner.language === sheetLanguage)?.variety;
   const pronunciations = useMemo(
     () => (lookup ? orderedPronunciations(lookup.pronunciations, learnerVariety) : []),
     [lookup, learnerVariety],
@@ -96,21 +97,25 @@ export default function LookupScreen() {
   const onlyFor = (senses: number[]) =>
     senses.length ? t('{count, plural, one {meaning} other {meanings}} {numbers}', { count: senses.length, numbers: senses.join(', ') }) : '';
   const itemsQuery = useQuery({
-    queryKey: ['cards', firebaseUser?.uid, language],
-    queryFn: () => api.cards(language),
-    enabled: Boolean(firebaseUser && language),
+    queryKey: ['cards', firebaseUser?.uid, sheetLanguage],
+    queryFn: () => api.cards(sheetLanguage),
+    enabled: Boolean(firebaseUser && sheetLanguage),
   });
 
   const lookupMutation = useMutation({
-    mutationFn: ({ entry, sourceContext }: { entry: string; sourceContext?: string }) =>
-      api.discover(entry, language, translationLanguage, sourceContext),
+    mutationFn: ({ entry, sourceContext, targetLanguage }: { entry: string; sourceContext?: string; targetLanguage?: string }) => {
+      const asked = targetLanguage ?? language;
+      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext);
+    },
     onSuccess: (result) => {
       setLookup(result);
       setSenseIndex(0);
       setPlayingClip(null);
       setSaved(false);
       setProduce(false);
-      setHistory((current) => [result.entry, ...current.filter((item) => item !== result.entry)].slice(0, 6));
+      if (result.language === language) {
+        setHistory((current) => [result.entry, ...current.filter((item) => item !== result.entry)].slice(0, 6));
+      }
     },
   });
 
@@ -162,6 +167,11 @@ export default function LookupScreen() {
     void AsyncStorage.setItem(lookupLanguageKey, next);
   }
 
+  function switchLanguageKeepSheet(next: string) {
+    setLanguage(next);
+    void AsyncStorage.setItem(lookupLanguageKey, next);
+  }
+
   function submit() {
     const input = search.trim().replace(/\s+/g, ' ');
     if (!input) return;
@@ -194,11 +204,11 @@ export default function LookupScreen() {
     player.play();
   }
 
-  function openWord(value: string, sourceContext?: string) {
+  function openWord(value: string, sourceContext?: string, targetLanguage?: string) {
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
     setSearch(entry);
-    lookupMutation.mutate({ entry, sourceContext });
+    lookupMutation.mutate({ entry, sourceContext, targetLanguage });
   }
 
   return (
@@ -277,6 +287,42 @@ export default function LookupScreen() {
                 ? lookupMutation.error.message
                 : t('This word sheet could not be loaded.')}
             </Text>
+          </View>
+        )}
+
+        {lookup && !lookupMutation.isPending && lookup.requestedLanguage && (
+          <View style={styles.correction} accessibilityLiveRegion="polite">
+            <Text style={styles.correctionText}>
+              {t('Not in {requested} — showing {language} instead.', {
+                requested: languageName(lookup.requestedLanguage),
+                language: languageName(lookup.language),
+              })}
+            </Text>
+            {(activeLanguages.includes(lookup.language) && language !== lookup.language) || lookup.availableLanguages.length > 0 ? (
+              <View style={styles.correctionActions}>
+                {activeLanguages.includes(lookup.language) && language !== lookup.language && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => switchLanguageKeepSheet(lookup.language)}
+                    style={styles.correctionChip}>
+                    <Text style={styles.correctionChipText}>
+                      {t('Switch to {language}', { language: languageName(lookup.language) })}
+                    </Text>
+                  </Pressable>
+                )}
+                {lookup.availableLanguages.map((other) => (
+                  <Pressable
+                    key={other}
+                    accessibilityRole="button"
+                    onPress={() => openWord(lookup.entry, undefined, other)}
+                    style={styles.correctionChip}>
+                    <Text style={styles.correctionChipText}>
+                      {t('Read as {language}', { language: languageName(other) })}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </View>
         )}
 
@@ -396,7 +442,7 @@ export default function LookupScreen() {
                               {relation.label}{' '}
                               <Text
                                 accessibilityRole="link"
-                                onPress={() => openWord(relation.lemma)}
+                                onPress={() => openWord(relation.lemma, undefined, lookup.language)}
                                 style={styles.wordLink}>
                                 {relation.lemma}
                               </Text>
@@ -471,7 +517,7 @@ export default function LookupScreen() {
                           {sense.antonyms.map((antonym, at) => (
                             <Text key={antonym}>
                               {at > 0 && '  ·  '}
-                              <Text accessibilityRole="link" onPress={() => openWord(antonym)} style={styles.wordLink}>{antonym}</Text>
+                              <Text accessibilityRole="link" onPress={() => openWord(antonym, undefined, lookup.language)} style={styles.wordLink}>{antonym}</Text>
                             </Text>
                           ))}
                         </Text>
@@ -481,7 +527,7 @@ export default function LookupScreen() {
                           {t('Standard word')}{'  '}
                           <Text
                             accessibilityRole="link"
-                            onPress={() => openWord(sense.standardAlternative!)}
+                            onPress={() => openWord(sense.standardAlternative!, undefined, lookup.language)}
                             style={styles.wordLink}>
                             {sense.standardAlternative}
                           </Text>
@@ -497,6 +543,51 @@ export default function LookupScreen() {
                   </View>
                   );
                 })
+              ) : lookup.availableLanguages.length > 0 ? (
+                <View style={styles.emptyNotice}>
+                  {profile?.fluentLangs.includes(lookup.availableLanguages[0]) ? (
+                    <>
+                      <Text style={styles.emptyNoticeTitle}>
+                        {t('“{entry}” is in {other}, not {language}.', {
+                          entry: lookup.entry,
+                          other: languageName(lookup.availableLanguages[0]),
+                          language: languageName(lookup.language),
+                        })}
+                      </Text>
+                      <Text style={styles.subhead}>
+                        {t('Discover looks up words in the language you’re learning, not {other}.', {
+                          other: languageName(lookup.availableLanguages[0]),
+                        })}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.emptyNoticeTitle}>
+                        {t('No {language} entry for “{entry}”.', {
+                          language: languageName(lookup.language),
+                          entry: lookup.entry,
+                        })}
+                      </Text>
+                      <Text style={styles.subhead}>
+                        {t('It exists in the {other} dictionary — add or activate {other} in your languages to study it.', {
+                          other: languageName(lookup.availableLanguages[0]),
+                        })}
+                      </Text>
+                    </>
+                  )}
+                </View>
+              ) : lookup.scriptMismatch ? (
+                <View style={styles.emptyNotice}>
+                  <Text style={styles.emptyNoticeTitle}>
+                    {t('“{entry}” isn’t written in {language}.', {
+                      entry: lookup.entry,
+                      language: languageName(lookup.language),
+                    })}
+                  </Text>
+                  <Text style={styles.subhead}>
+                    {t('Check your keyboard layout or active language and try again.')}
+                  </Text>
+                </View>
               ) : (
                 <Text style={styles.subhead}>{t('No structured dictionary sense is available yet.')}</Text>
               )}
@@ -579,6 +670,13 @@ const useStyles = createThemedStyles((colors) => ({
   loading: { minHeight: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   error: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerSoft },
   errorText: { flex: 1, color: colors.danger, fontSize: 13, lineHeight: 19 },
+  correction: { gap: 10, padding: 14, borderRadius: 20, backgroundColor: colors.accentSoft },
+  correctionText: { color: colors.ink, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20 },
+  correctionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  correctionChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.surface },
+  correctionChipText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  emptyNotice: { gap: 4 },
+  emptyNoticeTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14.5, lineHeight: 21 },
   wordSheet: { gap: 15, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
   entryHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   entryCopy: { flex: 1, gap: 4 },

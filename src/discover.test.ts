@@ -161,7 +161,30 @@ describe('parseDiscoverLookup', () => {
       pronunciations: [],
       senses: [],
       lexemes: [],
+      requestedLanguage: null,
+      availableLanguages: [],
+      scriptMismatch: false,
     });
+  });
+
+  it('reads cross-language redirect and script-mismatch hints when present', () => {
+    const redirected = parseDiscoverLookup({
+      ...legacy,
+      language: 'EN',
+      requestedLanguage: 'FR',
+      availableLanguages: ['DE'],
+      scriptMismatch: false,
+    });
+    expect(redirected.requestedLanguage).toBe('FR');
+    expect(redirected.availableLanguages).toEqual(['DE']);
+    expect(redirected.scriptMismatch).toBe(false);
+
+    const mismatch = parseDiscoverLookup({
+      ...legacy,
+      senses: [],
+      scriptMismatch: true,
+    });
+    expect(mismatch.scriptMismatch).toBe(true);
   });
 });
 
