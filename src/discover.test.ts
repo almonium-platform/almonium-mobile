@@ -200,13 +200,13 @@ describe('pronunciation order and clip address', () => {
   });
 
   it('prepends the API base to a relative clip path and leaves an absolute one alone', () => {
-    expect(clipUri('https://api.example.test/api/v1', '/public/lexicon/clips/1')).toBe(
-      'https://api.example.test/api/v1/public/lexicon/clips/1',
+    expect(clipUri('https://api.example.test/v1', '/public/lexicon/clips/1')).toBe(
+      'https://api.example.test/v1/public/lexicon/clips/1',
     );
-    expect(clipUri('https://api.example.test/api/v1', 'public/lexicon/clips/1')).toBe(
-      'https://api.example.test/api/v1/public/lexicon/clips/1',
+    expect(clipUri('https://api.example.test/v1', 'public/lexicon/clips/1')).toBe(
+      'https://api.example.test/v1/public/lexicon/clips/1',
     );
-    expect(clipUri('https://api.example.test/api/v1', 'https://cdn.example.test/clip.mp3')).toBe(
+    expect(clipUri('https://api.example.test/v1', 'https://cdn.example.test/clip.mp3')).toBe(
       'https://cdn.example.test/clip.mp3',
     );
   });

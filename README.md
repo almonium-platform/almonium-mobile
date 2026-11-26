@@ -302,7 +302,7 @@ credentials in EAS or GitHub; do not commit them to this repository.
 1. The public `EXPO_PUBLIC_*` values (API URL, Stream key, web URL, Google
    client IDs) are set as **Plain text** project variables in the `preview`
    and `production` EAS environments; check them with
-   `eas env:list --environment production`. Do not append `/api/v1` to the API
+   `eas env:list --environment production`. Do not append `/v1` to the API
    URL: the mobile client adds that path itself. The tracked public Firebase
    values use their defaults; do not add Firebase Admin keys or provider
    secrets to EAS environment variables.

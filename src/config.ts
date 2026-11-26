@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 const localApiHost = Platform.OS === 'android' ? 'http://10.0.2.2:9998' : 'http://localhost:9998';
 
 export const config = {
-  apiBaseUrl: `${process.env.EXPO_PUBLIC_API_URL || localApiHost}/api/v1`,
+  apiBaseUrl: `${process.env.EXPO_PUBLIC_API_URL || localApiHost}/v1`,
   webBaseUrl: process.env.EXPO_PUBLIC_WEB_URL || 'https://almonium.com',
   // The address the stores list as support and the app offers under Legal; readers of each
   // other's words need a way to reach a person.

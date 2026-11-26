@@ -2,7 +2,7 @@ import {afterEach, expect, it, vi} from 'vitest';
 import {api} from './api';
 
 vi.mock('@/src/firebase', () => ({auth: {currentUser: {getIdToken: async () => 'test-token'}}}));
-vi.mock('@/src/config', () => ({config: {apiBaseUrl: 'https://api.example.test/api/v1'}}));
+vi.mock('@/src/config', () => ({config: {apiBaseUrl: 'https://api.example.test/v1'}}));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,8 +15,8 @@ it('lists pronunciation availability using native bearer authentication', async 
   vi.stubGlobal('fetch', fetchMock);
 
   expect(await api.getVoices('DE')).toEqual([unavailable]);
-  expect(fetchMock).toHaveBeenLastCalledWith('https://api.example.test/api/v1/lang/voices/DE',
+  expect(fetchMock).toHaveBeenLastCalledWith('https://api.example.test/v1/lang/voices/DE',
     expect.objectContaining({headers: {Accept: 'application/json', Authorization: 'Bearer test-token'}}));
   await api.getVoices();
-  expect(fetchMock).toHaveBeenLastCalledWith('https://api.example.test/api/v1/lang/voices', expect.any(Object));
+  expect(fetchMock).toHaveBeenLastCalledWith('https://api.example.test/v1/lang/voices', expect.any(Object));
 });

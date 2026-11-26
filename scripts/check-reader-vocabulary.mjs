@@ -14,7 +14,7 @@ async function load(relative) {
 const chapters = await load('../src/reader-chapters.ts');
 const vocabulary = await load('../src/reader-vocabulary.ts');
 const { parallelScript } = await load('../src/reader-parallel.ts');
-const base = process.env.READER_CHECK_API ?? 'http://localhost:9998/api/v1';
+const base = process.env.READER_CHECK_API ?? 'http://localhost:9998/v1';
 const slug = 'shelley-frankenstein-en-orig';
 async function get(path, json = true) {
   const response = await fetch(`${base}/public/books/${slug}${path}`);
