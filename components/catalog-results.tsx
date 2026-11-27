@@ -19,7 +19,8 @@ const debounceMs = 300;
 /**
  * Under the library, while the reader searches (W1, W2): every notable book the shelf does not
  * have yet, as rows rather than covers. A dashed outline stands where a cover would be; nothing
- * here wears a lock. A book under copyright is said plainly once, on its own card. If the
+ * here wears a lock. The best hit under copyright gets its own card; any other wears the chip in
+ * its row. If the
  * catalogue fails, the library simply stands alone. A signed-in reader can want any of these books
  * in the library's language; the row then says how many readers want it there.
  */
@@ -70,6 +71,9 @@ export function CatalogResults({ query, language }: { query: string; language: s
                 {hit.state === 'WANTABLE' && !!readersLabel(hit.readers) && <Text style={styles.muted}>{readersLabel(hit.readers)}</Text>}
                 {!!freeFromLabel(hit) && <Text style={styles.muted}>{freeFromLabel(hit)}</Text>}
               </View>
+              {hit.state === 'UNDER_COPYRIGHT' && (
+                <View style={styles.chip}><Text style={styles.chipText}>{t('Under copyright')}</Text></View>
+              )}
               {hit.state === 'WANTABLE' && !!firebaseUser && !!language && (
                 <WantButton catalogWorkId={hit.id} language={language} wanted={hit.wantedByMe} queueLink />
               )}

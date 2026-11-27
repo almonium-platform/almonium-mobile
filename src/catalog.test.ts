@@ -26,14 +26,16 @@ describe('parseCatalogHits', () => {
 });
 
 describe('planCatalogResults', () => {
-  it('puts a best hit under copyright on its own card and lists what can be wanted or is blocked', () => {
+  it('puts a best hit under copyright on its own card and lists every other hit off the shelf', () => {
     const plan = planCatalogResults([hit('a', 'UNDER_COPYRIGHT'), hit('b', 'ON_SHELF'), hit('c', 'WANTABLE'), hit('d', 'NOT_IN_YOUR_COUNTRY'), hit('e', 'UNDER_COPYRIGHT')]);
     expect(plan.copyright?.id).toBe('a');
-    expect(plan.rows.map((row) => row.id)).toEqual(['c', 'd']);
+    expect(plan.rows.map((row) => row.id)).toEqual(['c', 'd', 'e']);
   });
 
-  it('leaves a lower hit under copyright out entirely', () => {
-    expect(planCatalogResults([hit('a', 'WANTABLE'), hit('b', 'UNDER_COPYRIGHT')]).copyright).toBeNull();
+  it('keeps a lower hit under copyright as a row, not a card', () => {
+    const plan = planCatalogResults([hit('a', 'WANTABLE'), hit('b', 'UNDER_COPYRIGHT')]);
+    expect(plan.copyright).toBeNull();
+    expect(plan.rows.map((row) => row.id)).toEqual(['a', 'b']);
     expect(planCatalogResults([])).toEqual({ copyright: null, rows: [] });
   });
 });
