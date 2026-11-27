@@ -33,6 +33,28 @@ export interface CatalogHit {
   readerFreeFrom: number | null;
   /** Up to three countries where it is already free, best known first; empty unless under copyright. */
   freeIn: string[];
+  /**
+   * Set only when the search unfolded this work's whole series, in reading order, because two or
+   * more of its works matched: the run of hits sharing it is shown as one entry.
+   */
+  series: CatalogSeries | null;
+}
+
+/** A series the search unfolded: its Wikidata id, name, this work's place as written, and its size. */
+export interface CatalogSeries {
+  id: string;
+  title: string;
+  position: string | null;
+  size: number;
+}
+
+function parseSeries(value: unknown): CatalogSeries | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  const id = text(data.id);
+  const title = text(data.title);
+  if (!id || !title) return null;
+  return { id, title, position: text(data.position), size: number(data.size) ?? 0 };
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -63,33 +85,64 @@ export function parseCatalogHits(value: unknown): CatalogHit[] {
       readerCountry: text(data.readerCountry),
       readerFreeFrom: number(data.readerFreeFrom),
       freeIn: Array.isArray(data.freeIn) ? data.freeIn.flatMap((code) => (typeof code === 'string' ? [code] : [])) : [],
+      series: parseSeries(data.series),
     }];
   });
 }
 
+/** One entry under the library: a single work, or a series folded into one entry that opens onto its works. */
+export type CatalogEntry =
+  | { kind: 'work'; hit: CatalogHit }
+  | { kind: 'series'; id: string; title: string; author: string | null; hits: CatalogHit[] };
+
 /** What the "Not on the shelf yet" section shows for one search. */
 export interface CatalogResultsPlan {
-  /** The best hit, when it is under copyright: one plain card above the rows. */
+  /** The best hit, when it is a single work under copyright: one plain card above the entries. */
   copyright: CatalogHit | null;
   /**
-   * Every other hit the library does not have, in the catalogue's order: works the reader could want,
-   * works not for their country, and works under copyright, each with its own chip.
+   * Everything else in the catalogue's order. A single work is left out when the library already
+   * lists it; a series keeps all its works, the ones on the shelf included, so it reads complete.
    */
-  rows: CatalogHit[];
+  entries: CatalogEntry[];
 }
 
 /**
- * Books on the shelf are already in the library above. The best hit, when it is under copyright, gets
- * the card, because the reader most likely meant it; any other book under copyright stays a row with
- * its chip, so a search for a series shows the whole series.
+ * A run of hits sharing a series becomes one series entry. The best hit, when it is a single work
+ * under copyright, gets the card, because the reader most likely meant it; any other book under
+ * copyright stays a row with its chip.
  */
 export function planCatalogResults(hits: readonly CatalogHit[]): CatalogResultsPlan {
-  const best = hits[0];
-  const copyright = best?.state === 'UNDER_COPYRIGHT' ? best : null;
+  const entries: CatalogEntry[] = [];
+  for (const hit of hits) {
+    const last = entries[entries.length - 1];
+    if (hit.series && last?.kind === 'series' && last.id === hit.series.id) {
+      last.hits.push(hit);
+    } else if (hit.series) {
+      entries.push({ kind: 'series', id: hit.series.id, title: hit.series.title, author: null, hits: [hit] });
+    } else {
+      entries.push({ kind: 'work', hit });
+    }
+  }
+  const first = entries[0];
+  const copyright = first?.kind === 'work' && first.hit.state === 'UNDER_COPYRIGHT' ? first.hit : null;
   return {
     copyright,
-    rows: hits.filter((hit) => hit !== copyright && hit.state !== 'ON_SHELF'),
+    entries: entries
+      .map((entry): CatalogEntry => (entry.kind === 'series' && entry.hits.length === 1 ? { kind: 'work', hit: entry.hits[0] } : entry))
+      .filter((entry) => entry.kind === 'series' || (entry.hit !== copyright && entry.hit.state !== 'ON_SHELF'))
+      .map((entry) => (entry.kind === 'series' ? { ...entry, author: sharedAuthor(entry.hits) } : entry)),
   };
+}
+
+/** The author every work of a series shares, or null when they differ. */
+function sharedAuthor(hits: readonly CatalogHit[]): string | null {
+  return new Set(hits.map((hit) => hit.author)).size === 1 ? hits[0].author : null;
+}
+
+/** "3" for a whole-number place in a series; null for "0.5" or none, which a reader would not count by. */
+export function seriesPlace(hit: Pick<CatalogHit, 'series'>): string | null {
+  const position = hit.series?.position ?? null;
+  return position !== null && /^\d{1,4}$/.test(position) ? position : null;
 }
 
 /** "author · year", whichever of the two is known. */

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CatalogHit, catalogMeta, countryName, groupUnlocksByYear, isCatalogQuery, parseCatalogHits, parseWorkUnlocks, planCatalogResults } from './catalog';
+import { type CatalogHit, catalogMeta, countryName, groupUnlocksByYear, isCatalogQuery, parseCatalogHits, parseWorkUnlocks, planCatalogResults, seriesPlace } from './catalog';
 
 function hit(id: string, state: CatalogHit['state'], extra: Partial<CatalogHit> = {}): CatalogHit {
-  return { id, title: `Book ${id}`, originalTitle: null, originalLanguage: null, author: null, year: null, state, workSlug: null, freeFrom: null, readers: null, wantedByMe: false, readerCountry: null, readerFreeFrom: null, freeIn: [], ...extra };
+  return { id, title: `Book ${id}`, originalTitle: null, originalLanguage: null, author: null, year: null, state, workSlug: null, freeFrom: null, readers: null, wantedByMe: false, readerCountry: null, readerFreeFrom: null, freeIn: [], series: null, ...extra };
 }
 
 describe('parseCatalogHits', () => {
@@ -14,7 +14,7 @@ describe('parseCatalogHits', () => {
       { title: 'No id', state: 'WANTABLE' },
       null,
     ])).toEqual([
-      { id: 'q1', title: 'Ulysses', originalTitle: 'Ulysses', originalLanguage: 'EN', author: 'James Joyce', year: 1922, state: 'WANTABLE', workSlug: 'ulysses', freeFrom: 1942, readers: 4, wantedByMe: true, readerCountry: null, readerFreeFrom: null, freeIn: [] },
+      { id: 'q1', title: 'Ulysses', originalTitle: 'Ulysses', originalLanguage: 'EN', author: 'James Joyce', year: 1922, state: 'WANTABLE', workSlug: 'ulysses', freeFrom: 1942, readers: 4, wantedByMe: true, readerCountry: null, readerFreeFrom: null, freeIn: [], series: null },
     ]);
     expect(parseCatalogHits({ message: 'nope' })).toEqual([]);
   });
@@ -29,14 +29,31 @@ describe('planCatalogResults', () => {
   it('puts a best hit under copyright on its own card and lists every other hit off the shelf', () => {
     const plan = planCatalogResults([hit('a', 'UNDER_COPYRIGHT'), hit('b', 'ON_SHELF'), hit('c', 'WANTABLE'), hit('d', 'NOT_IN_YOUR_COUNTRY'), hit('e', 'UNDER_COPYRIGHT')]);
     expect(plan.copyright?.id).toBe('a');
-    expect(plan.rows.map((row) => row.id)).toEqual(['c', 'd', 'e']);
+    expect(plan.entries.map((entry) => (entry.kind === 'work' ? entry.hit.id : entry.id))).toEqual(['c', 'd', 'e']);
   });
 
   it('keeps a lower hit under copyright as a row, not a card', () => {
     const plan = planCatalogResults([hit('a', 'WANTABLE'), hit('b', 'UNDER_COPYRIGHT')]);
     expect(plan.copyright).toBeNull();
-    expect(plan.rows.map((row) => row.id)).toEqual(['a', 'b']);
-    expect(planCatalogResults([])).toEqual({ copyright: null, rows: [] });
+    expect(plan.entries.map((entry) => (entry.kind === 'work' ? entry.hit.id : entry.id))).toEqual(['a', 'b']);
+    expect(planCatalogResults([])).toEqual({ copyright: null, entries: [] });
+  });
+
+  it('folds a run of hits sharing a series into one entry, its works on the shelf included, with no card', () => {
+    const at = (position: string) => ({ author: 'J. K. Rowling', series: { id: 'Q8337', title: 'Harry Potter', position, size: 3 } });
+    const plan = planCatalogResults([hit('p', 'UNDER_COPYRIGHT', at('0.5')), hit('s', 'ON_SHELF', at('1')), hit('c', 'UNDER_COPYRIGHT', at('2')), hit('x', 'WANTABLE')]);
+    expect(plan.copyright).toBeNull();
+    const [series, other] = plan.entries;
+    expect(series).toMatchObject({ kind: 'series', title: 'Harry Potter', author: 'J. K. Rowling' });
+    expect(series.kind === 'series' && series.hits.map((h) => h.id)).toEqual(['p', 's', 'c']);
+    expect(other).toMatchObject({ kind: 'work', hit: { id: 'x' } });
+  });
+
+  it('numbers a series place only when it is a whole number', () => {
+    const at = (position: string | null) => ({ series: { id: 'q', title: 'S', position, size: 2 } });
+    expect(seriesPlace(at('3'))).toBe('3');
+    expect(seriesPlace(at('0.5'))).toBeNull();
+    expect(seriesPlace({ series: null })).toBeNull();
   });
 });
 
