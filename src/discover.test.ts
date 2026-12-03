@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   clipUri,
+  missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
   parseDiscoverLookup,
@@ -164,6 +165,32 @@ describe('parseDiscoverLookup', () => {
       requestedLanguage: null,
       availableLanguages: [],
       scriptMismatch: false,
+      miss: null,
+    });
+  });
+
+  it('reads why a word has no entry and says it in words', () => {
+    const misspelled = parseDiscoverLookup({
+      ...legacy,
+      senses: [],
+      miss: { kind: 'SHORTENED_OR_MISSPELLED', word: null, suggestions: [{ headword: 'receive', pos: 'VERB' }, { pos: 'NOUN' }] },
+    });
+    expect(misspelled.miss).toEqual({ kind: 'SHORTENED_OR_MISSPELLED', word: null, suggestions: ['receive'] });
+    expect(parseDiscoverLookup({ ...legacy, miss: { kind: 'SOMETHING_NEW' } }).miss?.kind).toBe('UNKNOWN');
+
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      key.replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
+    expect(missCopy({ kind: 'NOT_WRITTEN', word: 'flânerie', suggestions: [] }, 'flâneries', 'French', t)).toEqual({
+      title: '“flâneries” has no entry yet.',
+      detail: 'It is a form of “flânerie”, a French word the dictionary hasn’t written yet.',
+    });
+    expect(missCopy({ kind: 'NOT_WRITTEN', word: 'Haus', suggestions: [] }, 'haus', 'German', t).detail).toBe(
+      'It is a German word the dictionary hasn’t written yet.',
+    );
+    expect(missCopy({ kind: 'NAME', word: null, suggestions: [] }, 'Hamburg', 'German', t).title).toBe('“Hamburg” is a name.');
+    expect(missCopy({ kind: 'UNKNOWN', word: null, suggestions: ['antenna'] }, 'antena', 'English', t)).toEqual({
+      title: 'No English word “antena” that we know of.',
+      detail: null,
     });
   });
 

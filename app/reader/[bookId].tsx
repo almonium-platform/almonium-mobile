@@ -32,7 +32,7 @@ import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
-import { normalizedLookupEntry, senseMeanings } from '@/src/discover';
+import { missCopy, normalizedLookupEntry, senseMeanings } from '@/src/discover';
 import { partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
@@ -805,7 +805,11 @@ export default function ReaderScreen() {
                   );
                 })
               ) : (
-                <Text style={styles.status}>{t('No structured dictionary sense is available yet.')}</Text>
+                <Text style={styles.status}>
+                  {lookup.miss
+                    ? missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).title
+                    : t('No structured dictionary sense is available yet.')}
+                </Text>
               )}
             </View>
             {guest ? (

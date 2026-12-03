@@ -118,6 +118,22 @@ export interface DiscoverLookup {
   availableLanguages: string[];
   /** True when the word is written in an alphabet the requested language does not use. */
   scriptMismatch: boolean;
+  /** Set when the dictionary has no entry for the word in the language asked for. */
+  miss: DiscoverMiss | null;
+}
+
+export const DISCOVER_MISS_KINDS = ['NOT_WRITTEN', 'NAME', 'SHORTENED_OR_MISSPELLED', 'FRAGMENT', 'UNKNOWN'] as const;
+export type DiscoverMissKind = (typeof DISCOVER_MISS_KINDS)[number];
+
+/**
+ * What a word with no entry is, as far as the backend can tell: a word (or a form of `word`) not written yet, a
+ * name, an abbreviation or misspelling, a piece of a word, or nothing it knows. `suggestions` are entries spelled
+ * nearly like it, the likeliest first; they are offered, never applied.
+ */
+export interface DiscoverMiss {
+  kind: DiscoverMissKind;
+  word: string | null;
+  suggestions: string[];
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
@@ -252,7 +268,57 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     requestedLanguage: text(data.requestedLanguage),
     availableLanguages: strings(data.availableLanguages),
     scriptMismatch: data.scriptMismatch === true,
+    miss: parseMiss(data.miss),
   };
+}
+
+/** A kind this build has no words for reads as unknown, so a newer backend never breaks the sheet. */
+function parseMiss(value: unknown): DiscoverMiss | null {
+  const miss = record(value);
+  if (!miss) return null;
+  const kind = text(miss.kind);
+  return {
+    kind: DISCOVER_MISS_KINDS.find((known) => known === kind) ?? 'UNKNOWN',
+    word: text(miss.word),
+    suggestions: list(miss.suggestions).flatMap((item) => text(record(item)?.headword) ?? []),
+  };
+}
+
+/**
+ * What the sheet says of a word with no entry: a line that names what the word is and, for some kinds, a second
+ * that explains. `language` is the name of the language looked in.
+ */
+export function missCopy(
+  miss: DiscoverMiss,
+  entry: string,
+  language: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): { title: string; detail: string | null } {
+  switch (miss.kind) {
+    case 'NOT_WRITTEN': {
+      const base = miss.word && miss.word.toLocaleLowerCase() !== entry.toLocaleLowerCase() ? miss.word : null;
+      return {
+        title: t('“{entry}” has no entry yet.', { entry }),
+        detail: base
+          ? t('It is a form of “{word}”, a {language} word the dictionary hasn’t written yet.', { word: base, language })
+          : t('It is a {language} word the dictionary hasn’t written yet.', { language }),
+      };
+    }
+    case 'NAME':
+      return {
+        title: t('“{entry}” is a name.', { entry }),
+        detail: t('The dictionary holds words, not the names of people, places or brands.'),
+      };
+    case 'SHORTENED_OR_MISSPELLED':
+      return { title: t('“{entry}” is an abbreviation or a misspelling.', { entry }), detail: null };
+    case 'FRAGMENT':
+      return { title: t('“{entry}” is a letter, a sign or a piece of a word, not a word of its own.', { entry }), detail: null };
+    default:
+      return {
+        title: t('No {language} word “{entry}” that we know of.', { entry, language }),
+        detail: miss.suggestions.length ? null : t('Check the spelling, or the language you’re looking in.'),
+      };
+  }
 }
 
 /** The learner's own variety first, the rest in the order the dictionary gave them. */

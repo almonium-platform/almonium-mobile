@@ -25,6 +25,7 @@ import { createCardDraft } from '@/src/card-utils';
 import { config } from '@/src/config';
 import {
   clipUri,
+  missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
   senseMeanings,
@@ -590,6 +591,33 @@ export default function LookupScreen() {
                   <Text style={styles.subhead}>
                     {t('Check your keyboard layout or active language and try again.')}
                   </Text>
+                </View>
+              ) : lookup.miss ? (
+                <View style={styles.emptyNotice}>
+                  <Text style={styles.emptyNoticeTitle}>
+                    {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).title}
+                  </Text>
+                  {!!missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).detail && (
+                    <Text style={styles.subhead}>
+                      {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).detail}
+                    </Text>
+                  )}
+                  {lookup.miss.suggestions.length > 0 && (
+                    <>
+                      <Text style={styles.subhead}>{t('Did you mean')}</Text>
+                      <View style={styles.correctionActions}>
+                        {lookup.miss.suggestions.map((suggestion) => (
+                          <Pressable
+                            key={suggestion}
+                            accessibilityRole="button"
+                            onPress={() => openWord(suggestion, undefined, lookup.language)}
+                            style={styles.correctionChip}>
+                            <Text style={styles.correctionChipText}>{suggestion}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </>
+                  )}
                 </View>
               ) : (
                 <Text style={styles.subhead}>{t('No structured dictionary sense is available yet.')}</Text>
