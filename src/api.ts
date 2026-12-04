@@ -37,7 +37,7 @@ import { config } from '@/src/config';
 import type { ReadingPlace } from '@/src/progress-utils';
 import { decodeJsonBody, errorMessageFromBody } from '@/src/http-errors';
 import { t } from './i18n';
-import { parseDiscoverLookup } from '@/src/discover';
+import { parseDiscoverLookup, parseWantedStatus } from '@/src/discover';
 import type { RightsReportReceipt, RightsReportRequest } from '@/src/rights-report';
 import type { LearningActivity, Rhythm, WeeklyTarget } from '@/src/rhythm';
 import type {
@@ -163,6 +163,11 @@ export const api = {
       `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`,
     ).then(parseDiscoverLookup);
   },
+  /** How the writing of a word with no entry yet stands; light enough to ask every few seconds. */
+  discoverWanted: (entry: string, language: string) =>
+    publicRequest<unknown>(
+      `/public/discover/wanted/${encodeURIComponent(language)}?${new URLSearchParams({ entry })}`,
+    ).then(parseWantedStatus),
   updateUsername: (username: string) =>
     request<void>('/users/me/username', {
       method: 'PATCH',

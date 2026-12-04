@@ -37,7 +37,9 @@ import {
   normalizedLookupEntry,
   senseMeanings,
   wantedLater,
+  wantedNext,
   wantedPolls,
+  type DiscoverLookup,
   WANTED_POLL_INTERVAL_MS,
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
@@ -368,16 +370,18 @@ export default function ReaderScreen() {
     : profile?.fluentLangs.find((language) => language !== lookupLanguage) ?? (lookupLanguage === 'EN' ? 'UK' : 'EN');
   // True once the sheet has waited five minutes for an entry that is being written: it stops asking then.
   const [wordWaitOver, setWordWaitOver] = useState(false);
+  const wordQueryKey = useMemo(
+    () => ['discover', selection?.entry, lookupLanguage, translationLanguage, selection?.context],
+    [selection, lookupLanguage, translationLanguage],
+  );
   const selectionQuery = useQuery({
-    queryKey: ['discover', selection?.entry, lookupLanguage, translationLanguage, selection?.context],
+    queryKey: wordQueryKey,
     queryFn: async () => {
       const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context);
       void trackFirst('first_lookup', profile?.id);
       return result;
     },
     enabled: Boolean(selection && lookupLanguage),
-    // While the entry is being written the sheet asks again, quietly, and shows it when it comes.
-    refetchInterval: (query) => (!wordWaitOver && wantedPolls(query.state.data) ? WANTED_POLL_INTERVAL_MS : false),
   });
   const wordAwaited = wantedPolls(selectionQuery.data);
   useEffect(() => {
@@ -386,6 +390,27 @@ export default function ReaderScreen() {
     const timer = setTimeout(() => setWordWaitOver(true), WANTED_POLL_LIMIT_MS);
     return () => clearTimeout(timer);
   }, [selection, wordAwaited]);
+  // While the entry is being written the sheet asks, quietly, how the writing stands, and looks the word up
+  // again, once, when it is published.
+  const wordWanted = selectionQuery.data?.wanted?.state;
+  const { refetch: refetchWord } = selectionQuery;
+  useEffect(() => {
+    if (!selection || wordWaitOver) return;
+    if (wordWanted === 'WRITTEN') void refetchWord();
+    if (wordWanted !== 'QUEUED' && wordWanted !== 'WRITING') return;
+    let active = true;
+    const timer = setInterval(() => {
+      api.discoverWanted(selection.entry, lookupLanguage).then(
+        (status) =>
+          active && queryClient.setQueryData<DiscoverLookup>(wordQueryKey, (word) => word && wantedNext(word, status)),
+        () => undefined,
+      );
+    }, WANTED_POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selection, wordWanted, wordWaitOver, lookupLanguage, wordQueryKey, queryClient, refetchWord]);
   const itemsQuery = useQuery({
     queryKey: ['cards', firebaseUser?.uid, sourceLanguage],
     queryFn: () => api.cards(sourceLanguage),

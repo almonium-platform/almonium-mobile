@@ -153,7 +153,13 @@ export interface DiscoverWanted {
   state: DiscoverWantedState;
 }
 
-/** How often the sheet asks again for an entry that is being written, and for how long before it stops. */
+/** What the dictionary says when asked how a missing entry's writing stands; NOT_WANTED when nobody is writing it. */
+export interface DiscoverWantedStatus {
+  word: string | null;
+  state: DiscoverWantedState | 'NOT_WANTED';
+}
+
+/** How often the sheet asks how the writing of an entry stands, and for how long before it stops. */
 export const WANTED_POLL_INTERVAL_MS = 6_000;
 export const WANTED_POLL_LIMIT_MS = 5 * 60_000;
 
@@ -307,22 +313,39 @@ function parseMiss(value: unknown): DiscoverMiss | null {
   };
 }
 
-/** A state this build has no words for reads as nothing wanted, so the sheet says what it said before. */
-function parseWanted(value: unknown): DiscoverWanted | null {
-  const wanted = record(value);
-  const state = DISCOVER_WANTED_STATES.find((known) => known === wanted?.state);
-  return wanted && state ? { word: text(wanted.word), state } : null;
+/** A state this build has no words for reads as not wanted, so the sheet says what it said before. */
+export function parseWantedStatus(value: unknown): DiscoverWantedStatus {
+  const status = record(value);
+  return {
+    word: text(status?.word),
+    state: DISCOVER_WANTED_STATES.find((known) => known === status?.state) ?? 'NOT_WANTED',
+  };
 }
 
-/** True while the entry is on its way, so the sheet should keep asking for it. */
+function parseWanted(value: unknown): DiscoverWanted | null {
+  const { word, state } = parseWantedStatus(value);
+  return state === 'NOT_WANTED' ? null : { word, state };
+}
+
+/** True while the entry is on its way, so the sheet should keep waiting for it. */
 export function wantedPolls(lookup: DiscoverLookup | null | undefined): boolean {
   const state = lookup?.wanted?.state;
   return state === 'QUEUED' || state === 'WRITING' || state === 'WRITTEN';
 }
 
-/** How long to wait before asking again: no time at all, once, for an entry published a moment ago. */
-export function wantedPollDelay(lookup: DiscoverLookup, askedAtOnce: boolean): number {
-  return lookup.wanted?.state === 'WRITTEN' && !askedAtOnce ? 0 : WANTED_POLL_INTERVAL_MS;
+/** How long to wait before the next step: no time at all for an entry published a moment ago, which is looked up. */
+export function wantedPollDelay(lookup: DiscoverLookup): number {
+  return lookup.wanted?.state === 'WRITTEN' ? 0 : WANTED_POLL_INTERVAL_MS;
+}
+
+/**
+ * The lookup as the sheet shows it after asking how the writing stands: still waiting, published (to be looked up
+ * again), put off to a later day, or, when the writer failed or nobody is writing it, simply without an entry.
+ */
+export function wantedNext(lookup: DiscoverLookup, status: DiscoverWantedStatus): DiscoverLookup {
+  if (!wantedPolls(lookup)) return lookup;
+  if (status.state === 'FAILED' || status.state === 'NOT_WANTED') return { ...lookup, wanted: null };
+  return { ...lookup, wanted: { word: status.word ?? lookup.wanted?.word ?? null, state: status.state } };
 }
 
 /** The lookup as the sheet shows it once the wait has run out: the entry will come on a later day. */

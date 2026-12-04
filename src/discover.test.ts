@@ -6,9 +6,11 @@ import {
   normalizedLookupEntry,
   orderedPronunciations,
   parseDiscoverLookup,
+  parseWantedStatus,
   senseMeanings,
   tokenizeSentence,
   wantedLater,
+  wantedNext,
   wantedPollDelay,
   wantedPolls,
   WANTED_POLL_INTERVAL_MS,
@@ -244,7 +246,7 @@ describe('parseDiscoverLookup', () => {
       expect(missCopy(wanting('FAILED').miss!, 'flâneries', 'French', t)).toEqual(today);
     });
 
-    it('keeps asking only while the entry is on its way, and at once when it was just published', () => {
+    it('keeps waiting only while the entry is on its way, and looks it up at once when it was just published', () => {
       expect(['QUEUED', 'WRITING', 'WRITTEN', 'LATER', 'FAILED'].map((state) => wantedPolls(wanting(state)))).toEqual([
         true,
         true,
@@ -258,9 +260,45 @@ describe('parseDiscoverLookup', () => {
 
       expect(WANTED_POLL_INTERVAL_MS).toBe(6_000);
       expect(WANTED_POLL_LIMIT_MS).toBe(300_000);
-      expect(wantedPollDelay(wanting('QUEUED'), false)).toBe(WANTED_POLL_INTERVAL_MS);
-      expect(wantedPollDelay(wanting('WRITTEN'), false)).toBe(0);
-      expect(wantedPollDelay(wanting('WRITTEN'), true)).toBe(WANTED_POLL_INTERVAL_MS);
+      expect(wantedPollDelay(wanting('QUEUED'))).toBe(WANTED_POLL_INTERVAL_MS);
+      expect(wantedPollDelay(wanting('WRITING'))).toBe(WANTED_POLL_INTERVAL_MS);
+      expect(wantedPollDelay(wanting('WRITTEN'))).toBe(0);
+    });
+
+    it('reads how the writing stands, and "not wanted" from anything it does not know', () => {
+      expect(parseWantedStatus({ word: 'flânerie', state: 'WRITING' })).toEqual({ word: 'flânerie', state: 'WRITING' });
+      expect(parseWantedStatus({ word: null, state: 'NOT_WANTED' })).toEqual({ word: null, state: 'NOT_WANTED' });
+      expect(parseWantedStatus({ word: 'flânerie', state: 'SOMETHING_NEW' })).toEqual({ word: 'flânerie', state: 'NOT_WANTED' });
+      expect(parseWantedStatus({})).toEqual({ word: null, state: 'NOT_WANTED' });
+      expect(parseWantedStatus(undefined)).toEqual({ word: null, state: 'NOT_WANTED' });
+      expect(parseWantedStatus('QUEUED')).toEqual({ word: null, state: 'NOT_WANTED' });
+    });
+
+    it('moves the sheet on by how the writing stands', () => {
+      const queued = wanting('QUEUED');
+      const writing = wantedNext(queued, { word: 'flânerie', state: 'WRITING' });
+      expect(writing).toEqual({ ...queued, wanted: { word: 'flânerie', state: 'WRITING' } });
+      expect(wantedPolls(writing)).toBe(true);
+      // Published: the word is looked up again at once.
+      const written = wantedNext(queued, { word: null, state: 'WRITTEN' });
+      expect(written.wanted).toEqual({ word: 'flânerie', state: 'WRITTEN' });
+      expect(wantedPollDelay(written)).toBe(0);
+
+      const later = wantedNext(queued, { word: 'flânerie', state: 'LATER' });
+      expect(wantedPolls(later)).toBe(false);
+      expect(copy(later).detail).toBe('It is in line to be written; look it up again later.');
+
+      for (const state of ['FAILED', 'NOT_WANTED'] as const) {
+        const stopped = wantedNext(queued, { word: 'flânerie', state });
+        expect(stopped.wanted).toBeNull();
+        expect(copy(stopped)).toEqual(today);
+      }
+      expect(copy(wantedNext(queued, parseWantedStatus({ state: 'SOMETHING_NEW' })))).toEqual(today);
+
+      // A sheet that is no longer waiting is left as it is.
+      const found = parseDiscoverLookup(legacy);
+      expect(wantedNext(found, { word: 'house', state: 'QUEUED' })).toBe(found);
+      expect(wantedNext(later, { word: 'flânerie', state: 'WRITING' })).toBe(later);
     });
 
     it('reads as in line for later once the wait has run out', () => {

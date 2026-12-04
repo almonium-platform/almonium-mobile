@@ -34,3 +34,18 @@ it('looks a word up anonymously and shapes a response that lacks the lexicon fie
   expect(lookup.pronunciations).toEqual([]);
   expect(lookup.senses[0]).toMatchObject({ translations: ['house'], definition: null, cefr: null, examples: [] });
 });
+
+it('asks how the writing of a missing entry stands, and reads a state it does not know as not wanted', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockImplementationOnce(async () => new Response(JSON.stringify({ word: 'flânerie', state: 'WRITING' }), { status: 200 }))
+    .mockImplementationOnce(async () => new Response(JSON.stringify({ word: null, state: 'SOMETHING_NEW' }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  expect(await api.discoverWanted('flâneries', 'FR')).toEqual({ word: 'flânerie', state: 'WRITING' });
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    'https://api.example.test/v1/public/discover/wanted/FR?entry=fl%C3%A2neries',
+    expect.objectContaining({ headers: { Accept: 'application/json' } }),
+  );
+  expect(await api.discoverWanted('flâneries', 'FR')).toEqual({ word: null, state: 'NOT_WANTED' });
+});
