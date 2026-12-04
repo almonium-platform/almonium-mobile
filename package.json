@@ -54,7 +54,7 @@
     "expo-status-bar": "~3.0.9",
     "expo-system-ui": "~6.0.9",
     "expo-updates": "~29.0.20",
-    "firebase": "^12.16.0",
+    "firebase": "^13.4.0",
     "i18next": "^27.2.11",
     "i18next-icu": "^2.7.1",
     "intl-pluralrules": "^2.0.1",
