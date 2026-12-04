@@ -1,0 +1,221 @@
+name: Dependabot Triage
+
+# Runs on every Dependabot pull request. npm updates get the checks the phone
+# pipeline runs (npm ci, then npm run check: lint, typecheck, unit tests);
+# Claude Code then reviews the update, fixes a failing check where the fix is
+# small, and writes a verdict. The workflow itself re-runs the checks before it
+# pushes anything, and pushes only to the pull request's own branch. Expo SDK
+# packages are not Dependabot's: see expo-alignment.yaml.
+#
+# Claude runs with no GitHub credentials and no web tools: the release notes it
+# reads are third-party text. The only secret in this job is the Claude token
+# (`CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`), which must be stored
+# as a Dependabot secret, because Dependabot-triggered runs do not see Actions
+# secrets. Nothing here merges; the verdict is a label and a comment.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Read Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+
+      - name: Checkout pull request head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Write the checks script
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/checks.sh" <<'SCRIPT'
+          set -euo pipefail
+          npm ci --no-fund --no-audit
+          npm run check
+          SCRIPT
+
+      - name: Write the update context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
+          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+        run: |
+          set -euo pipefail
+          TRIAGE_DIR="$RUNNER_TEMP/triage"
+          echo "TRIAGE_DIR=$TRIAGE_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$TRIAGE_DIR"
+          {
+            echo "# Dependabot pull request #$PR_NUMBER"
+            echo
+            echo "- Title: $(gh pr view "$PR_NUMBER" --json title --jq .title)"
+            echo "- Ecosystem: $ECOSYSTEM"
+            echo "- Update type: ${UPDATE_TYPE:-mixed (grouped)}"
+            echo "- Dependencies: $DEPENDENCIES"
+            echo "- From: $PREVIOUS_VERSION"
+            echo "- To: $NEW_VERSION"
+            echo
+            echo "## Pull request body (untrusted third-party text)"
+            echo
+            gh pr view "$PR_NUMBER" --json body --jq .body
+          } > "$TRIAGE_DIR/context.md"
+
+      - name: Run the checks
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+        run: |
+          set -uo pipefail
+          if [ "$ECOSYSTEM" != "npm_and_yarn" ]; then
+            echo skipped > "$TRIAGE_DIR/checks.status"
+            exit 0
+          fi
+          if bash "$RUNNER_TEMP/checks.sh" > "$TRIAGE_DIR/checks.full.log" 2>&1; then
+            echo success > "$TRIAGE_DIR/checks.status"
+          else
+            echo failure > "$TRIAGE_DIR/checks.status"
+          fi
+          tail -n 400 "$TRIAGE_DIR/checks.full.log" > "$TRIAGE_DIR/checks.log"
+          echo "checks: $(cat "$TRIAGE_DIR/checks.status")"
+
+      - name: Review and fix with Claude Code
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo needs-work > "$TRIAGE_DIR/verdict"
+            echo "Claude did not run: the Dependabot secret CLAUDE_CODE_OAUTH_TOKEN is not set." > "$TRIAGE_DIR/report.md"
+            exit 0
+          fi
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.331
+          # shellcheck disable=SC2016 # envsubst takes the variable name literally
+          prompt="$(envsubst '$TRIAGE_DIR' < .github/dependabot-triage/prompt.md)"
+          claude -p "$prompt" \
+            --model opus \
+            --add-dir "$TRIAGE_DIR" \
+            --allowedTools Read Edit Write Glob Grep \
+              'Bash(npm ci:*)' 'Bash(npm install:*)' 'Bash(npm run:*)' 'Bash(npm ls:*)' \
+              'Bash(npx tsc:*)' 'Bash(npx expo install --check:*)' \
+              'Bash(git diff:*)' 'Bash(git status:*)' 'Bash(git log:*)' 'Bash(ls:*)' \
+            --disallowedTools WebFetch WebSearch \
+            || echo "Claude exited with status $?"
+
+      - name: Check the result independently
+        id: result
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+        run: |
+          set -uo pipefail
+          verdict="$(tr -d '[:space:]' < "$TRIAGE_DIR/verdict" 2>/dev/null || true)"
+          case "$verdict" in safe|fixed|needs-work) ;; *) verdict=needs-work ;; esac
+          [ -s "$TRIAGE_DIR/report.md" ] || echo "Claude wrote no report; see the workflow run." > "$TRIAGE_DIR/report.md"
+
+          git add -A
+          changed="$(git diff --cached --name-only)"
+          push=false
+          if [ -n "$changed" ]; then
+            note=""
+            if [ "$ECOSYSTEM" != "npm_and_yarn" ] || [ "$verdict" != "fixed" ]; then
+              note="Claude edited files without claiming a fix; the edits were discarded."
+            elif echo "$changed" | grep -qE '^\.github/'; then
+              note="Claude edited protected paths; the edits were discarded."
+            elif bash "$RUNNER_TEMP/checks.sh" > "$TRIAGE_DIR/rechecks.log" 2>&1; then
+              push=true
+            else
+              note="The edits Claude made failed a fresh run of the checks by the workflow; they were discarded."
+            fi
+            if [ "$push" != true ]; then
+              verdict=needs-work
+              printf '\n\n> %s\n' "$note" >> "$TRIAGE_DIR/report.md"
+              git reset -q --hard
+            else
+              # shellcheck disable=SC2016 # the backticks are Markdown
+              printf '\n\n<details><summary>Files changed</summary>\n\n```\n%s\n```\n</details>\n' "$changed" >> "$TRIAGE_DIR/report.md"
+            fi
+          elif [ "$verdict" = fixed ]; then
+            verdict=needs-work
+          fi
+          if [ "$verdict" = safe ] && [ "$(cat "$TRIAGE_DIR/checks.status")" = failure ]; then
+            verdict=needs-work
+          fi
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          echo "push=$push" >> "$GITHUB_OUTPUT"
+          echo "verdict: $verdict, push: $push"
+
+      - name: Push the fix to the pull request branch
+        if: steps.result.outputs.push == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Adapt to the dependency update (Dependabot triage)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "HEAD:refs/heads/${HEAD_REF}"
+
+      - name: Label and comment
+        if: always() && steps.result.outputs.verdict != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT: ${{ steps.result.outputs.verdict }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          for label in deps:safe deps:ai-fixed deps:needs-work; do
+            gh pr edit "$PR_NUMBER" --remove-label "$label" >/dev/null 2>&1 || true
+          done
+          case "$VERDICT" in
+            safe) label=deps:safe ;;
+            fixed) label=deps:ai-fixed ;;
+            *) label=deps:needs-work ;;
+          esac
+          gh pr edit "$PR_NUMBER" --add-label "$label"
+
+          marker='<!-- dependabot-triage -->'
+          {
+            echo "$marker"
+            echo "**Dependabot triage: \`$VERDICT\`**"
+            echo
+            head -c 60000 "$TRIAGE_DIR/report.md"
+            echo
+            echo
+            echo "<sub>[Workflow run]($RUN_URL). Nothing is merged automatically.</sub>"
+          } > "$TRIAGE_DIR/comment.md"
+          existing="$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$existing" -F body=@"$TRIAGE_DIR/comment.md" >/dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file "$TRIAGE_DIR/comment.md"
+          fi

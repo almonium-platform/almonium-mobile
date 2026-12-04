@@ -358,3 +358,24 @@ build, so each push is acceptable to both stores. TestFlight delivery normally
 takes a short Apple processing period; it is not an App Store production
 release. Internal TestFlight testing does not require a public App Store
 release; inviting external TestFlight testers can require Apple's beta review.
+
+## Dependency updates
+
+Two automations keep dependencies current, both landing on `develop`:
+
+- **Expo SDK alignment** ([`.github/workflows/expo-alignment.yaml`](.github/workflows/expo-alignment.yaml)),
+  every Monday and on demand. `npx expo install --check` compares the Expo and
+  React Native packages with the versions SDK 54 expects. On drift it runs
+  `npx expo install --fix`, then `npm run check`; if that passes it pushes to
+  `develop` and dispatches **Develop to phone**, and if not it opens or updates
+  the issue "Expo SDK alignment needs work". SDK upgrades stay a deliberate step.
+- **Dependabot** (`.github/dependabot.yml`) handles everything else: the npm
+  packages the SDK does not pin, and GitHub Actions. It leaves Expo's packages
+  to the alignment job. [`.github/workflows/dependabot-triage.yaml`](.github/workflows/dependabot-triage.yaml)
+  checks each pull request (`npm run check`), has Claude Code review it and fix
+  a failing check, and labels it `deps:safe`, `deps:ai-fixed` or
+  `deps:needs-work`. It needs the Dependabot secret `CLAUDE_CODE_OAUTH_TOKEN`.
+
+GitHub reads the Dependabot configuration and runs scheduled workflows from the
+default branch, `main`, so those two files are kept on `main` as well. Nothing
+on `main` builds without a version tag.

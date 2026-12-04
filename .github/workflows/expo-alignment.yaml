@@ -1,0 +1,113 @@
+name: Expo SDK alignment
+
+# Weekly, and on demand: `npx expo install --check` compares the Expo and React
+# Native packages with the versions the installed SDK expects. When they drift,
+# `npx expo install --fix` moves them, `npm run check` must pass, and the result
+# is pushed to develop and sent to the phones. When the check fails after the
+# fix, an issue says so instead. SDK upgrades (54 to 55) are not done here.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-alignment
+  cancel-in-progress: false
+
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out develop
+        uses: actions/checkout@v5
+        with:
+          ref: develop
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Compare with the SDK
+        id: compare
+        run: |
+          set -uo pipefail
+          if npx expo install --check > "$RUNNER_TEMP/check.log" 2>&1; then
+            echo "aligned=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "aligned=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/check.log"
+
+      - name: Move the packages and verify
+        id: fix
+        if: steps.compare.outputs.aligned == 'false'
+        run: |
+          set -uo pipefail
+          npx expo install --fix > "$RUNNER_TEMP/fix.log" 2>&1
+          if npm run check > "$RUNNER_TEMP/verify.log" 2>&1; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+          fi
+          git diff --stat
+
+      - name: Push to develop and send to the phones
+        if: steps.fix.outputs.verified == 'true'
+        run: |
+          set -euo pipefail
+          git diff --quiet && { echo "Nothing changed."; exit 0; }
+          sdk="$(node -p "require('expo/package.json').version.split('.')[0]")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -q -m "Dependencies: Expo packages at the versions SDK $sdk expects" \
+            -m "$(grep -E '^  [^ ]+@' "$RUNNER_TEMP/check.log" || true)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" HEAD:refs/heads/develop
+          # A push made with GITHUB_TOKEN starts no workflow; dispatch the phone pipeline instead.
+          gh workflow run develop-to-phone.yml --ref develop
+
+      - name: Report a failed alignment
+        if: steps.fix.outputs.verified == 'false'
+        run: |
+          set -euo pipefail
+          title="Expo SDK alignment needs work"
+          {
+            echo "\`npx expo install --fix\` moved these packages, and \`npm run check\` then failed. Nothing was pushed."
+            echo
+            echo '```'
+            grep -E '^  [^ ]+@' "$RUNNER_TEMP/check.log" || true
+            echo '```'
+            echo
+            echo '<details><summary>npm run check (last 80 lines)</summary>'
+            echo
+            echo '```'
+            tail -n 80 "$RUNNER_TEMP/verify.log"
+            echo '```'
+            echo '</details>'
+            echo
+            echo "[Workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+          } > "$RUNNER_TEMP/issue.md"
+          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$title" --label deps:needs-work --body-file "$RUNNER_TEMP/issue.md"
+          fi
