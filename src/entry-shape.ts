@@ -1,5 +1,5 @@
 import type { DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
-import { msg } from './i18n';
+import { msg, type Translate } from './i18n';
 import { languageVarieties } from './language-varieties';
 import { countryName } from './rights-report';
 
@@ -10,8 +10,7 @@ import { countryName } from './rights-report';
  * wording aligned with the web client's `entry-shape.ts`.
  */
 
-/** `t` of react-i18next or of `src/i18n`: the English text is the key. */
-export type Translate = (key: string, values?: Record<string, string | number>) => string;
+export type { Translate };
 
 const LABELS: Record<string, string> = {
   formal: msg('formal'), informal: msg('informal'), slang: msg('slang'),

@@ -1,3 +1,4 @@
+import type { Translate } from './i18n';
 import type { BookSummary, CefrLevel } from './types';
 
 export const cefrLevels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -132,8 +133,6 @@ export function editionLevels(editions: BookSummary[]): EditionLevel[] {
     .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || levelRank(a.level) - levelRank(b.level))
     .filter((entry) => !seen.has(`${entry.kind}:${entry.level}`) && seen.add(`${entry.kind}:${entry.level}`));
 }
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** "Original C1", "Lightly modernised C1", "Adapted B2": labels for each available edition. */
 export function editionLabel(t: Translate, edition: EditionLevel): string {

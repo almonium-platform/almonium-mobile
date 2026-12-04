@@ -4,7 +4,7 @@ import { parseDiscoverLookup, type DiscoverForm } from './discover';
 import { formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, senseMarks, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
-const t: Translate = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+const t: Translate = (key: string, values: Record<string, string | number> = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {}): DiscoverForm => ({
   form: 'x', features, varieties: [], senses: [], reading: null, note: null, ...extra,
 });

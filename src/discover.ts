@@ -1,3 +1,5 @@
+import type { Translate } from './i18n';
+
 export interface DiscoverFrequency {
   score: number;
   band: string;
@@ -292,7 +294,7 @@ export function missCopy(
   miss: DiscoverMiss,
   entry: string,
   language: string,
-  t: (key: string, values?: Record<string, string | number>) => string,
+  t: Translate,
 ): { title: string; detail: string | null } {
   switch (miss.kind) {
     case 'NOT_WRITTEN': {
