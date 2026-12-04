@@ -32,6 +32,10 @@ updates:
       - dependency-name: "@react-native-picker/*"
       - dependency-name: "@react-navigation/*"
       - dependency-name: "typescript"
+      # stream-chat 10 rewrote the client the chat screens are built on; it moves
+      # as one planned migration with the web client, not as a Dependabot bump.
+      - dependency-name: "stream-chat"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
