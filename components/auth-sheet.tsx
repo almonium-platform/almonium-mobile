@@ -7,6 +7,7 @@ import { Sheet } from '@/components/sheet';
 import { Button, Field } from '@/components/ui';
 import { isExpoGo, useAuth } from '@/src/auth-context';
 import { config } from '@/src/config';
+import type { Translate } from '@/src/i18n';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
@@ -127,7 +128,7 @@ export function AuthSheet({ reason, onClose, onSignedIn }: { reason: AuthReason 
   );
 }
 
-function reasonTitle(reason: AuthReason | null, t: (key: string, values?: Record<string, string>) => string) {
+function reasonTitle(reason: AuthReason | null, t: Translate) {
   switch (reason?.kind) {
     case 'save': return t('Keep {word} and your place in {book}', { word: reason.word, book: reason.book });
     case 'place': return t('Keep your place in {book}', { book: reason.book });

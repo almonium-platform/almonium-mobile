@@ -73,6 +73,16 @@ void i18next
 /** Translates at call time; use `useTranslation()` in components so they re-render on a change. */
 export const t: TFunction = i18next.t;
 
+/**
+ * `t` of react-i18next or of this module, as plain helpers take it: the English text is the key.
+ * Two call signatures rather than one optional `values`, because i18next 27 types `t` as a union of
+ * argument tuples, which TypeScript only accepts against separate signatures.
+ */
+export type Translate = {
+  (key: string): string;
+  (key: string, values: Record<string, string | number>): string;
+};
+
 /** Marks English copy held in a constant for extraction; translate it where it is shown, with `t(value)`. */
 export function msg<T extends string>(text: T): T {
   return text;
