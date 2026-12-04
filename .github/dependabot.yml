@@ -1,0 +1,44 @@
+version: 2
+
+# Updates target develop. Expo SDK 54 pins the versions of Expo's own packages
+# and of the React Native libraries it ships with; Dependabot does not know
+# those pins, so it leaves them alone and .github/workflows/expo-alignment.yaml
+# keeps them where the SDK expects. Everything else comes from Dependabot,
+# minor and patch bumps grouped, and .github/workflows/dependabot-triage.yaml
+# checks each pull request.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "eslint-config-expo"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "@types/react"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "@react-native-community/*"
+      - dependency-name: "@react-native-masked-view/*"
+      - dependency-name: "@react-native-picker/*"
+      - dependency-name: "@react-navigation/*"
+      - dependency-name: "typescript"
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
