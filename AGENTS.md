@@ -28,6 +28,13 @@ Finish each verified implementation iteration with a Git commit. Review the
 diff, preserve unrelated changes, and commit both `package.json` and
 `package-lock.json` for dependency changes.
 
+Push when done. After a verified commit, push it to `develop` without asking
+first: the owner wants finished work deployed, and a commit left local slows
+everyone down. A push also carries any other unpushed commits on `develop`;
+that is expected. If the remote moved, rebase onto it and push. Stop to ask
+only when you know the push would ship something broken or half-done. Never
+force-push a shared branch, and never merge into a `main` the pipeline owns.
+
 Run `npm run check` before committing. For navigation/native configuration
 changes, also run an Expo export or launch the relevant development build when
 the host toolchain is available.
