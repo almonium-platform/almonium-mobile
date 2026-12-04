@@ -11,10 +11,13 @@ import {
   tokenizeSentence,
   wantedLater,
   wantedNext,
-  wantedPollDelay,
+  wantedPauseMs,
   wantedPolls,
-  WANTED_POLL_INTERVAL_MS,
+  WANTED_FAILED_PAUSE_MS,
   WANTED_POLL_LIMIT_MS,
+  WANTED_REQUEST_TIMEOUT_MS,
+  WANTED_UNHELD_PAUSE_MS,
+  WANTED_WAIT_SECONDS,
   type DiscoverPronunciation,
 } from './discover';
 
@@ -246,7 +249,7 @@ describe('parseDiscoverLookup', () => {
       expect(missCopy(wanting('FAILED').miss!, 'flâneries', 'French', t)).toEqual(today);
     });
 
-    it('keeps waiting only while the entry is on its way, and looks it up at once when it was just published', () => {
+    it('keeps waiting only while the entry is on its way', () => {
       expect(['QUEUED', 'WRITING', 'WRITTEN', 'LATER', 'FAILED'].map((state) => wantedPolls(wanting(state)))).toEqual([
         true,
         true,
@@ -258,11 +261,27 @@ describe('parseDiscoverLookup', () => {
       expect(wantedPolls(parseDiscoverLookup(legacy))).toBe(false);
       expect(wantedPolls(null)).toBe(false);
 
-      expect(WANTED_POLL_INTERVAL_MS).toBe(6_000);
       expect(WANTED_POLL_LIMIT_MS).toBe(300_000);
-      expect(wantedPollDelay(wanting('QUEUED'))).toBe(WANTED_POLL_INTERVAL_MS);
-      expect(wantedPollDelay(wanting('WRITING'))).toBe(WANTED_POLL_INTERVAL_MS);
-      expect(wantedPollDelay(wanting('WRITTEN'))).toBe(0);
+    });
+
+    it('asks again at once after a held request, and pauses after an unheld or a failed one', () => {
+      expect(WANTED_WAIT_SECONDS).toBe(20);
+      expect(WANTED_REQUEST_TIMEOUT_MS).toBeGreaterThan(WANTED_WAIT_SECONDS * 1_000);
+      expect(WANTED_UNHELD_PAUSE_MS).toBe(2_000);
+      expect(WANTED_FAILED_PAUSE_MS).toBe(3_000);
+
+      // Held for its twenty seconds, or until the state changed: the next request follows straight away.
+      expect(wantedPauseMs({ word: 'flânerie', state: 'QUEUED' }, 20_000)).toBe(0);
+      expect(wantedPauseMs({ word: 'flânerie', state: 'WRITING' }, 2_000)).toBe(0);
+      // Answered "still waiting" at once: an old server, or one holding all the readers it can.
+      expect(wantedPauseMs({ word: 'flânerie', state: 'QUEUED' }, 40)).toBe(WANTED_UNHELD_PAUSE_MS);
+      expect(wantedPauseMs({ word: 'flânerie', state: 'WRITING' }, 1_999)).toBe(WANTED_UNHELD_PAUSE_MS);
+      // Any other state is answered at once by design and nothing waits on it.
+      for (const state of ['WRITTEN', 'LATER', 'FAILED', 'NOT_WANTED'] as const) {
+        expect(wantedPauseMs({ word: null, state }, 40)).toBe(0);
+      }
+      expect(wantedPauseMs(null, 40)).toBe(WANTED_FAILED_PAUSE_MS);
+      expect(wantedPauseMs(null, 30_000)).toBe(WANTED_FAILED_PAUSE_MS);
     });
 
     it('reads how the writing stands, and "not wanted" from anything it does not know', () => {
@@ -282,7 +301,7 @@ describe('parseDiscoverLookup', () => {
       // Published: the word is looked up again at once.
       const written = wantedNext(queued, { word: null, state: 'WRITTEN' });
       expect(written.wanted).toEqual({ word: 'flânerie', state: 'WRITTEN' });
-      expect(wantedPollDelay(written)).toBe(0);
+      expect(wantedPolls(written)).toBe(true);
 
       const later = wantedNext(queued, { word: 'flânerie', state: 'LATER' });
       expect(wantedPolls(later)).toBe(false);

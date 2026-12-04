@@ -37,7 +37,7 @@ import { config } from '@/src/config';
 import type { ReadingPlace } from '@/src/progress-utils';
 import { decodeJsonBody, errorMessageFromBody } from '@/src/http-errors';
 import { t } from './i18n';
-import { parseDiscoverLookup, parseWantedStatus } from '@/src/discover';
+import { parseDiscoverLookup, parseWantedStatus, WANTED_REQUEST_TIMEOUT_MS, WANTED_WAIT_SECONDS } from '@/src/discover';
 import type { RightsReportReceipt, RightsReportRequest } from '@/src/rights-report';
 import type { LearningActivity, Rhythm, WeeklyTarget } from '@/src/rhythm';
 import type {
@@ -56,9 +56,13 @@ export class ApiError extends Error {
   }
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit = {}) {
+/** Gives up after `timeoutMs`, or the moment the caller's own `init.signal` is aborted. */
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 15_000) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, timeoutMs);
+  if (init.signal?.aborted) abort();
+  init.signal?.addEventListener('abort', abort);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
@@ -68,6 +72,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}) {
     throw error;
   } finally {
     clearTimeout(timeout);
+    init.signal?.removeEventListener('abort', abort);
   }
 }
 
@@ -101,10 +106,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return decodeJsonBody<T>(await response.text());
 }
 
-async function publicRequest<T>(path: string): Promise<T> {
-  const response = await fetchWithTimeout(`${config.apiBaseUrl}${path}`, {
-    headers: { Accept: 'application/json' },
-  });
+async function publicRequest<T>(path: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
+  const response = await fetchWithTimeout(
+    `${config.apiBaseUrl}${path}`,
+    { headers: { Accept: 'application/json' }, ...(options.signal ? { signal: options.signal } : {}) },
+    options.timeoutMs,
+  );
   if (!response.ok) throw new ApiError(await responseError(response), response.status);
   return decodeJsonBody<T>(await response.text());
 }
@@ -163,10 +170,14 @@ export const api = {
       `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`,
     ).then(parseDiscoverLookup);
   },
-  /** How the writing of a word with no entry yet stands; light enough to ask every few seconds. */
-  discoverWanted: (entry: string, language: string) =>
+  /**
+   * How the writing of a word with no entry yet stands. While it is waiting or being written the server holds the
+   * request until that changes, or for `WANTED_WAIT_SECONDS`; `signal` gives the request up.
+   */
+  discoverWanted: (entry: string, language: string, signal?: AbortSignal) =>
     publicRequest<unknown>(
-      `/public/discover/wanted/${encodeURIComponent(language)}?${new URLSearchParams({ entry })}`,
+      `/public/discover/wanted/${encodeURIComponent(language)}?${new URLSearchParams({ entry, wait: String(WANTED_WAIT_SECONDS) })}`,
+      { signal, timeoutMs: WANTED_REQUEST_TIMEOUT_MS },
     ).then(parseWantedStatus),
   updateUsername: (username: string) =>
     request<void>('/users/me/username', {

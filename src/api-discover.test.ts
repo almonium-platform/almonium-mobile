@@ -5,7 +5,10 @@ import { api } from './api';
 vi.mock('@/src/firebase', () => ({ auth: { currentUser: null } }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'https://api.example.test/v1' } }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 it('looks a word up anonymously and shapes a response that lacks the lexicon fields', async () => {
   const fetchMock = vi.fn().mockImplementation(
@@ -44,8 +47,36 @@ it('asks how the writing of a missing entry stands, and reads a state it does no
 
   expect(await api.discoverWanted('flâneries', 'FR')).toEqual({ word: 'flânerie', state: 'WRITING' });
   expect(fetchMock).toHaveBeenLastCalledWith(
-    'https://api.example.test/v1/public/discover/wanted/FR?entry=fl%C3%A2neries',
+    'https://api.example.test/v1/public/discover/wanted/FR?entry=fl%C3%A2neries&wait=20',
     expect.objectContaining({ headers: { Accept: 'application/json' } }),
   );
   expect(await api.discoverWanted('flâneries', 'FR')).toEqual({ word: null, state: 'NOT_WANTED' });
+});
+
+it('lets a held request run for thirty seconds, and gives it up when the sheet stops waiting', async () => {
+  const signals: AbortSignal[] = [];
+  const fetchMock = vi.fn().mockImplementation(
+    (_url: string, init: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        signals.push(init.signal);
+        init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  vi.useFakeTimers();
+
+  const held = expect(api.discoverWanted('flâneries', 'FR')).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(29_000);
+  expect(signals[0].aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(signals[0].aborted).toBe(true);
+  await held;
+
+  const stop = new AbortController();
+  const stopped = expect(api.discoverWanted('flâneries', 'FR', stop.signal)).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(signals[1].aborted).toBe(false);
+  stop.abort();
+  expect(signals[1].aborted).toBe(true);
+  await stopped;
 });

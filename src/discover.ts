@@ -159,9 +159,18 @@ export interface DiscoverWantedStatus {
   state: DiscoverWantedState | 'NOT_WANTED';
 }
 
-/** How often the sheet asks how the writing of an entry stands, and for how long before it stops. */
-export const WANTED_POLL_INTERVAL_MS = 6_000;
+/**
+ * The sheet asks how the writing of an entry stands with a request the server holds open until the state changes,
+ * or for `WANTED_WAIT_SECONDS`; the request itself is given a little longer. It asks again as soon as it is
+ * answered, for at most `WANTED_POLL_LIMIT_MS` in all.
+ */
+export const WANTED_WAIT_SECONDS = 20;
+export const WANTED_REQUEST_TIMEOUT_MS = 30_000;
 export const WANTED_POLL_LIMIT_MS = 5 * 60_000;
+/** An answer that still says "waiting" this soon was not held: the sheet pauses this long before asking again. */
+export const WANTED_UNHELD_PAUSE_MS = 2_000;
+/** The pause after a request that failed. */
+export const WANTED_FAILED_PAUSE_MS = 3_000;
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
 const record = (value: unknown) =>
@@ -333,9 +342,14 @@ export function wantedPolls(lookup: DiscoverLookup | null | undefined): boolean 
   return state === 'QUEUED' || state === 'WRITING' || state === 'WRITTEN';
 }
 
-/** How long to wait before the next step: no time at all for an entry published a moment ago, which is looked up. */
-export function wantedPollDelay(lookup: DiscoverLookup): number {
-  return lookup.wanted?.state === 'WRITTEN' ? 0 : WANTED_POLL_INTERVAL_MS;
+/**
+ * How long to pause before the next request, given the answer (null when the request failed) and how long it took.
+ * A held request is followed at once; a server that answered "still waiting" straight away is not hammered.
+ */
+export function wantedPauseMs(status: DiscoverWantedStatus | null, tookMs: number): number {
+  if (!status) return WANTED_FAILED_PAUSE_MS;
+  const waiting = status.state === 'QUEUED' || status.state === 'WRITING';
+  return waiting && tookMs < WANTED_UNHELD_PAUSE_MS ? WANTED_UNHELD_PAUSE_MS : 0;
 }
 
 /**

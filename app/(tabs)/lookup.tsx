@@ -32,9 +32,8 @@ import {
   tokenizeSentence,
   wantedLater,
   wantedNext,
-  wantedPollDelay,
+  wantedPauseMs,
   wantedPolls,
-  WANTED_POLL_INTERVAL_MS,
   WANTED_POLL_LIMIT_MS,
   type DiscoverLookup,
 } from '@/src/discover';
@@ -69,8 +68,9 @@ export default function LookupScreen() {
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [playingClip, setPlayingClip] = useState<string | null>(null);
   const handledSharedText = useRef('');
-  // Since when the sheet has been waiting for an entry that is being written, and whether it has looked it up again.
-  const waiting = useRef<{ since: number; lookedUpAgain: boolean } | null>(null);
+  // Since when the sheet has been waiting for an entry that is being written, how long it pauses before it asks
+  // again, and whether it has looked the word up again.
+  const waiting = useRef<{ since: number; pause: number; lookedUpAgain: boolean } | null>(null);
   const player = useAudioPlayer();
   const playback = useAudioPlayerStatus(player);
 
@@ -146,14 +146,14 @@ export default function LookupScreen() {
     }
   }, [lookupMutation, params.text]);
 
-  // While the entry is being written the sheet asks, quietly, how the writing stands, and once it is published
-  // looks the word up again, a single time, and shows it. It stops when the reader looks something else up or
-  // leaves the tab, and after five minutes says "later" instead.
+  // While the entry is being written the sheet asks, quietly, how the writing stands, one held request after
+  // another, and once it is published looks the word up again, a single time, and shows it. It stops when the
+  // reader looks something else up or leaves the tab, and after five minutes says "later" instead.
   const awaited = lookup && !lookupMutation.isPending && wantedPolls(lookup) ? lookup : null;
   useFocusEffect(
     useCallback(() => {
       if (!awaited) return;
-      const progress = (waiting.current ??= { since: Date.now(), lookedUpAgain: false });
+      const progress = (waiting.current ??= { since: Date.now(), pause: 0, lookedUpAgain: false });
       const written = awaited.wanted?.state === 'WRITTEN';
       if (written && progress.lookedUpAgain) {
         setLookup(wantedLater(awaited));
@@ -161,29 +161,37 @@ export default function LookupScreen() {
       }
       let active = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const askAfter = (delay: number) => {
-        if (delay && Date.now() - progress.since >= WANTED_POLL_LIMIT_MS) {
+      const request = new AbortController();
+      const askAfter = (pause: number) => {
+        // An entry just published is looked up whatever the hour; everything else keeps to the limit.
+        if ((pause || !written) && Date.now() - progress.since >= WANTED_POLL_LIMIT_MS) {
           setLookup(wantedLater(awaited));
           return;
         }
         timer = setTimeout(() => {
+          const asked = Date.now();
           const answer = written
             ? api.discover(awaited.entry, awaited.language, awaited.translationLanguage, awaited.sourceContext ?? undefined)
-            : api.discoverWanted(awaited.entry, awaited.language).then((status) => wantedNext(awaited, status));
+            : api.discoverWanted(awaited.entry, awaited.language, request.signal).then((status) => {
+                if (active) progress.pause = wantedPauseMs(status, Date.now() - asked);
+                return wantedNext(awaited, status);
+              });
           answer.then(
             (next) => {
               if (!active) return;
               if (written) progress.lookedUpAgain = true;
               setLookup(next);
             },
-            () => active && askAfter(WANTED_POLL_INTERVAL_MS),
+            () => active && askAfter(wantedPauseMs(null, Date.now() - asked)),
           );
-        }, delay);
+        }, pause);
       };
-      askAfter(wantedPollDelay(awaited));
+      askAfter(written ? 0 : progress.pause);
+      progress.pause = 0;
       return () => {
         active = false;
         clearTimeout(timer);
+        request.abort();
       };
     }, [awaited]),
   );

@@ -38,9 +38,10 @@ import {
   senseMeanings,
   wantedLater,
   wantedNext,
+  wantedPauseMs,
   wantedPolls,
   type DiscoverLookup,
-  WANTED_POLL_INTERVAL_MS,
+  type DiscoverWantedStatus,
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
 import { partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
@@ -390,27 +391,36 @@ export default function ReaderScreen() {
     const timer = setTimeout(() => setWordWaitOver(true), WANTED_POLL_LIMIT_MS);
     return () => clearTimeout(timer);
   }, [selection, wordAwaited]);
-  // While the entry is being written the sheet asks, quietly, how the writing stands, and looks the word up
-  // again, once, when it is published.
+  // While the entry is being written the sheet asks, quietly, how the writing stands, one held request after
+  // another, and looks the word up again, once, when it is published.
   const wordWanted = selectionQuery.data?.wanted?.state;
+  const wordWritten = wordWanted === 'WRITTEN';
+  const wordInWriting = wordWanted === 'QUEUED' || wordWanted === 'WRITING';
   const { refetch: refetchWord } = selectionQuery;
   useEffect(() => {
     if (!selection || wordWaitOver) return;
-    if (wordWanted === 'WRITTEN') void refetchWord();
-    if (wordWanted !== 'QUEUED' && wordWanted !== 'WRITING') return;
-    let active = true;
-    const timer = setInterval(() => {
-      api.discoverWanted(selection.entry, lookupLanguage).then(
-        (status) =>
-          active && queryClient.setQueryData<DiscoverLookup>(wordQueryKey, (word) => word && wantedNext(word, status)),
-        () => undefined,
-      );
-    }, WANTED_POLL_INTERVAL_MS);
-    return () => {
-      active = false;
-      clearInterval(timer);
+    if (wordWritten) void refetchWord();
+    if (!wordInWriting) return;
+    const request = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      const asked = Date.now();
+      const answered = (status: DiscoverWantedStatus | null) => {
+        if (request.signal.aborted) return;
+        if (status) queryClient.setQueryData<DiscoverLookup>(wordQueryKey, (word) => word && wantedNext(word, status));
+        // Any other answer ends the waiting, and with it this effect.
+        if (!status || status.state === 'QUEUED' || status.state === 'WRITING') {
+          timer = setTimeout(ask, wantedPauseMs(status, Date.now() - asked));
+        }
+      };
+      api.discoverWanted(selection.entry, lookupLanguage, request.signal).then(answered, () => answered(null));
     };
-  }, [selection, wordWanted, wordWaitOver, lookupLanguage, wordQueryKey, queryClient, refetchWord]);
+    ask();
+    return () => {
+      request.abort();
+      clearTimeout(timer);
+    };
+  }, [selection, wordWritten, wordInWriting, wordWaitOver, lookupLanguage, wordQueryKey, queryClient, refetchWord]);
   const itemsQuery = useQuery({
     queryKey: ['cards', firebaseUser?.uid, sourceLanguage],
     queryFn: () => api.cards(sourceLanguage),
