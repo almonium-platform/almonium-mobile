@@ -43,7 +43,7 @@ jobs:
         uses: dependabot/fetch-metadata@v3
 
       - name: Checkout pull request head
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false

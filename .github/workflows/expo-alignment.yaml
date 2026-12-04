@@ -31,7 +31,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check out develop
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: develop
           persist-credentials: false
