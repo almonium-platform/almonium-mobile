@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -30,6 +30,11 @@ import {
   orderedPronunciations,
   senseMeanings,
   tokenizeSentence,
+  wantedLater,
+  wantedPollDelay,
+  wantedPolls,
+  WANTED_POLL_INTERVAL_MS,
+  WANTED_POLL_LIMIT_MS,
   type DiscoverLookup,
 } from '@/src/discover';
 import { lexemeFacts, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
@@ -63,6 +68,8 @@ export default function LookupScreen() {
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [playingClip, setPlayingClip] = useState<string | null>(null);
   const handledSharedText = useRef('');
+  // Since when the sheet has been waiting for an entry that is being written, and whether it has asked at once.
+  const waiting = useRef<{ since: number; askedAtOnce: boolean } | null>(null);
   const player = useAudioPlayer();
   const playback = useAudioPlayerStatus(player);
 
@@ -111,6 +118,7 @@ export default function LookupScreen() {
     },
     onSuccess: (result) => {
       void trackFirst('first_lookup', profile?.id);
+      waiting.current = null;
       setLookup(result);
       setSenseIndex(0);
       setPlayingClip(null);
@@ -136,6 +144,39 @@ export default function LookupScreen() {
       if (entry) lookupMutation.mutate({ entry });
     }
   }, [lookupMutation, params.text]);
+
+  // While the entry is being written the sheet asks for it again, quietly, and shows it when it comes. It stops
+  // when the reader looks something else up or leaves the tab, and after five minutes says "later" instead.
+  const awaited = lookup && !lookupMutation.isPending && wantedPolls(lookup) ? lookup : null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!awaited) return;
+      const progress = (waiting.current ??= { since: Date.now(), askedAtOnce: false });
+      let active = true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const askAfter = (delay: number) => {
+        if (Date.now() - progress.since >= WANTED_POLL_LIMIT_MS) {
+          setLookup(wantedLater(awaited));
+          return;
+        }
+        timer = setTimeout(() => {
+          api
+            .discover(awaited.entry, awaited.language, awaited.translationLanguage, awaited.sourceContext ?? undefined)
+            .then(
+              (result) => active && setLookup(result),
+              () => active && askAfter(WANTED_POLL_INTERVAL_MS),
+            );
+        }, delay);
+      };
+      const delay = wantedPollDelay(awaited, progress.askedAtOnce);
+      if (!delay) progress.askedAtOnce = true;
+      askAfter(delay);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [awaited]),
+  );
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -594,12 +635,15 @@ export default function LookupScreen() {
                 </View>
               ) : lookup.miss ? (
                 <View style={styles.emptyNotice}>
-                  <Text style={styles.emptyNoticeTitle}>
-                    {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).title}
-                  </Text>
-                  {!!missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).detail && (
+                  <View style={styles.emptyNoticeHeading}>
+                    {wantedPolls(lookup) && <ActivityIndicator size="small" color={colors.primary} />}
+                    <Text style={[styles.emptyNoticeTitle, styles.emptyNoticeHeadingText]}>
+                      {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).title}
+                    </Text>
+                  </View>
+                  {!!missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).detail && (
                     <Text style={styles.subhead}>
-                      {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).detail}
+                      {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).detail}
                     </Text>
                   )}
                   {lookup.miss.suggestions.length > 0 && (
@@ -707,6 +751,8 @@ const useStyles = createThemedStyles((colors) => ({
   correctionChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.surface },
   correctionChipText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
   emptyNotice: { gap: 4 },
+  emptyNoticeHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  emptyNoticeHeadingText: { flex: 1 },
   emptyNoticeTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14.5, lineHeight: 21 },
   wordSheet: { gap: 15, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
   entryHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },

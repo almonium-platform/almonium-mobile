@@ -122,6 +122,8 @@ export interface DiscoverLookup {
   scriptMismatch: boolean;
   /** Set when the dictionary has no entry for the word in the language asked for. */
   miss: DiscoverMiss | null;
+  /** Set when a word with no entry yet has been handed to the writer; only ever beside a NOT_WRITTEN miss. */
+  wanted: DiscoverWanted | null;
 }
 
 export const DISCOVER_MISS_KINDS = ['NOT_WRITTEN', 'NAME', 'SHORTENED_OR_MISSPELLED', 'FRAGMENT', 'UNKNOWN'] as const;
@@ -137,6 +139,23 @@ export interface DiscoverMiss {
   word: string | null;
   suggestions: string[];
 }
+
+export const DISCOVER_WANTED_STATES = ['QUEUED', 'WRITING', 'WRITTEN', 'LATER', 'FAILED'] as const;
+export type DiscoverWantedState = (typeof DISCOVER_WANTED_STATES)[number];
+
+/**
+ * Where the writing of a missing entry stands: waiting for the writer, being written, published a moment ago
+ * (look it up again at once), put off to a later day, or tried and failed. `word` is the word the entry is
+ * written under, which may be the base of what was typed.
+ */
+export interface DiscoverWanted {
+  word: string | null;
+  state: DiscoverWantedState;
+}
+
+/** How often the sheet asks again for an entry that is being written, and for how long before it stops. */
+export const WANTED_POLL_INTERVAL_MS = 6_000;
+export const WANTED_POLL_LIMIT_MS = 5 * 60_000;
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
 const record = (value: unknown) =>
@@ -254,6 +273,7 @@ export function senseMeanings(sense: DiscoverSense | null | undefined): string[]
 export function parseDiscoverLookup(value: unknown): DiscoverLookup {
   const data = record(value) ?? {};
   const frequency = record(data.frequency);
+  const miss = parseMiss(data.miss);
   return {
     entry: text(data.entry) ?? '',
     sourceContext: text(data.sourceContext),
@@ -270,7 +290,8 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     requestedLanguage: text(data.requestedLanguage),
     availableLanguages: strings(data.availableLanguages),
     scriptMismatch: data.scriptMismatch === true,
-    miss: parseMiss(data.miss),
+    miss,
+    wanted: miss?.kind === 'NOT_WRITTEN' ? parseWanted(data.wanted) : null,
   };
 }
 
@@ -286,18 +307,55 @@ function parseMiss(value: unknown): DiscoverMiss | null {
   };
 }
 
+/** A state this build has no words for reads as nothing wanted, so the sheet says what it said before. */
+function parseWanted(value: unknown): DiscoverWanted | null {
+  const wanted = record(value);
+  const state = DISCOVER_WANTED_STATES.find((known) => known === wanted?.state);
+  return wanted && state ? { word: text(wanted.word), state } : null;
+}
+
+/** True while the entry is on its way, so the sheet should keep asking for it. */
+export function wantedPolls(lookup: DiscoverLookup | null | undefined): boolean {
+  const state = lookup?.wanted?.state;
+  return state === 'QUEUED' || state === 'WRITING' || state === 'WRITTEN';
+}
+
+/** How long to wait before asking again: no time at all, once, for an entry published a moment ago. */
+export function wantedPollDelay(lookup: DiscoverLookup, askedAtOnce: boolean): number {
+  return lookup.wanted?.state === 'WRITTEN' && !askedAtOnce ? 0 : WANTED_POLL_INTERVAL_MS;
+}
+
+/** The lookup as the sheet shows it once the wait has run out: the entry will come on a later day. */
+export function wantedLater(lookup: DiscoverLookup): DiscoverLookup {
+  return lookup.wanted ? { ...lookup, wanted: { ...lookup.wanted, state: 'LATER' } } : lookup;
+}
+
 /**
  * What the sheet says of a word with no entry: a line that names what the word is and, for some kinds, a second
- * that explains. `language` is the name of the language looked in.
+ * that explains. `language` is the name of the language looked in. A word not written yet reads differently
+ * while its entry is being written (`wanted`) or is put off to a later day.
  */
 export function missCopy(
   miss: DiscoverMiss,
   entry: string,
   language: string,
   t: Translate,
+  wanted?: DiscoverWanted | null,
 ): { title: string; detail: string | null } {
   switch (miss.kind) {
     case 'NOT_WRITTEN': {
+      if (wanted?.state === 'QUEUED' || wanted?.state === 'WRITING' || wanted?.state === 'WRITTEN') {
+        return {
+          title: t('We’re writing the entry for “{word}” now.', { word: wanted.word ?? miss.word ?? entry }),
+          detail: t('It usually takes a minute or two. It will appear here by itself.'),
+        };
+      }
+      if (wanted?.state === 'LATER') {
+        return {
+          title: t('“{entry}” has no entry yet.', { entry }),
+          detail: t('It is in line to be written; look it up again later.'),
+        };
+      }
       const base = miss.word && miss.word.toLocaleLowerCase() !== entry.toLocaleLowerCase() ? miss.word : null;
       return {
         title: t('“{entry}” has no entry yet.', { entry }),

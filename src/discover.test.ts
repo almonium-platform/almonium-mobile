@@ -8,6 +8,11 @@ import {
   parseDiscoverLookup,
   senseMeanings,
   tokenizeSentence,
+  wantedLater,
+  wantedPollDelay,
+  wantedPolls,
+  WANTED_POLL_INTERVAL_MS,
+  WANTED_POLL_LIMIT_MS,
   type DiscoverPronunciation,
 } from './discover';
 
@@ -166,6 +171,7 @@ describe('parseDiscoverLookup', () => {
       availableLanguages: [],
       scriptMismatch: false,
       miss: null,
+      wanted: null,
     });
   });
 
@@ -191,6 +197,77 @@ describe('parseDiscoverLookup', () => {
     expect(missCopy({ kind: 'UNKNOWN', word: null, suggestions: ['antenna'] }, 'antena', 'English', t)).toEqual({
       title: 'No English word “antena” that we know of.',
       detail: null,
+    });
+  });
+
+  describe('a missing entry that is being written', () => {
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      key.replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
+    const missing = { ...legacy, entry: 'flâneries', senses: [], miss: { kind: 'NOT_WRITTEN', word: 'flânerie', suggestions: [] } };
+    const wanting = (state: string) => parseDiscoverLookup({ ...missing, wanted: { word: 'flânerie', state } });
+    const today = {
+      title: '“flâneries” has no entry yet.',
+      detail: 'It is a form of “flânerie”, a French word the dictionary hasn’t written yet.',
+    };
+    const copy = (lookup: ReturnType<typeof parseDiscoverLookup>) =>
+      missCopy(lookup.miss!, lookup.entry, 'French', t, lookup.wanted);
+
+    it('reads where the writing stands, and nothing from a state it does not know', () => {
+      expect(wanting('QUEUED').wanted).toEqual({ word: 'flânerie', state: 'QUEUED' });
+      expect(parseDiscoverLookup({ ...missing, wanted: { state: 'WRITING' } }).wanted).toEqual({ word: null, state: 'WRITING' });
+      expect(parseDiscoverLookup(missing).wanted).toBeNull();
+      expect(parseDiscoverLookup({ ...missing, wanted: null }).wanted).toBeNull();
+      expect(wanting('SOMETHING_NEW').wanted).toBeNull();
+      expect(parseDiscoverLookup({ ...missing, wanted: 'QUEUED' }).wanted).toBeNull();
+      // Only a word not written yet is ever wanted.
+      expect(parseDiscoverLookup({ ...legacy, wanted: { word: 'house', state: 'QUEUED' } }).wanted).toBeNull();
+      expect(
+        parseDiscoverLookup({ ...missing, miss: { kind: 'NAME' }, wanted: { word: 'flânerie', state: 'QUEUED' } }).wanted,
+      ).toBeNull();
+    });
+
+    it('says the entry is on its way, in line for later, or simply not there', () => {
+      const writing = {
+        title: 'We’re writing the entry for “flânerie” now.',
+        detail: 'It usually takes a minute or two. It will appear here by itself.',
+      };
+      expect(copy(wanting('QUEUED'))).toEqual(writing);
+      expect(copy(wanting('WRITING'))).toEqual(writing);
+      expect(copy(wanting('WRITTEN'))).toEqual(writing);
+      expect(copy(parseDiscoverLookup({ ...missing, wanted: { state: 'QUEUED' } })).title).toBe(writing.title);
+      expect(copy(wanting('LATER'))).toEqual({
+        title: '“flâneries” has no entry yet.',
+        detail: 'It is in line to be written; look it up again later.',
+      });
+      expect(copy(wanting('FAILED'))).toEqual(today);
+      expect(copy(parseDiscoverLookup(missing))).toEqual(today);
+      expect(missCopy(wanting('FAILED').miss!, 'flâneries', 'French', t)).toEqual(today);
+    });
+
+    it('keeps asking only while the entry is on its way, and at once when it was just published', () => {
+      expect(['QUEUED', 'WRITING', 'WRITTEN', 'LATER', 'FAILED'].map((state) => wantedPolls(wanting(state)))).toEqual([
+        true,
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(wantedPolls(parseDiscoverLookup(missing))).toBe(false);
+      expect(wantedPolls(parseDiscoverLookup(legacy))).toBe(false);
+      expect(wantedPolls(null)).toBe(false);
+
+      expect(WANTED_POLL_INTERVAL_MS).toBe(6_000);
+      expect(WANTED_POLL_LIMIT_MS).toBe(300_000);
+      expect(wantedPollDelay(wanting('QUEUED'), false)).toBe(WANTED_POLL_INTERVAL_MS);
+      expect(wantedPollDelay(wanting('WRITTEN'), false)).toBe(0);
+      expect(wantedPollDelay(wanting('WRITTEN'), true)).toBe(WANTED_POLL_INTERVAL_MS);
+    });
+
+    it('reads as in line for later once the wait has run out', () => {
+      const later = wantedLater(wanting('WRITING'));
+      expect(later.wanted).toEqual({ word: 'flânerie', state: 'LATER' });
+      expect(wantedPolls(later)).toBe(false);
+      expect(wantedLater(parseDiscoverLookup(missing)).wanted).toBeNull();
     });
   });
 

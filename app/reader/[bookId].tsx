@@ -32,7 +32,15 @@ import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
-import { missCopy, normalizedLookupEntry, senseMeanings } from '@/src/discover';
+import {
+  missCopy,
+  normalizedLookupEntry,
+  senseMeanings,
+  wantedLater,
+  wantedPolls,
+  WANTED_POLL_INTERVAL_MS,
+  WANTED_POLL_LIMIT_MS,
+} from '@/src/discover';
 import { partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
@@ -358,6 +366,8 @@ export default function ReaderScreen() {
   const translationLanguage = guest
     ? guestTranslationLanguage(getLocales().map((locale) => locale.languageTag), lookupLanguage)
     : profile?.fluentLangs.find((language) => language !== lookupLanguage) ?? (lookupLanguage === 'EN' ? 'UK' : 'EN');
+  // True once the sheet has waited five minutes for an entry that is being written: it stops asking then.
+  const [wordWaitOver, setWordWaitOver] = useState(false);
   const selectionQuery = useQuery({
     queryKey: ['discover', selection?.entry, lookupLanguage, translationLanguage, selection?.context],
     queryFn: async () => {
@@ -366,7 +376,16 @@ export default function ReaderScreen() {
       return result;
     },
     enabled: Boolean(selection && lookupLanguage),
+    // While the entry is being written the sheet asks again, quietly, and shows it when it comes.
+    refetchInterval: (query) => (!wordWaitOver && wantedPolls(query.state.data) ? WANTED_POLL_INTERVAL_MS : false),
   });
+  const wordAwaited = wantedPolls(selectionQuery.data);
+  useEffect(() => {
+    setWordWaitOver(false);
+    if (!wordAwaited) return;
+    const timer = setTimeout(() => setWordWaitOver(true), WANTED_POLL_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [selection, wordAwaited]);
   const itemsQuery = useQuery({
     queryKey: ['cards', firebaseUser?.uid, sourceLanguage],
     queryFn: () => api.cards(sourceLanguage),
@@ -737,7 +756,7 @@ export default function ReaderScreen() {
     : error instanceof Error ? error.message : t('Please try again.');
   const content = parallelActive ? parallelQuery.data : textQuery.data;
   const savedInLanguage = itemsQuery.data?.length ?? 0;
-  const lookup = selectionQuery.data;
+  const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
@@ -807,8 +826,9 @@ export default function ReaderScreen() {
               ) : (
                 <Text style={styles.status}>
                   {lookup.miss
-                    ? missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t).title
+                    ? missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).title
                     : t('No structured dictionary sense is available yet.')}
+                  {wantedPolls(lookup) && ` ${t('It usually takes a minute or two. It will appear here by itself.')}`}
                 </Text>
               )}
             </View>
