@@ -174,14 +174,20 @@ export const api = {
       ? request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text})})
       : publicPost<ResolvedPassage>(path, {text});
   },
-  discover: (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string) => {
+  discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);
     if (senseId) query.set('senseId', senseId);
+    if (contextResolved) query.set('contextResolved', 'true');
     if (!requestEntry) query.set('requestEntry', 'false');
-    return publicRequest<unknown>(
-      `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`,
-    ).then(parseDiscoverLookup);
+    const path = `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`;
+    const read = () => context && auth.currentUser ? request<unknown>(path) : publicRequest<unknown>(path);
+    let result = await read();
+    while (result && typeof result === 'object' && 'status' in result && result.status === 'pending') {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      result = await read();
+    }
+    return parseDiscoverLookup(result);
   },
   /**
    * How the writing of a word with no entry yet stands. While it is waiting or being written the server holds the

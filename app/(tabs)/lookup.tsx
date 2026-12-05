@@ -124,9 +124,9 @@ export default function LookupScreen() {
   });
 
   const lookupMutation = useMutation({
-    mutationFn: ({ entry, sourceContext, targetLanguage, resolved }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; resolved?: boolean }) => {
+    mutationFn: ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
-      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved);
+      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved);
     },
     onSuccess: (result, variables) => {
       void trackFirst('first_lookup', profile?.id);

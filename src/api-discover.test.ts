@@ -39,6 +39,18 @@ it('looks a word up anonymously and shapes a response that lacks the lexicon fie
   expect(lookup.senses[0]).toMatchObject({ translations: ['house'], definition: null, cefr: null, examples: [] });
 });
 
+it('polls the contextual lookup until the selected phrase is available', async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({status: 'pending'}), {status: 202}))
+    .mockResolvedValueOnce(new Response(JSON.stringify({entry: 'turn down', senses: []})));
+  vi.stubGlobal('fetch', fetchMock);
+  const lookup = api.discover('down', 'EN', 'DE', 'They turned it down.');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect((await lookup).entry).toBe('turn down');
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 it('passes the saved occurrence sense into a book lookup', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({senses: []})));
   vi.stubGlobal('fetch', fetchMock);
