@@ -10,6 +10,7 @@ export type ClipStatus = 'verified' | 'unverified';
 
 /** One way the word is said; `clipUrl` is a path under the API base, the client prepends its own. */
 export interface DiscoverPronunciation {
+  matchesContext?: boolean;
   context?: string | null;
   senses?: number[];
   variety: string | null;
@@ -198,6 +199,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   return {
     variety: text(data.variety),
     ipa: text(data.ipa),
+    ...(data.matchesContext === true ? {matchesContext: true} : {}),
     context: text(data.context),
     senses: numbers(data.senses),
     clipUrl: text(data.clipUrl),

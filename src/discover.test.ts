@@ -116,7 +116,7 @@ describe('parseDiscoverLookup', () => {
       ...legacy,
       provider: 'lexicon',
       pronunciations: [
-        { variety: 'en-GB', ipa: 'haʊs', context: 'in careful speech', senses: [1], clipUrl: '/public/lexicon/clips/0f1e', clipStatus: 'verified' },
+        { variety: 'en-GB', ipa: 'haʊs', matchesContext: true, context: 'in careful speech', senses: [1], clipUrl: '/public/lexicon/clips/0f1e', clipStatus: 'verified' },
         { variety: 'en-US', ipa: 'haʊs', context: null, senses: [], clipUrl: '/public/lexicon/clips/9a2b', clipStatus: 'unverified' },
       ],
       senses: [
@@ -133,7 +133,7 @@ describe('parseDiscoverLookup', () => {
     });
     expect(lookup.provider).toBe('lexicon');
     expect(lookup.pronunciations).toEqual([
-      { variety: 'en-GB', ipa: 'haʊs', context: 'in careful speech', senses: [1], clipUrl: '/public/lexicon/clips/0f1e', clipStatus: 'verified' },
+      { variety: 'en-GB', ipa: 'haʊs', matchesContext: true, context: 'in careful speech', senses: [1], clipUrl: '/public/lexicon/clips/0f1e', clipStatus: 'verified' },
       { variety: 'en-US', ipa: 'haʊs', context: null, senses: [], clipUrl: '/public/lexicon/clips/9a2b', clipStatus: 'unverified' },
     ]);
     expect(lookup.senses[0].definition).toBe('A building for people to live in.');

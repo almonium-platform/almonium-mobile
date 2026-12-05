@@ -483,7 +483,7 @@ export default function LookupScreen() {
                   const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
                   const active = uri !== null && playingClip === uri && playback.playing;
                   return (
-                    <View key={`${item.variety ?? 'variety'}-${index}`} style={styles.pronunciation}>
+                    <View key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                       <View style={styles.pronunciationCopy}>
                         <Text style={styles.pronunciationVariety}>{varietyLabel}</Text>
                         {!!item.ipa && <Text style={styles.ipa}>/{item.ipa.replace(/^\/|\/$/g, '')}/</Text>}

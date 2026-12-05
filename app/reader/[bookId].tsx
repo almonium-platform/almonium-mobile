@@ -831,8 +831,11 @@ export default function ReaderScreen() {
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
-  const senseReadings = lookup?.pronunciations.filter(reading => selectedSense && reading.senses?.includes(selectedSense.index)) ?? [];
-  const showReadings = senseReadings.some(reading => reading.context);
+  const matchedReading = senseIndex === 0 ? lookup?.pronunciations.find(reading => reading.matchesContext) : undefined;
+  const senseReadings = lookup?.pronunciations.filter(reading => matchedReading
+    ? reading.senses?.some(index => matchedReading.senses?.includes(index))
+    : selectedSense && reading.senses?.includes(selectedSense.index)) ?? [];
+  const showReadings = senseReadings.some(reading => reading.context || reading.matchesContext);
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
@@ -863,7 +866,7 @@ export default function ReaderScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
                 {showReadings && senseReadings.map((reading, index) => (
-                  <Text key={index} style={styles.sheetMeta}>{[reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
+                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
                 ))}
               </View>
               {!guest && <Pressable
@@ -1507,6 +1510,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sheetHeadingCopy: { flex: 1, gap: 4 },
   sheetEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30) },
+  matchedReading: { backgroundColor: colors.accentSoft, color: colors.primary, fontWeight: '700' },
   sheetMeta: { color: colors.metadata, fontSize: 12 },
   sheetAudio: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
   senses: { borderRadius: 20, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
