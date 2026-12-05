@@ -341,6 +341,11 @@ describe('parseDiscoverLookup', () => {
       expect(wantedLater(lookup).wanted?.draft).toBeUndefined();
       expect(parseWantedStatus({ state: 'WRITTEN', draft }).draft).toBeUndefined();
     });
+
+    it('retains a definition prefix before the example is available', () => {
+      const draft = { revision: 'claim.1', senses: [{ definition: 'Une pro', example: '' }] };
+      expect(parseWantedStatus({ word: 'flânerie', state: 'WRITING', phase: 'GENERATING', draft }).draft).toEqual(draft);
+    });
   });
 
   it('reads cross-language redirect and script-mismatch hints when present', () => {

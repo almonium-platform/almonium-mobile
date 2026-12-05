@@ -347,7 +347,7 @@ export function parseWantedStatus(value: unknown): DiscoverWantedStatus {
       const sense = record(item);
       const definition = text(sense?.definition);
       const example = text(sense?.example);
-      return definition && example ? [{ definition, example }] : [];
+      return definition || example ? [{ definition: definition ?? '', example: example ?? '' }] : [];
     }),
   } : undefined;
   return {

@@ -10,12 +10,12 @@ export function EntryDraft({ wanted }: { wanted?: DiscoverWanted | null }) {
   const senses = wanted?.state === 'WRITING' ? wanted.draft?.senses : undefined;
   if (!senses?.length) return null;
   return (
-    <View accessibilityLiveRegion="polite" style={styles.draft}>
+    <View style={styles.draft}>
       <Text style={styles.label}>{t('Draft preview')}</Text>
       {senses.map((sense, index) => (
         <View key={index}>
-          <Text style={styles.definition}>{sense.definition}</Text>
-          <Text style={styles.example}>{sense.example}</Text>
+          {!!sense.definition && <Text style={styles.definition}>{sense.definition}</Text>}
+          {!!sense.example && <Text style={styles.example}>{sense.example}</Text>}
         </View>
       ))}
     </View>
