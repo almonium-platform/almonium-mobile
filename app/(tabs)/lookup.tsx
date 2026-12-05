@@ -427,6 +427,7 @@ export default function LookupScreen() {
                       <View style={styles.pronunciationCopy}>
                         <Text style={styles.pronunciationVariety}>{varietyLabel}</Text>
                         {!!item.ipa && <Text style={styles.ipa}>/{item.ipa.replace(/^\/|\/$/g, '')}/</Text>}
+                        {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
                         {item.clipStatus === 'unverified' && (
                           <Text style={styles.unverified}>{t('unverified')}</Text>
                         )}

@@ -794,6 +794,8 @@ export default function ReaderScreen() {
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
+  const senseReadings = lookup?.pronunciations.filter(reading => selectedSense && reading.senses?.includes(selectedSense.index)) ?? [];
+  const showReadings = senseReadings.some(reading => reading.context);
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
@@ -820,9 +822,12 @@ export default function ReaderScreen() {
                 <Text style={styles.sheetEntry}>{selectedSense?.headword || lookup.entry}</Text>
                 <Text style={styles.sheetMeta}>
                   {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
-                  {selectedSense?.transcription ? ` · /${selectedSense.transcription}/` : ''}
+                  {!showReadings && selectedSense?.transcription ? ` · /${selectedSense.transcription}/` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
+                {showReadings && senseReadings.map((reading, index) => (
+                  <Text key={index} style={styles.sheetMeta}>{[reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
+                ))}
               </View>
               {!guest && <Pressable
                 accessibilityLabel={t('Learn about narrated audio')}
