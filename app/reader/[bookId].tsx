@@ -75,7 +75,7 @@ import {
   chapterNumber, displayChapterTitle, parseReaderChapters, positionScript, type ReaderChapter,
 } from '@/src/reader-chapters';
 import {
-  excerptParts, isSavedWord, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
 
@@ -98,11 +98,30 @@ const baseProgressScript = `
 
 const selectionScript = `
   (function () {
-    function reportSelection() {
+    function wordAtPoint(x, y, target, language) {
+      const caret = document.caretPositionFromPoint?.(x, y);
+      const legacy = caret ? null : document.caretRangeFromPoint?.(x, y);
+      const node = caret?.offsetNode ?? legacy?.startContainer;
+      const offset = caret?.offset ?? legacy?.startOffset;
+      if (!(node instanceof Text) || offset === undefined || !target.contains(node)) return;
+      const words = new Intl.Segmenter(language || undefined, {granularity: 'word'}).segment(node.data);
+      for (const index of [offset, offset - 1]) {
+        if (index < 0) continue;
+        const word = words.containing(index);
+        if (!word?.isWordLike) continue;
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word.segment.length);
+        if (Array.from(range.getClientRects()).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) {
+          return word.segment;
+        }
+      }
+    }
+    function reportSelection(tapped, word) {
       const selection = window.getSelection();
-      const text = selection ? selection.toString().trim() : '';
+      const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
       if (!text || text.length > 80) return;
-      let node = selection.anchorNode;
+      let node = tapped || selection.anchorNode;
       if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
       // A word in companion text is looked up in the companion's language; the context is one edition's text only.
       const companion = Boolean(node && node.closest && node.closest('.almonium-companion, .almonium-companion-paragraph, .almonium-demand'));
@@ -113,8 +132,21 @@ const selectionScript = `
         copy.querySelectorAll('.almonium-secondary, .almonium-companion, .almonium-demand').forEach(function (part) { part.remove(); });
         context = copy.textContent.replace(/\\s+/g, ' ').trim().slice(0, 500) || text;
       }
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text: text, context: context, companion: companion }));
+      const mark = node?.closest('[data-sense-id]');
+      const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, companion,
+        senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
+    document.addEventListener('click', function (event) {
+      const mark = event.target.closest?.('[data-sense-id]');
+      const target = event.target;
+      if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
+      if (mark) reportSelection(mark);
+      else if (Intl.Segmenter) {
+        const word = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
+        if (word) reportSelection(target, word);
+      }
+    });
     document.addEventListener('selectionchange', function () {
       clearTimeout(window.__almoniumSelectionTimer);
       window.__almoniumSelectionTimer = setTimeout(reportSelection, 280);
@@ -375,15 +407,15 @@ export default function ReaderScreen() {
   // True once the sheet has waited five minutes for an entry that is being written: it stops asking then.
   const [wordWaitOver, setWordWaitOver] = useState(false);
   const wordQueryKey = useMemo(
-    () => ['discover', selection?.entry, lookupLanguage, translationLanguage, selection?.context],
+    () => ['discover', selection?.entry, selection?.senseId, lookupLanguage, translationLanguage, selection?.context],
     [selection, lookupLanguage, translationLanguage],
   );
   const selectionQuery = useQuery({
     queryKey: wordQueryKey,
     queryFn: async () => {
-      const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context);
+      const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context, true, selection!.senseId);
       void trackFirst('first_lookup', profile?.id);
-      return result;
+      return {...result, senses: passageSenseFirst(result.senses, selection?.senseId)};
     },
     enabled: Boolean(selection && lookupLanguage),
   });
@@ -622,7 +654,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; body?: unknown;
+          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
@@ -668,7 +700,7 @@ export default function ReaderScreen() {
             setProduceSelected(false);
             setSenseIndex(0);
             const language = payload.companion === true && parallelActive ? parallelLanguage : undefined;
-            setSelection({ entry, context: payload.context || entry, ...(language ? { language } : {}) });
+            setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
           }
         }
         if (payload.type === 'gloss' && typeof payload.quote === 'string' && typeof payload.body === 'string'
@@ -760,6 +792,7 @@ export default function ReaderScreen() {
     const draft = createCardDraft(sense.headword || lookup.entry, lookup.language, meanings.join('\n'), '', '');
     if (lookup.sourceContext) draft.examples = [{ example: lookup.sourceContext }];
     draft.partOfSpeech = sense.partOfSpeech || undefined;
+    draft.senseKey = sense.key ?? undefined;
     draft.selectedSense = `${sense.index}: ${meanings.join(', ')}`;
     draft.sourceContext = lookup.sourceContext || undefined;
     draft.learningIntents = produceSelected ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];

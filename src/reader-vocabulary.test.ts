@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  excerptParts, isSavedWord, parseChapterVocabulary, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable,
 } from './reader-vocabulary';
 
@@ -78,4 +78,11 @@ describe('words sheet rows and availability', () => {
     expect(wordsAvailable(chapters, 'slug', parseChapterVocabulary({ ...payload, chapterSequence: 1, status: 'unavailable' }, 1))).toBe(false);
     expect(wordsAvailable(chapters, 'slug', parseChapterVocabulary({ ...payload, chapterSequence: 1, status: 'pending' }, 1))).toBe(true);
   });
+});
+
+it('selects the saved sense and falls back when a key is absent or retired', () => {
+  const senses = [{key: 'first'}, {key: 'second'}];
+  expect(passageSenseFirst(senses, 'second')).toEqual([senses[1], senses[0]]);
+  expect(passageSenseFirst(senses, 'retired')).toBe(senses);
+  expect(passageSenseFirst(senses)).toBe(senses);
 });

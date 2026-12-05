@@ -171,6 +171,7 @@ export interface LearningItem {
   falseFriend?: boolean;
   partOfSpeech?: string;
   selectedSense?: string;
+  senseKey?: string;
   sourceContext?: string;
   learningIntents?: LearningIntent[];
 }
@@ -195,6 +196,7 @@ export interface CardDraft {
   priority: number;
   partOfSpeech?: string;
   selectedSense?: string;
+  senseKey?: string;
   sourceContext?: string;
   learningIntents?: LearningIntent[];
 }

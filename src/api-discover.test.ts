@@ -39,6 +39,14 @@ it('looks a word up anonymously and shapes a response that lacks the lexicon fie
   expect(lookup.senses[0]).toMatchObject({ translations: ['house'], definition: null, cefr: null, examples: [] });
 });
 
+it('passes the saved occurrence sense into a book lookup', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({senses: []})));
+  vi.stubGlobal('fetch', fetchMock);
+  const senseId = 'ac56eeb4-bc4d-4df2-87b9-40e06d2b8681';
+  await api.discover('stand', 'DE', 'EN', 'Er stand auf.', true, senseId);
+  expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('senseId')).toBe(senseId);
+});
+
 it('sends an explicit generation request with the member bearer token', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({word: 'look upon', state: 'QUEUED'})));
   vi.stubGlobal('fetch', fetchMock);

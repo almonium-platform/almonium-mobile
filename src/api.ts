@@ -174,9 +174,10 @@ export const api = {
       ? request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text})})
       : publicPost<ResolvedPassage>(path, {text});
   },
-  discover: (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true) => {
+  discover: (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);
+    if (senseId) query.set('senseId', senseId);
     if (!requestEntry) query.set('requestEntry', 'false');
     return publicRequest<unknown>(
       `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`,

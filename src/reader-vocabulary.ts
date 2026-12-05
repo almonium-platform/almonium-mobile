@@ -1,6 +1,7 @@
 import type { ReaderChapter } from './reader-chapters';
 
 export interface ChapterWord {
+  senseId?: string;
   lemma: string;
   surface: string;
   context: string;
@@ -15,6 +16,7 @@ export interface ChapterVocabulary {
 }
 
 export interface ReaderLookupSelection {
+  senseId?: string;
   entry: string;
   context: string;
   language?: string;
@@ -41,15 +43,21 @@ export function parseChapterVocabulary(value: unknown, sequence: number): Chapte
       || typeof word.surface !== 'string' || !word.surface.trim()
       || typeof word.context !== 'string' || !word.context.includes(word.surface)
       || typeof word.blockId !== 'string' || !word.blockId) return [];
-    return [{ lemma: word.lemma, surface: word.surface, context: word.context, blockId: word.blockId }];
+    return [{ ...(typeof word.senseId === 'string' ? {senseId: word.senseId} : {}), lemma: word.lemma, surface: word.surface, context: word.context, blockId: word.blockId }];
   });
   return { chapterSequence: sequence, language: row.language.toUpperCase(), status: row.status as ChapterVocabulary['status'], words };
 }
 
 export function vocabularyLookup(word: ChapterWord, vocabulary: ChapterVocabulary,
   book: string, bookTitle: string, chapterTitle: string): ReaderLookupSelection {
-  return { entry: word.lemma, context: word.context, language: vocabulary.language.toUpperCase(),
+  return { ...(word.senseId ? {senseId: word.senseId} : {}), entry: word.lemma, context: word.context, language: vocabulary.language.toUpperCase(),
     source: { book, bookTitle, chapter: vocabulary.chapterSequence, chapterTitle, block: word.blockId } };
+}
+
+export function passageSenseFirst<T extends {key?: string | null}>(senses: T[], senseId?: string): T[] {
+  const matched = senseId && senses.find(sense => sense.key === senseId);
+  if (!matched || matched === senses[0]) return senses;
+  return [matched, ...senses.filter(sense => sense !== matched)];
 }
 
 export function readerLookupLanguage(selection: ReaderLookupSelection | null, bookLanguage: string) {
