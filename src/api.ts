@@ -174,9 +174,9 @@ export const api = {
    * How the writing of a word with no entry yet stands. While it is waiting or being written the server holds the
    * request until that changes, or for `WANTED_WAIT_SECONDS`; `signal` gives the request up.
    */
-  discoverWanted: (entry: string, language: string, signal?: AbortSignal) =>
+  discoverWanted: (entry: string, language: string, signal?: AbortSignal, after?: string) =>
     publicRequest<unknown>(
-      `/public/discover/wanted/${encodeURIComponent(language)}?${new URLSearchParams({ entry, wait: String(WANTED_WAIT_SECONDS) })}`,
+      `/public/discover/wanted/${encodeURIComponent(language)}?${new URLSearchParams({ entry, wait: String(WANTED_WAIT_SECONDS), ...(after ? { after } : {}) })}`,
       { signal, timeoutMs: WANTED_REQUEST_TIMEOUT_MS },
     ).then(parseWantedStatus),
   updateUsername: (username: string) =>

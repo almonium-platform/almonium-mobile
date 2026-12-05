@@ -25,6 +25,7 @@ import { createCardDraft } from '@/src/card-utils';
 import { config } from '@/src/config';
 import {
   clipUri,
+  entryPhase,
   missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
@@ -172,8 +173,8 @@ export default function LookupScreen() {
           const asked = Date.now();
           const answer = written
             ? api.discover(awaited.entry, awaited.language, awaited.translationLanguage, awaited.sourceContext ?? undefined)
-            : api.discoverWanted(awaited.entry, awaited.language, request.signal).then((status) => {
-                if (active) progress.pause = wantedPauseMs(status, Date.now() - asked);
+            : api.discoverWanted(awaited.entry, awaited.language, request.signal, awaited.wanted?.phase).then((status) => {
+                if (active) progress.pause = status.phase && status.phase !== awaited.wanted?.phase ? 0 : wantedPauseMs(status, Date.now() - asked);
                 return wantedNext(awaited, status);
               });
           answer.then(
@@ -452,6 +453,9 @@ export default function LookupScreen() {
             )}
 
             <View style={styles.senses}>
+              {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
+                <Text accessibilityLiveRegion="polite" style={styles.subhead}>{entryPhase(lookup.wanted?.phase, t)}</Text>
+              )}
               {lookup.senses.length ? (
                 lookup.senses.map((sense, index) => {
                   const said = facts.senses.get(sense.index);

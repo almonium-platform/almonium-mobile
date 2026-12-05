@@ -33,6 +33,7 @@ import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
 import {
+  entryPhase,
   missCopy,
   normalizedLookupEntry,
   senseMeanings,
@@ -413,7 +414,7 @@ export default function ReaderScreen() {
           timer = setTimeout(ask, wantedPauseMs(status, Date.now() - asked));
         }
       };
-      api.discoverWanted(selection.entry, lookupLanguage, request.signal).then(answered, () => answered(null));
+      api.discoverWanted(selection.entry, lookupLanguage, request.signal, queryClient.getQueryData<DiscoverLookup>(wordQueryKey)?.wanted?.phase).then(answered, () => answered(null));
     };
     ask();
     return () => {
@@ -863,8 +864,11 @@ export default function ReaderScreen() {
                   {lookup.miss
                     ? missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).title
                     : t('No structured dictionary sense is available yet.')}
-                  {wantedPolls(lookup) && ` ${t('It usually takes a minute or two. It will appear here by itself.')}`}
+                  {wantedPolls(lookup) && !lookup.wanted?.phase && ` ${t('It usually takes a minute or two. It will appear here by itself.')}`}
                 </Text>
+              )}
+              {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
+                <Text accessibilityLiveRegion="polite" style={styles.status}>{entryPhase(lookup.wanted?.phase, t)}</Text>
               )}
             </View>
             {guest ? (

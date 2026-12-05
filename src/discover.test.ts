@@ -236,6 +236,8 @@ describe('parseDiscoverLookup', () => {
         title: 'We’re writing the entry for “flânerie” now.',
         detail: 'It usually takes a minute or two. It will appear here by itself.',
       };
+      const generating = wantedNext(wanting('QUEUED'), {word: 'flânerie', state: 'WRITING', phase: 'GENERATING'});
+      expect(copy(generating).title).toBe('Generating entry');
       expect(copy(wanting('QUEUED'))).toEqual(writing);
       expect(copy(wanting('WRITING'))).toEqual(writing);
       expect(copy(wanting('WRITTEN'))).toEqual(writing);

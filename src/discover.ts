@@ -150,12 +150,14 @@ export type DiscoverWantedState = (typeof DISCOVER_WANTED_STATES)[number];
  */
 export interface DiscoverWanted {
   word: string | null;
+  phase?: string;
   state: DiscoverWantedState;
 }
 
 /** What the dictionary says when asked how a missing entry's writing stands; NOT_WANTED when nobody is writing it. */
 export interface DiscoverWantedStatus {
   word: string | null;
+  phase?: string;
   state: DiscoverWantedState | 'NOT_WANTED';
 }
 
@@ -326,14 +328,15 @@ function parseMiss(value: unknown): DiscoverMiss | null {
 export function parseWantedStatus(value: unknown): DiscoverWantedStatus {
   const status = record(value);
   return {
+    ...(typeof status?.phase === 'string' ? { phase: status.phase } : {}),
     word: text(status?.word),
     state: DISCOVER_WANTED_STATES.find((known) => known === status?.state) ?? 'NOT_WANTED',
   };
 }
 
 function parseWanted(value: unknown): DiscoverWanted | null {
-  const { word, state } = parseWantedStatus(value);
-  return state === 'NOT_WANTED' ? null : { word, state };
+  const { state, ...status } = parseWantedStatus(value);
+  return state === 'NOT_WANTED' ? null : { ...status, state };
 }
 
 /** True while the entry is on its way, so the sheet should keep waiting for it. */
@@ -359,7 +362,7 @@ export function wantedPauseMs(status: DiscoverWantedStatus | null, tookMs: numbe
 export function wantedNext(lookup: DiscoverLookup, status: DiscoverWantedStatus): DiscoverLookup {
   if (!wantedPolls(lookup)) return lookup;
   if (status.state === 'FAILED' || status.state === 'NOT_WANTED') return { ...lookup, wanted: null };
-  return { ...lookup, wanted: { word: status.word ?? lookup.wanted?.word ?? null, state: status.state } };
+  return { ...lookup, wanted: { ...status, word: status.word ?? lookup.wanted?.word ?? null, state: status.state } };
 }
 
 /** The lookup as the sheet shows it once the wait has run out: the entry will come on a later day. */
@@ -372,6 +375,18 @@ export function wantedLater(lookup: DiscoverLookup): DiscoverLookup {
  * that explains. `language` is the name of the language looked in. A word not written yet reads differently
  * while its entry is being written (`wanted`) or is put off to a later day.
  */
+export function entryPhase(phase: string | undefined, t: Translate): string | null {
+  switch (phase) {
+    case 'QUEUED': return t('In queue');
+    case 'PREPARING': return t('Preparing entry');
+    case 'GENERATING': return t('Generating entry');
+    case 'CHECKING': return t('Checking entry');
+    case 'PUBLISHING': return t('Publishing entry');
+    case 'RETRYING': return t('Waiting to retry');
+    default: return null;
+  }
+}
+
 export function missCopy(
   miss: DiscoverMiss,
   entry: string,
@@ -382,6 +397,8 @@ export function missCopy(
   switch (miss.kind) {
     case 'NOT_WRITTEN': {
       if (wanted?.state === 'QUEUED' || wanted?.state === 'WRITING' || wanted?.state === 'WRITTEN') {
+        const phase = entryPhase(wanted.phase, t);
+        if (phase) return { title: phase, detail: t('The entry will appear here when it’s ready.') };
         return {
           title: t('We’re writing the entry for “{word}” now.', { word: wanted.word ?? miss.word ?? entry }),
           detail: t('It usually takes a minute or two. It will appear here by itself.'),
