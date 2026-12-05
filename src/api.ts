@@ -164,6 +164,10 @@ export const api = {
   interests: () => publicRequest<Interest[]>('/public/info/interests'),
   plans: () => publicRequest<PlanOffer[]>('/public/plans'),
   foundingMembers: () => publicRequest<FoundingMemberStatus>('/public/founding-members'),
+  recognizesEntry: (text: string, language: string) =>
+    publicRequest<boolean>(`/public/lexicon/${language.toLowerCase()}/recognized?${new URLSearchParams({text})}`),
+  requestEntry: (entry: string, language: string) =>
+    request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
   resolvePassage: (language: string, text: string) => {
     const path = `/public/discover/resolve/${encodeURIComponent(language)}`;
     return auth.currentUser

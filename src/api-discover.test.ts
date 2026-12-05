@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { api } from './api';
+import { auth } from './firebase';
 
-vi.mock('@/src/firebase', () => ({ auth: { currentUser: null } }));
+vi.mock('@/src/firebase', () => ({ auth: { get currentUser() { return null; } } }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'https://api.example.test/v1' } }));
 
 afterEach(() => {
@@ -36,6 +37,25 @@ it('looks a word up anonymously and shapes a response that lacks the lexicon fie
   );
   expect(lookup.pronunciations).toEqual([]);
   expect(lookup.senses[0]).toMatchObject({ translations: ['house'], definition: null, cefr: null, examples: [] });
+});
+
+it('sends an explicit generation request with the member bearer token', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({word: 'look upon', state: 'QUEUED'})));
+  vi.stubGlobal('fetch', fetchMock);
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    expect((await api.requestEntry('look upon', 'EN')).state).toBe('QUEUED');
+    expect(fetchMock).toHaveBeenCalledWith('https://api.example.test/v1/lexicon/EN/requests', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({entry: 'look upon'}), headers: expect.objectContaining({Authorization: 'Bearer test-token'}),
+    }));
+  } finally { member.mockRestore(); }
+});
+
+it('checks the whole expression without sending a generation request', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('true'));
+  vi.stubGlobal('fetch', fetchMock);
+  expect(await api.recognizesEntry('in the long run', 'EN')).toBe(true);
+  expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/v1/public/lexicon/en/recognized?text=in+the+long+run');
 });
 
 it('asks how the writing of a missing entry stands, and reads a state it does not know as not wanted', async () => {

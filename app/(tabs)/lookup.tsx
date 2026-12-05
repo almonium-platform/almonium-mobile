@@ -142,19 +142,51 @@ export default function LookupScreen() {
     },
   });
 
+  const generation = useMutation({
+    mutationFn: (shown: DiscoverLookup) => api.requestEntry(shown.entry, shown.language),
+    onSuccess: (status, shown) => {
+      if (status.state === 'NOT_WANTED') return;
+      const wanted = {...status, state: status.state};
+      setLookup(current => current === shown ? {...shown, wanted} : current);
+    },
+  });
+
+  const recognition = useMutation({
+    mutationFn: ({text, lang}: {text: string; lang: string}) => api.recognizesEntry(text, lang),
+  });
+  const routeVersion = useRef(0);
+
+  const {mutate: lookupEntry} = lookupMutation;
+  const {mutate: recognizeEntry} = recognition;
+  const {refetch: refetchPassage} = resolution;
+  const routeInput = useCallback((text: string) => {
+    const version = ++routeVersion.current;
+    const multiword = tokenizeSentence(text).length > 1 || /[.!?…。！？]$/u.test(text);
+    const showPassage = () => {
+      if (passage === text) void refetchPassage();
+      else setPassage(text);
+      setLookup(null);
+    };
+    if (!multiword) {
+      setPassage('');
+      lookupEntry({entry: text});
+    } else if (text.length > 200) showPassage();
+    else recognizeEntry({text, lang: language}, {onSuccess: recognized => {
+      if (version !== routeVersion.current) return;
+      if (recognized) {
+        setPassage('');
+        lookupEntry({entry: text});
+      } else showPassage();
+    }});
+  }, [language, passage, refetchPassage, recognizeEntry, lookupEntry]);
+
   useEffect(() => {
     const sharedText = typeof params.text === 'string' ? params.text.trim().slice(0, 500) : '';
     if (!sharedText || handledSharedText.current === sharedText) return;
     handledSharedText.current = sharedText;
     setSearch(sharedText);
-    const sharedTokens = tokenizeSentence(sharedText);
-    if (sharedTokens.length > 1 || /[.!?…。！？]$/u.test(sharedText)) {
-      setPassage(sharedText);
-    } else {
-      const entry = normalizedLookupEntry(sharedTokens[0] ?? sharedText);
-      if (entry) lookupMutation.mutate({ entry });
-    }
-  }, [lookupMutation, params.text]);
+    routeInput(sharedText);
+  }, [routeInput, params.text]);
 
   // While the entry is being written the sheet asks, quietly, how the writing stands, one held request after
   // another, and once it is published looks the word up again, a single time, and shows it. It stops when the
@@ -235,6 +267,7 @@ export default function LookupScreen() {
   });
 
   function chooseLanguage(next: string) {
+    routeVersion.current++;
     setLanguage(next);
     setLookup(null);
     setPassage('');
@@ -242,6 +275,7 @@ export default function LookupScreen() {
   }
 
   function switchLanguageKeepSheet(next: string) {
+    routeVersion.current++;
     setLanguage(next);
     void AsyncStorage.setItem(lookupLanguageKey, next);
   }
@@ -250,15 +284,7 @@ export default function LookupScreen() {
     const input = search.trim().replace(/\s+/g, ' ');
     if (!input) return;
     Keyboard.dismiss();
-    const nextTokens = tokenizeSentence(input);
-    if (nextTokens.length > 1 || /[.!?…。！？]$/u.test(input)) {
-      if (passage === input) void resolution.refetch();
-      else setPassage(input);
-      setLookup(null);
-      return;
-    }
-    setPassage('');
-    openWord(nextTokens[0] ?? input);
+    routeInput(input);
   }
 
   function keepWord() {
@@ -280,6 +306,7 @@ export default function LookupScreen() {
   }
 
   function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false) {
+    routeVersion.current++;
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
     setSearch(entry);
@@ -308,7 +335,7 @@ export default function LookupScreen() {
           <Ionicons name="search" size={19} color={colors.metadata} />
           <TextInput
             value={search}
-            onChangeText={setSearch}
+            onChangeText={value => { routeVersion.current++; setSearch(value); }}
             onSubmitEditing={submit}
             placeholder={t('Word, phrase or sentence')}
             placeholderTextColor={colors.metadata}
@@ -318,11 +345,12 @@ export default function LookupScreen() {
             style={styles.input}
           />
           {!!search && (
-            <Pressable accessibilityLabel={t('Clear lookup')} hitSlop={10} onPress={() => setSearch('')}>
+            <Pressable accessibilityLabel={t('Clear lookup')} hitSlop={10} onPress={() => { routeVersion.current++; setSearch(''); }}>
               <Ionicons name="close-circle" size={20} color={colors.metadata} />
             </Pressable>
           )}
         </View>
+        {recognition.isError && <Text style={styles.saveError}>{t('Could not check this expression. Please try again.')}</Text>}
         <Button disabled={!search.trim() || lookupMutation.isPending} onPress={submit}>
           {lookupMutation.isPending ? t('Opening…') : t('Look up')}
         </Button>
@@ -705,6 +733,13 @@ export default function LookupScreen() {
               ) : (
                 <Text style={styles.subhead}>{t('No structured dictionary sense is available yet.')}</Text>
               )}
+              {profile?.premium && lookup.miss?.generation === 'ON_DEMAND' && !lookup.wanted && (
+                <Button disabled={generation.isPending} onPress={() => generation.mutate(lookup)}>
+                  {t('Generate dictionary entry')}
+                </Button>
+              )}
+              {generation.variables === lookup && (generation.isError || generation.data?.state === 'NOT_WANTED') &&
+                <Text style={styles.saveError}>{t('Could not request this dictionary entry.')}</Text>}
               <EntryDraft wanted={lookup.wanted} />
             </View>
 

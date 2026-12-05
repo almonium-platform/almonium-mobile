@@ -138,6 +138,7 @@ export type DiscoverMissKind = (typeof DISCOVER_MISS_KINDS)[number];
  * nearly like it, the likeliest first; they are offered, never applied.
  */
 export interface DiscoverMiss {
+  generation?: 'APPROVED' | 'ON_DEMAND';
   kind: DiscoverMissKind;
   word: string | null;
   suggestions: string[];
@@ -328,6 +329,7 @@ function parseMiss(value: unknown): DiscoverMiss | null {
   if (!miss) return null;
   const kind = text(miss.kind);
   return {
+    ...(miss.generation === 'APPROVED' || miss.generation === 'ON_DEMAND' ? {generation: miss.generation} : {}),
     kind: DISCOVER_MISS_KINDS.find((known) => known === kind) ?? 'UNKNOWN',
     word: text(miss.word),
     suggestions: list(miss.suggestions).flatMap((item) => text(record(item)?.headword) ?? []),
