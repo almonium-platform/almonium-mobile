@@ -140,7 +140,7 @@ const selectionScript = `
     document.addEventListener('click', function (event) {
       const mark = event.target.closest?.('[data-sense-id]');
       const target = event.target;
-      if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
+      if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
         const word = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
@@ -194,7 +194,8 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         .almonium-lit { background: ${tint}; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; padding: 1px 0; }
         .almonium-selected { border-bottom: 2px solid ${accent}; }
         .almonium-gloss { border-bottom: 1px dotted ${accent}; cursor: pointer; }
-        .almonium-gloss:focus { background: ${tint}; outline: none; }
+        .almonium-character { border-bottom: 1px solid ${accent}; cursor: pointer; }
+        .almonium-gloss:focus, .almonium-character:focus { background: ${tint}; outline: none; }
         .almonium-head { margin-bottom: 0 !important; }
         .almonium-demand { margin: 0.45em 0 1.1em; }
         /* A paragraph split around the block continues under it, so the gap is a line's, not a paragraph's. */
@@ -308,7 +309,7 @@ export default function ReaderScreen() {
   const contentsScrolled = useRef(false);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
-  const [gloss, setGloss] = useState<{ quote: string; body: string } | null>(null);
+  const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
   const [senseIndex, setSenseIndex] = useState(0);
   const [savingWord, setSavingWord] = useState(false);
   const [wordSaved, setWordSaved] = useState(false);
@@ -654,7 +655,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; body?: unknown;
+          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
@@ -703,9 +704,14 @@ export default function ReaderScreen() {
             setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
           }
         }
+        if (payload.type === 'character' && typeof payload.name === 'string' && typeof payload.body === 'string'
+          && payload.name.length > 0 && payload.name.length <= 120 && payload.body.length > 0 && payload.body.length <= 800) {
+          setGloss({ quote: payload.name, body: payload.body, character: true });
+          return;
+        }
         if (payload.type === 'gloss' && typeof payload.quote === 'string' && typeof payload.body === 'string'
           && payload.quote.length <= 160 && payload.body.length <= 500) {
-          setGloss({ quote: payload.quote, body: payload.body });
+          setGloss({ quote: payload.quote, body: payload.body, character: false });
           return;
         }
       } catch {
@@ -1232,7 +1238,7 @@ export default function ReaderScreen() {
 
       <Sheet visible={Boolean(gloss)} onClose={() => setGloss(null)}>
         <View style={styles.settingsHeading}>
-          <Text style={styles.settingsTitle}>{t('Context')}</Text>
+          <Text style={styles.settingsTitle}>{gloss?.character ? t('Character') : t('Context')}</Text>
           <Pressable accessibilityLabel={t('Close note')} onPress={() => setGloss(null)} hitSlop={8}><Text style={styles.done}>{t('Done')}</Text></Pressable>
         </View>
         <Text style={styles.settingsTitle}>{gloss?.quote}</Text>
