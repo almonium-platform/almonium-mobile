@@ -1,3 +1,4 @@
+import type { ResolvedPassage } from './discover';
 import { auth } from '@/src/firebase';
 import type { VoiceAvailability } from './voice-availability';
 import { parallelEditionPath } from './reader-editions';
@@ -163,9 +164,16 @@ export const api = {
   interests: () => publicRequest<Interest[]>('/public/info/interests'),
   plans: () => publicRequest<PlanOffer[]>('/public/plans'),
   foundingMembers: () => publicRequest<FoundingMemberStatus>('/public/founding-members'),
-  discover: (entry: string, language: string, translationLanguage: string, context?: string) => {
+  resolvePassage: (language: string, text: string) => {
+    const path = `/public/discover/resolve/${encodeURIComponent(language)}`;
+    return auth.currentUser
+      ? request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text})})
+      : publicPost<ResolvedPassage>(path, {text});
+  },
+  discover: (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);
+    if (!requestEntry) query.set('requestEntry', 'false');
     return publicRequest<unknown>(
       `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`,
     ).then(parseDiscoverLookup);

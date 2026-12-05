@@ -29,6 +29,7 @@ import {
   missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
+  passageTokens,
   senseMeanings,
   tokenizeSentence,
   wantedLater,
@@ -59,8 +60,15 @@ export default function LookupScreen() {
   );
   const [language, setLanguage] = useState(activeLanguages[0] ?? 'EN');
   const [search, setSearch] = useState('');
-  const [context, setContext] = useState('');
-  const [tokens, setTokens] = useState<string[]>([]);
+  const [passage, setPassage] = useState('');
+  const resolution = useQuery({
+    queryKey: ['discover-resolution', language, passage],
+    enabled: Boolean(passage),
+    queryFn: () => api.resolvePassage(language, passage),
+    refetchInterval: query => query.state.data?.status === 'pending' ? 2000 : false,
+    retry: false,
+  });
+  const tokens = passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const [senseIndex, setSenseIndex] = useState(0);
   const [produce, setProduce] = useState(false);
@@ -114,15 +122,15 @@ export default function LookupScreen() {
   });
 
   const lookupMutation = useMutation({
-    mutationFn: ({ entry, sourceContext, targetLanguage }: { entry: string; sourceContext?: string; targetLanguage?: string }) => {
+    mutationFn: ({ entry, sourceContext, targetLanguage, resolved }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
-      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext);
+      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved);
     },
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       void trackFirst('first_lookup', profile?.id);
       waiting.current = null;
       setLookup(result);
-      setSenseIndex(0);
+      setSenseIndex(variables.senseId ? Math.max(0, result.senses.findIndex(s => s.key === variables.senseId)) : 0);
       setPlayingClip(null);
       setSaved(false);
       setProduce(false);
@@ -138,9 +146,8 @@ export default function LookupScreen() {
     handledSharedText.current = sharedText;
     setSearch(sharedText);
     const sharedTokens = tokenizeSentence(sharedText);
-    if (sharedTokens.length > 1) {
-      setContext(sharedText);
-      setTokens(sharedTokens);
+    if (sharedTokens.length > 1 || /[.!?…。！？]$/u.test(sharedText)) {
+      setPassage(sharedText);
     } else {
       const entry = normalizedLookupEntry(sharedTokens[0] ?? sharedText);
       if (entry) lookupMutation.mutate({ entry });
@@ -226,8 +233,7 @@ export default function LookupScreen() {
   function chooseLanguage(next: string) {
     setLanguage(next);
     setLookup(null);
-    setTokens([]);
-    setContext('');
+    setPassage('');
     void AsyncStorage.setItem(lookupLanguageKey, next);
   }
 
@@ -241,12 +247,13 @@ export default function LookupScreen() {
     if (!input) return;
     Keyboard.dismiss();
     const nextTokens = tokenizeSentence(input);
-    if (nextTokens.length > 1) {
-      setContext(input);
-      setTokens(nextTokens);
+    if (nextTokens.length > 1 || /[.!?…。！？]$/u.test(input)) {
+      if (passage === input) void resolution.refetch();
+      else setPassage(input);
       setLookup(null);
       return;
     }
+    setPassage('');
     openWord(nextTokens[0] ?? input);
   }
 
@@ -268,11 +275,11 @@ export default function LookupScreen() {
     player.play();
   }
 
-  function openWord(value: string, sourceContext?: string, targetLanguage?: string) {
+  function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false) {
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
     setSearch(entry);
-    lookupMutation.mutate({ entry, sourceContext, targetLanguage });
+    lookupMutation.mutate({ entry, sourceContext, targetLanguage, senseId, resolved });
   }
 
   return (
@@ -303,7 +310,7 @@ export default function LookupScreen() {
             placeholderTextColor={colors.metadata}
             returnKeyType="search"
             multiline
-            maxLength={500}
+            maxLength={firebaseUser ? 500 : 400}
             style={styles.input}
           />
           {!!search && (
@@ -316,18 +323,23 @@ export default function LookupScreen() {
           {lookupMutation.isPending ? t('Opening…') : t('Look up')}
         </Button>
 
-        {tokens.length > 1 && (
+        {Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <ActivityIndicator color={colors.primary} />}
+        {Boolean(passage) && (resolution.isError || resolution.data?.status === 'failed') && (
+          <Text style={styles.errorText}>{t('This text could not be broken down. Please try again.')}</Text>
+        )}
+        {resolution.data?.status === 'completed' && (
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{t('YOUR SENTENCE')}</Text>
+            <Text style={styles.subhead}>{passage}</Text>
             <View style={styles.tokens}>
               {tokens.map((token, index) => {
-                const active = lookup?.entry.toLocaleLowerCase() === token.toLocaleLowerCase();
+                const active = lookup?.entry.toLocaleLowerCase() === token.word.toLocaleLowerCase();
                 return (
                   <Pressable
-                    key={`${token}-${index}`}
-                    onPress={() => openWord(token, context)}
+                    key={`${token.word}-${index}`}
+                    onPress={() => openWord(token.word, token.context, language, token.senseId, true)}
                     style={[styles.token, active && styles.tokenActive]}>
-                    <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token}</Text>
+                    <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
                   </Pressable>
                 );
               })}

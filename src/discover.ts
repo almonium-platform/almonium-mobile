@@ -46,6 +46,7 @@ export interface DiscoverRegion {
 export type DiscoverGrammar = Record<string, unknown>;
 
 export interface DiscoverSense {
+  key?: string | null;
   index: number;
   headword: string;
   partOfSpeech: string | null;
@@ -209,6 +210,7 @@ function parseSense(value: unknown): DiscoverSense | null {
   if (!data) return null;
   return {
     index: typeof data.index === 'number' ? data.index : 0,
+    key: text(data.key),
     headword: text(data.headword) ?? '',
     partOfSpeech: text(data.partOfSpeech),
     transcription: text(data.transcription),
@@ -460,4 +462,20 @@ export function tokenizeSentence(value: string) {
 
 export function normalizedLookupEntry(value: string) {
   return value.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}'’-]+$/gu, '').trim();
+}
+
+
+export interface ResolvedPassage {
+  status: 'pending' | 'completed' | 'failed';
+  sentences?: {text: string; units: {headword: string; status: string; parts: [number, number][]; senseId?: string}[]}[];
+}
+
+export function passageTokens(passage?: ResolvedPassage) {
+  return (passage?.sentences ?? []).flatMap(sentence => {
+    const points = Array.from(sentence.text);
+    return sentence.units.map(unit => ({
+      word: unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
+      label: unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' … '),
+    }));
+  });
 }
