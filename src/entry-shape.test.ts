@@ -67,7 +67,7 @@ describe('entry shape', () => {
         index: 1, lemma: 'program', partOfSpeech: 'VERB', grammar: { note: 'also written program in computing' },
         spellings: [{ text: 'program', varieties: ['en-US'] }, { text: 'programme', varieties: ['en-GB'] }],
         forms: [{ form: 'programmed', features: { Tense: 'Past', VerbForm: 'Fin,Part' } }],
-        relations: [{ type: 'derived_from', lemma: 'program', partOfSpeech: 'NOUN', senses: [2] }],
+        relations: [{ type: 'derived_from', targetLexemeId: 'destination', lemma: 'program', partOfSpeech: 'NOUN', senses: [2] }],
       }],
     }).lexemes[0];
     expect(lexemeFacts(lexeme, 'EN', t)).toEqual({
@@ -75,7 +75,7 @@ describe('entry shape', () => {
       note: 'also written program in computing',
       spellings: [{ text: 'program', where: 'American' }, { text: 'programme', where: 'British' }],
       forms: [{ form: 'programmed', label: 'past and past participle', senses: [] }],
-      relations: [{ label: 'from', lemma: 'program', partOfSpeech: 'noun', senses: [2] }],
+      relations: [{ label: 'from', targetLexemeId: 'destination', lemma: 'program', partOfSpeech: 'noun', senses: [2] }],
     });
   });
 });

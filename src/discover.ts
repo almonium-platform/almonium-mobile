@@ -89,6 +89,7 @@ export interface DiscoverForm {
 }
 
 export interface DiscoverRelation {
+  targetLexemeId?: string;
   type: string;
   lemma: string;
   partOfSpeech: string | null;
@@ -97,6 +98,7 @@ export interface DiscoverRelation {
 
 /** One word behind the sheet's senses: a lemma in one part of speech, with what holds for all its senses. */
 export interface DiscoverLexeme {
+  id?: string;
   index: number;
   lemma: string;
   partOfSpeech: string | null;
@@ -258,6 +260,7 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
   const lemma = data && text(data.lemma);
   if (!lemma || typeof data.index !== 'number') return null;
   return {
+    ...(text(data.id) ? {id: data.id as string} : {}),
     index: data.index,
     lemma,
     partOfSpeech: text(data.partOfSpeech),
@@ -279,7 +282,7 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
       const relation = record(item);
       const target = relation && text(relation.lemma);
       const type = relation && text(relation.type);
-      return target && type ? [{ type, lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
+      return target && type ? [{ ...(text(relation.targetLexemeId) ? {targetLexemeId: relation.targetLexemeId as string} : {}), type, lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
     }),
   };
 }

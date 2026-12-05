@@ -72,6 +72,18 @@ export default function LookupScreen() {
   });
   const tokens = passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const scrollContent = useRef<View>(null!);
+  const targetHeading = useRef<View>(null);
+  const [focusedGroup, setFocusedGroup] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusedGroup === null) return;
+    const frame = requestAnimationFrame(() => {
+      if (scrollContent.current) targetHeading.current?.measureLayout(scrollContent.current,
+        (_x, y) => scroll.current?.scrollTo({y, animated: false}));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [lookup, focusedGroup]);
   const [senseIndex, setSenseIndex] = useState(0);
   const [produce, setProduce] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -124,15 +136,19 @@ export default function LookupScreen() {
   });
 
   const lookupMutation = useMutation({
-    mutationFn: ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; resolved?: boolean }) => {
+    mutationFn: ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
       return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved);
     },
     onSuccess: (result, variables) => {
+      if (variables.version !== routeVersion.current) return;
       void trackFirst('first_lookup', profile?.id);
       waiting.current = null;
       setLookup(result);
-      setSenseIndex(variables.senseId ? Math.max(0, result.senses.findIndex(s => s.key === variables.senseId)) : 0);
+      const group = variables.targetLexemeId ? result.lexemes.find(word => word.id === variables.targetLexemeId)?.index ?? null : null;
+      setFocusedGroup(group);
+      setSenseIndex(Math.max(0, result.senses.findIndex(sense =>
+        variables.senseId ? sense.key === variables.senseId : group !== null && sense.lexeme === group)));
       setPlayingClip(null);
       setSaved(false);
       setProduce(false);
@@ -169,13 +185,13 @@ export default function LookupScreen() {
     };
     if (!multiword) {
       setPassage('');
-      lookupEntry({entry: text});
+      lookupEntry({entry: text, version});
     } else if (text.length > 200) showPassage();
     else recognizeEntry({text, lang: language}, {onSuccess: recognized => {
       if (version !== routeVersion.current) return;
       if (recognized) {
         setPassage('');
-        lookupEntry({entry: text});
+        lookupEntry({entry: text, version});
       } else showPassage();
     }});
   }, [language, passage, refetchPassage, recognizeEntry, lookupEntry]);
@@ -305,12 +321,12 @@ export default function LookupScreen() {
     player.play();
   }
 
-  function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false) {
+  function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false, targetLexemeId?: string) {
     routeVersion.current++;
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
     setSearch(entry);
-    lookupMutation.mutate({ entry, sourceContext, targetLanguage, senseId, resolved });
+    lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId });
   }
 
   return (
@@ -319,7 +335,7 @@ export default function LookupScreen() {
         language={language}
         onLanguageChange={activeLanguages.length > 1 ? chooseLanguage : undefined}
       />
-      <ScrollView
+      <ScrollView ref={scroll} innerViewRef={scrollContent}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
@@ -514,7 +530,8 @@ export default function LookupScreen() {
                   return (
                   <View key={`${sense.index}-${sense.headword}`}>
                   {word && wordFacts && (
-                    <View style={[styles.word, index > 0 && styles.senseDivider]}>
+                    <View ref={word.index === focusedGroup ? targetHeading : undefined} collapsable={false}
+                      style={[styles.word, index > 0 && styles.senseDivider, word.index === focusedGroup && {backgroundColor: colors.accentSoft}]}>
                       <Text style={styles.wordHead}>
                         {word.lemma !== (selectedSense?.headword || lookup.entry) && <Text style={styles.wordLemma}>{word.lemma}  </Text>}
                         <Text style={styles.wordPart}>{partOfSpeechLabel(word.partOfSpeech, t)}</Text>
@@ -554,7 +571,7 @@ export default function LookupScreen() {
                               {relation.label}{' '}
                               <Text
                                 accessibilityRole="link"
-                                onPress={() => openWord(relation.lemma, undefined, lookup.language)}
+                                onPress={() => openWord(relation.lemma, undefined, lookup.language, undefined, false, relation.targetLexemeId)}
                                 style={styles.wordLink}>
                                 {relation.lemma}
                               </Text>

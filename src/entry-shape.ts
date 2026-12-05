@@ -246,7 +246,7 @@ export interface LexemeFacts {
   /** Each spelling with who writes it so: "colour" (British, Australian). */
   spellings: { text: string; where: string }[];
   forms: { form: string; label: string; senses: number[] }[];
-  relations: { label: string; lemma: string; partOfSpeech: string; senses: number[] }[];
+  relations: { targetLexemeId?: string; label: string; lemma: string; partOfSpeech: string; senses: number[] }[];
 }
 
 export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Translate): LexemeFacts {
@@ -259,6 +259,7 @@ export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Transla
     })),
     forms: lexeme.forms.map((form) => ({ form: form.reading ?? form.form, label: formLabel(form, t), senses: form.senses })),
     relations: lexeme.relations.map((relation) => ({
+      ...(relation.targetLexemeId ? {targetLexemeId: relation.targetLexemeId} : {}),
       label: named(RELATIONS, relation.type, t),
       lemma: relation.lemma,
       partOfSpeech: partOfSpeechLabel(relation.partOfSpeech, t),
