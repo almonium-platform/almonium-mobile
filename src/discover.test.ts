@@ -12,6 +12,7 @@ import {
   tokenizeSentence,
   wantedLater,
   wantedNext,
+  wantedObservation,
   wantedPauseMs,
   wantedPolls,
   WANTED_FAILED_PAUSE_MS,
@@ -329,6 +330,16 @@ describe('parseDiscoverLookup', () => {
       expect(later.wanted).toEqual({ word: 'flânerie', state: 'LATER' });
       expect(wantedPolls(later)).toBe(false);
       expect(wantedLater(parseDiscoverLookup(missing)).wanted).toBeNull();
+    });
+
+    it('uses a draft revision for the next wait and drops drafts when writing ends', () => {
+      const draft = { revision: 'claim.1', senses: [{ definition: 'Une promenade.', example: 'Une flânerie en ville.' }] };
+      const status = parseWantedStatus({ word: 'flânerie', state: 'WRITING', phase: 'GENERATING', draft });
+      const lookup = wantedNext(wanting('QUEUED'), status);
+      expect(lookup.wanted?.draft).toEqual(draft);
+      expect(wantedObservation(lookup.wanted)).toBe('GENERATING/claim.1');
+      expect(wantedLater(lookup).wanted?.draft).toBeUndefined();
+      expect(parseWantedStatus({ state: 'WRITTEN', draft }).draft).toBeUndefined();
     });
   });
 

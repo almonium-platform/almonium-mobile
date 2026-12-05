@@ -154,13 +154,17 @@ export type DiscoverWantedState = (typeof DISCOVER_WANTED_STATES)[number];
 export interface DiscoverWanted {
   word: string | null;
   phase?: string;
+  draft?: DiscoverDraft;
   state: DiscoverWantedState;
 }
 
+interface DiscoverDraft {
+  revision: string;
+  senses: { definition: string; example: string }[];
+}
+
 /** What the dictionary says when asked how a missing entry's writing stands; NOT_WANTED when nobody is writing it. */
-export interface DiscoverWantedStatus {
-  word: string | null;
-  phase?: string;
+export interface DiscoverWantedStatus extends Omit<DiscoverWanted, 'state'> {
   state: DiscoverWantedState | 'NOT_WANTED';
 }
 
@@ -333,11 +337,27 @@ function parseMiss(value: unknown): DiscoverMiss | null {
 /** A state this build has no words for reads as not wanted, so the sheet says what it said before. */
 export function parseWantedStatus(value: unknown): DiscoverWantedStatus {
   const status = record(value);
+  const rawDraft = status?.state === 'WRITING' ? record(status.draft) : null;
+  const revision = text(rawDraft?.revision);
+  const draft = revision ? {
+    revision,
+    senses: list(rawDraft?.senses).flatMap(item => {
+      const sense = record(item);
+      const definition = text(sense?.definition);
+      const example = text(sense?.example);
+      return definition && example ? [{ definition, example }] : [];
+    }),
+  } : undefined;
   return {
     ...(typeof status?.phase === 'string' ? { phase: status.phase } : {}),
+    ...(draft ? { draft } : {}),
     word: text(status?.word),
     state: DISCOVER_WANTED_STATES.find((known) => known === status?.state) ?? 'NOT_WANTED',
   };
+}
+
+export function wantedObservation(wanted: DiscoverWantedStatus | null | undefined): string | undefined {
+  return wanted?.draft ? `${wanted.phase ?? wanted.state}/${wanted.draft.revision}` : wanted?.phase;
 }
 
 function parseWanted(value: unknown): DiscoverWanted | null {
@@ -373,7 +393,7 @@ export function wantedNext(lookup: DiscoverLookup, status: DiscoverWantedStatus)
 
 /** The lookup as the sheet shows it once the wait has run out: the entry will come on a later day. */
 export function wantedLater(lookup: DiscoverLookup): DiscoverLookup {
-  return lookup.wanted ? { ...lookup, wanted: { ...lookup.wanted, state: 'LATER' } } : lookup;
+  return lookup.wanted ? { ...lookup, wanted: { word: lookup.wanted.word, state: 'LATER' } } : lookup;
 }
 
 /**

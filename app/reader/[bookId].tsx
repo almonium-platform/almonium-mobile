@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { BrandMark } from '@/components/brand-mark';
+import { EntryDraft } from '@/components/entry-draft';
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { GuestHeader } from '@/components/guest-header';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
@@ -39,6 +40,7 @@ import {
   senseMeanings,
   wantedLater,
   wantedNext,
+  wantedObservation,
   wantedPauseMs,
   wantedPolls,
   type DiscoverLookup,
@@ -406,15 +408,17 @@ export default function ReaderScreen() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
       const asked = Date.now();
+      const after = wantedObservation(queryClient.getQueryData<DiscoverLookup>(wordQueryKey)?.wanted);
       const answered = (status: DiscoverWantedStatus | null) => {
         if (request.signal.aborted) return;
         if (status) queryClient.setQueryData<DiscoverLookup>(wordQueryKey, (word) => word && wantedNext(word, status));
         // Any other answer ends the waiting, and with it this effect.
         if (!status || status.state === 'QUEUED' || status.state === 'WRITING') {
-          timer = setTimeout(ask, wantedPauseMs(status, Date.now() - asked));
+          const next = wantedObservation(status);
+          timer = setTimeout(ask, next && next !== after ? 0 : wantedPauseMs(status, Date.now() - asked));
         }
       };
-      api.discoverWanted(selection.entry, lookupLanguage, request.signal, queryClient.getQueryData<DiscoverLookup>(wordQueryKey)?.wanted?.phase).then(answered, () => answered(null));
+      api.discoverWanted(selection.entry, lookupLanguage, request.signal, after).then(answered, () => answered(null));
     };
     ask();
     return () => {
@@ -875,6 +879,7 @@ export default function ReaderScreen() {
               {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
                 <Text accessibilityLiveRegion="polite" style={styles.status}>{entryPhase(lookup.wanted?.phase, t)}</Text>
               )}
+              <EntryDraft wanted={lookup.wanted} />
             </View>
             {guest ? (
               <>

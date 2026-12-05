@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 
 import { AppHeader } from '@/components/app-header';
+import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
@@ -34,6 +35,7 @@ import {
   tokenizeSentence,
   wantedLater,
   wantedNext,
+  wantedObservation,
   wantedPauseMs,
   wantedPolls,
   WANTED_POLL_LIMIT_MS,
@@ -178,10 +180,12 @@ export default function LookupScreen() {
         }
         timer = setTimeout(() => {
           const asked = Date.now();
+          const after = wantedObservation(awaited.wanted);
           const answer = written
             ? api.discover(awaited.entry, awaited.language, awaited.translationLanguage, awaited.sourceContext ?? undefined)
-            : api.discoverWanted(awaited.entry, awaited.language, request.signal, awaited.wanted?.phase).then((status) => {
-                if (active) progress.pause = status.phase && status.phase !== awaited.wanted?.phase ? 0 : wantedPauseMs(status, Date.now() - asked);
+            : api.discoverWanted(awaited.entry, awaited.language, request.signal, after).then((status) => {
+                const next = wantedObservation(status);
+                if (active) progress.pause = next && next !== after ? 0 : wantedPauseMs(status, Date.now() - asked);
                 return wantedNext(awaited, status);
               });
           answer.then(
@@ -701,6 +705,7 @@ export default function LookupScreen() {
               ) : (
                 <Text style={styles.subhead}>{t('No structured dictionary sense is available yet.')}</Text>
               )}
+              <EntryDraft wanted={lookup.wanted} />
             </View>
 
             <View style={styles.intentRow}>
