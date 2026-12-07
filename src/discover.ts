@@ -79,6 +79,7 @@ export interface DiscoverSpelling {
 }
 
 export interface DiscoverForm {
+  ipa?: Record<string, string>;
   form: string;
   /** Universal Dependencies features: {Number: "Plur"}, {Tense: "Past", VerbForm: "Part"}. */
   features: Record<string, string>;
@@ -278,7 +279,8 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
       if (!written) return [];
       // A person may come as a number (3); every feature is read as its text.
       const features = Object.fromEntries(Object.entries(record(form.features) ?? {}).map(([name, feature]) => [name, String(feature)]));
-      return [{ form: written, features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note) }];
+      const ipa = Object.fromEntries(Object.entries(record(form.ipa) ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+      return [{ ...(Object.keys(ipa).length ? {ipa} : {}), form: written, features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note) }];
     }),
     relations: list(data.relations).flatMap((item) => {
       const relation = record(item);

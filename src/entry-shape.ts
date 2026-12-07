@@ -235,7 +235,9 @@ export function formLabel(form: DiscoverForm, t: Translate): string {
     } else words.push(participle);
   } else if (verbForms.includes('Inf')) words.push(t('infinitive'));
   else if (verbForms.includes('Ger')) words.push(t('gerund'));
-  return [words.join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
+  const sounds = Object.entries(form.ipa ?? {});
+  const readings = sounds.map(([tag, ipa]) => sounds.length === 1 ? ipa : varietyName(tag, t) + ' ' + ipa);
+  return [...readings, words.join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
 }
 
 /** What the sheet prints under a word's part of speech. */
