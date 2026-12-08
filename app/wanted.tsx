@@ -266,7 +266,7 @@ const useStyles = createThemedStyles((colors) => ({
   mine: { marginTop: 2, color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 12.5 },
   row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
-  rank: { width: 24, color: colors.muted, fontFamily: fonts.mono, fontSize: 13, textAlign: 'right' },
+  rank: { width: 24, color: colors.muted, fontFamily: fonts.sans, fontSize: 13, textAlign: 'right' },
   rowCopy: { flex: 1, gap: 3 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
   rowMeta: { color: colors.metadata, fontSize: 12.5 },

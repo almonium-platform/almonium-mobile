@@ -174,7 +174,7 @@ const useStyles = createThemedStyles((colors) => ({
   rowCopy: { flex: 1, gap: 3 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
   rowAuthor: { color: colors.muted, fontSize: 13 },
-  rowMeta: { color: colors.muted, fontFamily: fonts.mono, fontSize: 11 },
+  rowMeta: { color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   loading: { paddingVertical: 40 },
   empty: { gap: 8, paddingVertical: 32, paddingHorizontal: 24 },
   status: { color: colors.ink, fontSize: 16, fontWeight: '600', textAlign: 'center' },

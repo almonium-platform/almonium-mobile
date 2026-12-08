@@ -160,7 +160,7 @@ const useStyles = createThemedStyles((colors) => ({
     borderRadius: 8,
     backgroundColor: colors.surface,
   },
-  crestText: { fontFamily: fonts.mono, fontSize: 11, fontWeight: '500', letterSpacing: 0.5 },
+  crestText: { fontFamily: fonts.sans, fontSize: 11, fontWeight: '500', letterSpacing: 0.5 },
   spacer: { flex: 1 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 6, right: 5, minWidth: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.surface, borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1, backgroundColor: colors.chatMine },

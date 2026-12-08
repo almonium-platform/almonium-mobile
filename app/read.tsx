@@ -158,7 +158,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   rowAuthor: { color: colors.muted, fontSize: 13 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   level: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: colors.chatMine },
-  levelText: { color: colors.white, fontFamily: fonts.mono, fontSize: 10.5 },
+  levelText: { color: colors.white, fontFamily: fonts.sans, fontSize: 10.5 },
   rowNote: { color: colors.muted, fontSize: 12 },
   loading: { paddingVertical: 40 },
   empty: { gap: 14, paddingVertical: 24 },

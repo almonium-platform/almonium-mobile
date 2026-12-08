@@ -255,7 +255,7 @@ const useStyles = createThemedStyles((colors) => ({
   pressed: { opacity: 0.7 },
   rowCopy: { flex: 1, gap: 4 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
-  rowMeta: { color: colors.muted, fontFamily: fonts.mono, fontSize: 11 },
+  rowMeta: { color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   track: { height: 4, marginTop: 2, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' },
   bar: { height: 4, backgroundColor: colors.primary },
   rowPlace: { color: colors.muted, fontSize: 11.5 },

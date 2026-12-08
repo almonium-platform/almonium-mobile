@@ -205,7 +205,7 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         .almonium-companion { font-size: 0.84em; color: ${companion}; }
         p.almonium-companion-paragraph { font-size: 0.84em; color: ${companion}; margin-top: -0.6em !important; }
         .almonium-chapter-head { margin: -0.3em 0 1.5em; }
-        .almonium-chapter-meta { font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: 0.3px; color: ${metadata}; margin-bottom: 8px; }
+        .almonium-chapter-meta { font-family: ${sans}; font-size: 12px; letter-spacing: 0.3px; color: ${metadata}; margin-bottom: 8px; }
         .almonium-chapter-desc { color: ${muted} !important; font-size: 0.88em !important; line-height: 1.5 !important; margin: 0 !important; }
         .almonium-chapter-end { margin: 2.4em 0 3em; padding-top: 1.4em; border-top: 1px solid ${line}; font-family: ${sans}; }
         .almonium-words-title { font-size: 15px; font-weight: 600; color: ${foreground}; }
@@ -213,12 +213,12 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         .almonium-word { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid ${line}; padding: 12px 0; margin: 0; color: ${foreground}; font: inherit; }
         .almonium-word-head { display: flex; align-items: baseline; gap: 10px; }
         .almonium-word-lemma { font-family: ${faceStacks.literata}; font-size: 18px; }
-        .almonium-word-surface { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: ${metadata}; }
+        .almonium-word-surface { font-family: ${sans}; font-size: 12px; color: ${metadata}; }
         .almonium-word-excerpt { font-size: 13.5px; line-height: 1.5; color: ${muted}; margin-top: 4px; }
         .almonium-word-excerpt mark { background: ${tint}; color: inherit; border-radius: 3px; padding: 0 2px; }
         .almonium-words-all { display: block; background: none; border: 0; padding: 12px 0; margin: 0; color: ${accent}; font: inherit; font-size: 14px; font-weight: 600; }
         .almonium-next { display: block; width: 100%; text-align: left; margin-top: 1.4em; padding: 16px 18px; border: 1px solid ${line}; border-radius: 20px; background: ${surface}; color: ${foreground}; font: inherit; }
-        .almonium-next-meta { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: ${metadata}; }
+        .almonium-next-meta { font-family: ${sans}; font-size: 12px; color: ${metadata}; }
         .almonium-next-title { font-family: ${faceStacks.literata}; font-size: 20px; margin-top: 4px; }
         .almonium-next-desc { font-size: 13.5px; line-height: 1.5; color: ${muted}; margin-top: 6px; }
       \`;
@@ -1453,7 +1453,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   pillPressed: { opacity: 0.75 },
   pillText: { fontFamily: fonts.sansMedium, fontSize: 13.5 },
   sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: serifLineHeight(22) },
-  sheetSubtitle: { color: colors.metadata, fontFamily: fonts.mono, fontSize: 12, marginTop: 2 },
+  sheetSubtitle: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12, marginTop: 2 },
   sheetClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   contentsList: { gap: 2 },
   contentsRow: { minHeight: 44, justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16 },
@@ -1462,7 +1462,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   contentsRowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   contentsTitle: { flex: 1, color: colors.ink, fontSize: 15.5 },
   contentsTitleCurrent: { fontFamily: fonts.sansSemibold, color: colors.primary },
-  levelTag: { color: colors.metadata, fontFamily: fonts.mono, fontSize: 12 },
+  levelTag: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
   contentsDescription: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
   backRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   wordsHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -1474,19 +1474,19 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   wordRowFirst: { borderTopWidth: 0 },
   wordHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   wordLemma: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: serifLineHeight(18) },
-  wordSurface: { color: colors.metadata, fontFamily: fonts.mono, fontSize: 12 },
+  wordSurface: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
   savedMark: { color: colors.metadata, fontSize: 11.5, fontFamily: fonts.sansMedium },
   wordExcerpt: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
   wordMatch: { backgroundColor: colors.accentSoft, color: colors.ink },
   readerHeaderRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   provenanceRow: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingHorizontal: 8 },
-  provenance: { flexShrink: 1, color: colors.muted, fontFamily: fonts.mono, fontSize: 11 },
+  provenance: { flexShrink: 1, color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   modeLink: { minHeight: 44, justifyContent: 'center' },
   modeLinkText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 12.5 },
   circle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   circleNight: { backgroundColor: darkColors.surface, borderColor: darkColors.border },
   circleFilled: { borderColor: colors.primary, backgroundColor: colors.primary },
-  circleCode: { color: colors.onPrimary, fontFamily: fonts.mono, fontSize: 11, fontWeight: '500' },
+  circleCode: { color: colors.onPrimary, fontFamily: fonts.sans, fontSize: 11, fontWeight: '500' },
   rows: { gap: 2 },
   modeRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16 },
   editionRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16 },
@@ -1494,7 +1494,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   rowTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 15 },
   rowTitleSelected: { color: colors.primary },
   rowNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  rowCode: { color: colors.metadata, fontFamily: fonts.mono, fontSize: 11 },
+  rowCode: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 11 },
   rowCodeSelected: { color: colors.primary },
   rowPlain: { color: colors.muted, fontSize: 14.5 },
   hairline: { height: 1, backgroundColor: colors.line },

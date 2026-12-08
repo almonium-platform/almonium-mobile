@@ -121,8 +121,8 @@ function hash(value: string): number {
 
 const styles = StyleSheet.create({
   cover: { overflow: 'hidden', justifyContent: 'space-between' },
-  eyebrow: { fontFamily: fonts.mono, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fonts.sans, textTransform: 'uppercase' },
   title: { fontFamily: fonts.serif, fontWeight: '600', marginVertical: 'auto' },
-  foot: { fontFamily: fonts.mono },
+  foot: { fontFamily: fonts.sans },
   rule: { height: 1 },
 });
