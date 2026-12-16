@@ -111,6 +111,7 @@ export interface DiscoverLexeme {
 }
 
 export interface DiscoverLookup {
+  resolutionStatus?: 'matched' | 'unmatched';
   entry: string;
   sourceContext: string | null;
   language: string;
@@ -311,6 +312,7 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
   const miss = parseMiss(data.miss);
   return {
     entry: text(data.entry) ?? '',
+    ...(data.resolutionStatus === 'matched' || data.resolutionStatus === 'unmatched' ? {resolutionStatus: data.resolutionStatus} : {}),
     sourceContext: text(data.sourceContext),
     language: text(data.language) ?? '',
     translationLanguage: text(data.translationLanguage) ?? '',
@@ -495,7 +497,7 @@ export function normalizedLookupEntry(value: string) {
 
 
 export interface ResolvedPassage {
-  status: 'pending' | 'completed' | 'failed';
+  status: 'pending' | 'completed' | 'failed' | 'unresolved';
   sentences?: {text: string; units: {headword: string; status: string; parts: [number, number][]; senseId?: string}[]}[];
 }
 

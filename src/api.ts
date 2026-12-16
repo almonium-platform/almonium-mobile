@@ -168,6 +168,16 @@ export const api = {
     publicRequest<boolean>(`/public/lexicon/${language.toLowerCase()}/recognized?${new URLSearchParams({text})}`),
   requestEntry: (entry: string, language: string) =>
     request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
+  requestResolution: async (language: string, text: string, entry?: string) => {
+    const path = `/discover/resolve/${encodeURIComponent(language)}`;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const result = await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text, entry})});
+      if (result.status === 'completed') return result;
+      if (result.status !== 'pending') break;
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    throw new Error('Could not resolve this passage.');
+  },
   resolvePassage: (language: string, text: string) => {
     const path = `/public/discover/resolve/${encodeURIComponent(language)}`;
     return auth.currentUser

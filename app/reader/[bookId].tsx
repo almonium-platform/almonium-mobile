@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -420,6 +420,13 @@ export default function ReaderScreen() {
     },
     enabled: Boolean(selection && lookupLanguage),
   });
+  const resolveWord = useMutation({
+    mutationFn: async (word: NonNullable<typeof selection>) => {
+      await api.requestResolution(lookupLanguage, word.context, word.entry);
+      await queryClient.invalidateQueries({queryKey: ['discover', word.entry]});
+    },
+  });
+  const resolvingSelection = resolveWord.variables === selection;
   const wordAwaited = wantedPolls(selectionQuery.data);
   useEffect(() => {
     setWordWaitOver(false);
@@ -885,6 +892,21 @@ export default function ReaderScreen() {
                 <Ionicons name="volume-medium-outline" size={21} color={colors.primary} />
               </Pressable>}
             </View>
+            {lookup.resolutionStatus === 'matched' ? (
+              <Text style={styles.status}>{t('Contextual meaning shown first')}</Text>
+            ) : lookup.resolutionStatus === 'unmatched' ? (
+              <Text style={styles.status}>{t('No exact meaning found in this context.')}</Text>
+            ) : profile?.premium && selection?.context && !selection.senseId && !wordSaved &&
+              selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
+              resolvingSelection && resolveWord.isPending ? <ActivityIndicator color={colors.primary} /> :
+              <Button onPress={() => {
+                setSenseIndex(0);
+                resolveWord.mutate(selection);
+              }}>{t('Find meaning in context')}</Button>
+            ) : null}
+            {resolvingSelection && resolveWord.isError && (
+              <Text style={styles.status}>{t('Could not find meanings in context. Try again.')}</Text>
+            )}
             <View style={styles.senses}>
               {lookup.senses.length ? (
                 lookup.senses.map((sense, index) => {

@@ -120,3 +120,20 @@ it('lets a held request run for thirty seconds, and gives it up when the sheet s
   expect(signals[1].aborted).toBe(true);
   await stopped;
 });
+
+it('reads shared passages publicly and sends explicit requests with the member token', async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({status: 'unresolved'})))
+    .mockResolvedValueOnce(new Response(JSON.stringify({status: 'completed', sentences: []})));
+  vi.stubGlobal('fetch', fetchMock);
+  expect((await api.resolvePassage('EN', 'Turn it down.')).status).toBe('unresolved');
+  expect(fetchMock.mock.calls[0][0]).toContain('/public/discover/resolve/EN');
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    await api.requestResolution('EN', 'Turn it down.', 'down');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/discover/resolve/EN');
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
+  } finally {
+    member.mockRestore();
+  }
+});

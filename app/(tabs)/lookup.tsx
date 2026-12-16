@@ -70,7 +70,15 @@ export default function LookupScreen() {
     refetchInterval: query => query.state.data?.status === 'pending' ? 2000 : false,
     retry: false,
   });
-  const tokens = passageTokens(resolution.data);
+  const resolve = useMutation({
+    mutationFn: ({language, passage}: {language: string; passage: string}) => api.requestResolution(language, passage),
+    onSuccess: (result, input) => queryClient.setQueryData(['discover-resolution', input.language, input.passage], result),
+  });
+  const resolvingHere = resolve.variables?.passage === passage && resolve.variables.language === language;
+  const unresolved = resolution.data?.status === 'unresolved';
+  const tokens = unresolved
+    ? tokenizeSentence(passage).map(word => ({word, label: word, context: passage, senseId: undefined}))
+    : passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const scroll = useRef<ScrollView>(null);
   const scrollContent = useRef<View>(null!);
@@ -375,7 +383,7 @@ export default function LookupScreen() {
         {Boolean(passage) && (resolution.isError || resolution.data?.status === 'failed') && (
           <Text style={styles.errorText}>{t('This text could not be broken down. Please try again.')}</Text>
         )}
-        {resolution.data?.status === 'completed' && (
+        {(unresolved || resolution.data?.status === 'completed') && (
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{t('YOUR SENTENCE')}</Text>
             <Text style={styles.subhead}>{passage}</Text>
@@ -385,13 +393,24 @@ export default function LookupScreen() {
                 return (
                   <Pressable
                     key={`${token.word}-${index}`}
-                    onPress={() => openWord(token.word, token.context, language, token.senseId, true)}
+                    onPress={() => openWord(token.word, token.context, language, token.senseId, !unresolved)}
                     style={[styles.token, active && styles.tokenActive]}>
                     <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
+            {unresolved && profile?.premium && (
+              resolvingHere && resolve.isPending ? <ActivityIndicator color={colors.primary} /> :
+              <Button onPress={() => {
+                routeVersion.current++;
+                setLookup(null);
+                resolve.mutate({language, passage});
+              }}>{t('Find meanings in context')}</Button>
+            )}
+            {unresolved && resolvingHere && resolve.isError && (
+              <Text style={styles.errorText}>{t('Could not find meanings in context. Try again.')}</Text>
+            )}
             <Text style={styles.hint}>{t('Tap a word to open its dictionary sheet.')}</Text>
           </View>
         )}
