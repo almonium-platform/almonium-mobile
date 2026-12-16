@@ -143,9 +143,11 @@ export default function LookupScreen() {
     enabled: Boolean(firebaseUser && sheetLanguage),
   });
 
+  const routeVersion = useRef(0);
   const lookupMutation = useMutation({
-    mutationFn: ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
+    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, resolveWord }: { resolveWord?: boolean; entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
+      if (resolveWord && sourceContext) await api.requestResolution(asked, sourceContext, entry);
       return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved);
     },
     onSuccess: (result, variables) => {
@@ -166,6 +168,11 @@ export default function LookupScreen() {
     },
   });
 
+  const wordTarget = lookupMutation.isSuccess && !lookupMutation.variables.resolved
+    && lookupMutation.variables.sourceContext && lookupMutation.variables.version === routeVersion.current
+    && lookupMutation.variables.sourceContext.trim().toLowerCase() !== lookupMutation.variables.entry.toLowerCase()
+    ? lookupMutation.variables : null;
+
   const generation = useMutation({
     mutationFn: (shown: DiscoverLookup) => api.requestEntry(shown.entry, shown.language),
     onSuccess: (status, shown) => {
@@ -178,7 +185,6 @@ export default function LookupScreen() {
   const recognition = useMutation({
     mutationFn: ({text, lang}: {text: string; lang: string}) => api.recognizesEntry(text, lang),
   });
-  const routeVersion = useRef(0);
 
   const {mutate: lookupEntry} = lookupMutation;
   const {mutate: recognizeEntry} = recognition;
@@ -471,6 +477,15 @@ export default function LookupScreen() {
 
         {lookup && !lookupMutation.isPending && (
           <View style={styles.wordSheet}>
+            {lookup.resolutionStatus === 'matched' ? (
+              <Text style={styles.hint}>{t('Contextual meaning shown first')}</Text>
+            ) : lookup.resolutionStatus === 'unmatched' ? (
+              <Text style={styles.hint}>{t('No exact meaning found in this context.')}</Text>
+            ) : profile?.premium && wordTarget ? (
+              <Button onPress={() => lookupMutation.mutate({...wordTarget, resolveWord: true})}>
+                {t('Find meaning in context')}
+              </Button>
+            ) : null}
             <View style={styles.entryHeading}>
               <View style={styles.entryCopy}>
                 <Text style={styles.entry}>{selectedSense?.headword || lookup.entry}</Text>

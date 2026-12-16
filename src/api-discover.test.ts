@@ -128,10 +128,12 @@ it('reads shared passages publicly and sends explicit requests with the member t
   vi.stubGlobal('fetch', fetchMock);
   expect((await api.resolvePassage('EN', 'Turn it down.')).status).toBe('unresolved');
   expect(fetchMock.mock.calls[0][0]).toContain('/public/discover/resolve/EN');
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({text: 'Turn it down.'});
   const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
   try {
     await api.requestResolution('EN', 'Turn it down.', 'down');
     expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/discover/resolve/EN');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({text: 'Turn it down.', entry: 'down'});
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
   } finally {
     member.mockRestore();
