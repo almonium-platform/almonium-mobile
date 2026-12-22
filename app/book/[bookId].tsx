@@ -26,6 +26,7 @@ import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, displayChapterTitle, type ChapterEnrichment } from '@/src/reader-chapters';
 import { companionEditions, editionLabel } from '@/src/reader-editions';
 import type { BookDetails } from '@/src/types';
+import { compareVocabulary, roundWords } from '@/src/vocabulary';
 
 export default function BookDetailsScreen() {
   const { t } = useTranslation();
@@ -281,6 +282,8 @@ export default function BookDetailsScreen() {
         )}
       </Card>
 
+      <WordsNeeded book={book} />
+
       {book.translator && (
         <Card>
           <Text style={styles.sectionTitle}>{t('Translation')}</Text>
@@ -313,6 +316,49 @@ export default function BookDetailsScreen() {
         <RightsReportSheet visible={reporting} onClose={() => setReporting(false)} editionSlug={reportSlug} bookTitle={book.title} guest={guest} />
       )}
     </Screen>
+  );
+}
+
+/**
+ * What each edition in this language asks of a reader, counted: the same share of the text for
+ * every row, one bar each against the edition that needs the most words.
+ */
+function WordsNeeded({ book }: { book: BookDetails }) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const counted = book.vocabulary;
+  const editions = book.languageVariants.filter((variant) => variant.language === book.language);
+  const comparison = counted ? compareVocabulary(editions) : null;
+  if (!counted || !comparison) return null;
+  const facts = [
+    t('{words} words', { words: roundWords(counted.words).toLocaleString() }),
+    t('{headwords} different ones', { headwords: roundWords(counted.headwords).toLocaleString() }),
+    ...(counted.sentenceWords === null ? [] : [t('about {count} words a sentence', { count: Math.round(counted.sentenceWords) })]),
+  ];
+  return (
+    <Card>
+      <Text style={styles.sectionTitle}>{t('Words you need')}</Text>
+      {[...comparison.rows].sort((a, b) => b.words - a.words).map((row) => {
+        const current = row.edition.id === book.id;
+        return (
+          <View key={row.edition.id} accessible style={styles.wordsRow}>
+            <View style={styles.wordsHead}>
+              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{editionLabel(row.edition)}</Text>
+              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{row.words.toLocaleString()}</Text>
+            </View>
+            {comparison.rows.length > 1 && (
+              <View style={styles.wordsTrack}>
+                <View style={[styles.wordsBar, current && styles.wordsBarCurrent, { width: `${Math.round(row.share * 100)}%` }]} />
+              </View>
+            )}
+          </View>
+        );
+      })}
+      <Text style={styles.wordsNote}>
+        {t('With that many of the most common {language} words you know {percent}% of the text, not counting names.', { language: languageName(book.language), percent: comparison.percent })}
+      </Text>
+      <Text style={styles.wordsNote}>{facts.join(' · ')}</Text>
+    </Card>
   );
 }
 
@@ -409,6 +455,14 @@ const useStyles = createThemedStyles((colors) => ({
   variantText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   variantTextActive: { color: colors.onPrimary },
   variantAsk: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, backgroundColor: 'transparent' },
+  wordsRow: { gap: 6 },
+  wordsHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  wordsLabel: { color: colors.muted, fontSize: 13 },
+  wordsCurrent: { color: colors.ink, fontWeight: '600' },
+  wordsTrack: { height: 6, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.canvas },
+  wordsBar: { height: 6, borderRadius: 3, backgroundColor: colors.primary, opacity: 0.4 },
+  wordsBarCurrent: { opacity: 1 },
+  wordsNote: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
   contents: { gap: 2 },
   contentsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 6 },
   contentsEyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },

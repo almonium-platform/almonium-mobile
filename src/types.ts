@@ -90,6 +90,21 @@ export interface BookSummary {
   isTranslation: boolean;
 }
 
+/**
+ * How large a vocabulary an edition's text asks for, as the processor counted it. The word figures
+ * are headwords of the edition's language from the most frequent down, so editions compare only
+ * within one language. `coverage` is the share of the text known at each size, from 0 to 1.
+ */
+export interface VocabularyProfile {
+  words: number;
+  names: number;
+  headwords: number;
+  sentenceWords: number | null;
+  wordsFor95: number | null;
+  wordsFor98: number | null;
+  coverage: { words: number; share: number }[];
+}
+
 export interface BookEditionVariant {
   id: string;
   language: string;
@@ -98,9 +113,12 @@ export interface BookEditionVariant {
   literaryRegister?: string;
   cefrLevel?: CefrLevel | null;
   sourceEditionSlug?: string | null;
+  /** Null until the processor has counted the edition's words. */
+  vocabulary?: VocabularyProfile | null;
 }
 
 export interface BookDetails extends BookSummary {
+  vocabulary?: VocabularyProfile | null;
   favorite: boolean;
   languageVariants: BookEditionVariant[];
   originalLanguage?: string;
