@@ -19,6 +19,7 @@ import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
+import { spellingLabel } from '@/src/edition-spelling';
 import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedBook } from '@/src/offline-books';
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
 import { isUuid } from '@/src/uuid';
@@ -151,6 +152,7 @@ export default function BookDetailsScreen() {
 
   const book = query.data;
   const pages = Math.max(1, Math.ceil(book.wordCount / 250));
+  const spelling = spellingLabel(book.spelling);
   // Open to guests too: anyone who sees the book can say its rights are wrong.
   const reportSlug = book.editionSlug ?? slug;
   const readerParams = { bookId: String(book.id), language: language || book.language, title: book.title, ...(book.editionSlug ? { slug: book.editionSlug } : {}) };
@@ -171,6 +173,7 @@ export default function BookDetailsScreen() {
           <Text style={styles.title}>{book.title}</Text>
           <Text style={styles.author}>{book.author}</Text>
           <Text style={styles.meta}>{book.publicationYear}</Text>
+          {spelling ? <Text style={styles.meta}>{t(spelling)}</Text> : null}
           {!guest && <Pressable
             disabled={favoriteMutation.isPending}
             onPress={() => favoriteMutation.mutate()}
