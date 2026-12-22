@@ -1,28 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VocabularyProfile } from './types';
 import { compareVocabulary } from './vocabulary';
 
-const profile = (wordsFor95: number | null, wordsFor98: number | null): VocabularyProfile => ({
-  words: 160000, names: 4800, headwords: 6500, sentenceWords: 17.8, wordsFor95, wordsFor98, coverage: [],
+const edition = (id: string, wordsFor95: number | null, language = 'EN') => ({
+  id, language, vocabulary: { words: 160000, names: 4800, headwords: 6500, sentenceWords: 17.8, wordsFor95, wordsFor98: null, coverage: [] },
 });
 
 describe('compareVocabulary', () => {
-  it('puts the editions side by side at 98%, to the hundred', () => {
-    const comparison = compareVocabulary([{ id: 'b1', vocabulary: profile(3097, 6183) }, { id: 'original', vocabulary: profile(6183, 17291) }])!;
-    expect(comparison.percent).toBe(98);
-    expect(comparison.rows.map((row) => [row.edition.id, row.words])).toEqual([['original', 17300], ['b1', 6200]]);
-    expect(comparison.rows[0].share).toBe(1);
+  it('puts the editions side by side, to the hundred, the most words first', () => {
+    const rows = compareVocabulary([edition('b1', 3097), edition('original', 6183)])!;
+    expect(rows.map((row) => [row.edition.id, row.words, row.beyond, row.share])).toEqual([['original', 6200, false, 1], ['b1', 3100, false, 0.5]]);
   });
 
-  it('tells the whole group at 95% when one edition asks for too much at 98%', () => {
-    const comparison = compareVocabulary([{ vocabulary: profile(12635, 37311) }, { vocabulary: profile(5000, 9000) }])!;
-    expect(comparison.percent).toBe(95);
-    expect(comparison.rows.map((row) => row.words)).toEqual([12600, 5000]);
+  it('says "more than 30,000" of a text past the word lists instead of leaving it out', () => {
+    const rows = compareVocabulary([edition('b2', 15000), edition('original', 79176), edition('unlisted', null)])!;
+    expect(rows.map((row) => [row.edition.id, row.words, row.beyond, row.share])).toEqual([
+      ['unlisted', 30000, true, 1], ['original', 30000, true, 1], ['b2', 15000, false, 0.5],
+    ]);
   });
 
-  it('says nothing of an edition nobody has counted, or whose words no list has', () => {
-    expect(compareVocabulary([{}, { vocabulary: null }])).toBeNull();
-    expect(compareVocabulary([{ vocabulary: profile(null, null) }])).toBeNull();
+  it('says nothing of an edition nobody has counted, or of a language nobody learns here', () => {
+    expect(compareVocabulary([{ language: 'EN' }, { language: 'EN', vocabulary: null }])).toBeNull();
+    expect(compareVocabulary([edition('uk', 62738, 'UK')])).toBeNull();
   });
 });

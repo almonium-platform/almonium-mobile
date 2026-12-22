@@ -26,7 +26,7 @@ import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, displayChapterTitle, type ChapterEnrichment } from '@/src/reader-chapters';
 import { companionEditions, editionLabel } from '@/src/reader-editions';
 import type { BookDetails } from '@/src/types';
-import { compareVocabulary, roundWords } from '@/src/vocabulary';
+import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
 export default function BookDetailsScreen() {
   const { t } = useTranslation();
@@ -328,8 +328,8 @@ function WordsNeeded({ book }: { book: BookDetails }) {
   const styles = useStyles();
   const counted = book.vocabulary;
   const editions = book.languageVariants.filter((variant) => variant.language === book.language);
-  const comparison = counted ? compareVocabulary(editions) : null;
-  if (!counted || !comparison) return null;
+  const rows = counted ? compareVocabulary(editions) : null;
+  if (!counted || !rows) return null;
   const facts = [
     t('{words} words', { words: roundWords(counted.words).toLocaleString() }),
     t('{headwords} different ones', { headwords: roundWords(counted.headwords).toLocaleString() }),
@@ -338,15 +338,15 @@ function WordsNeeded({ book }: { book: BookDetails }) {
   return (
     <Card>
       <Text style={styles.sectionTitle}>{t('Words you need')}</Text>
-      {comparison.rows.map((row) => {
+      {rows.map((row) => {
         const current = row.edition.id === book.id;
         return (
           <View key={row.edition.id} accessible style={styles.wordsRow}>
             <View style={styles.wordsHead}>
               <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{editionLabel(row.edition)}</Text>
-              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{row.words.toLocaleString()}</Text>
+              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{`${row.words.toLocaleString()}${row.beyond ? '+' : ''}`}</Text>
             </View>
-            {comparison.rows.length > 1 && (
+            {rows.length > 1 && (
               <View style={styles.wordsTrack}>
                 <View style={[styles.wordsBar, current && styles.wordsBarCurrent, { width: `${Math.round(row.share * 100)}%` }]} />
               </View>
@@ -355,7 +355,7 @@ function WordsNeeded({ book }: { book: BookDetails }) {
         );
       })}
       <Text style={styles.wordsNote}>
-        {t('With that many of the most common {language} words you know {percent}% of the text, not counting names.', { language: languageName(book.language), percent: comparison.percent })}
+        {t('With that many of the most common {language} words you know {percent}% of the text, not counting names.', { language: languageName(book.language), percent: KNOWN_PERCENT })}
       </Text>
       <Text style={styles.wordsNote}>{facts.join(' · ')}</Text>
     </Card>
