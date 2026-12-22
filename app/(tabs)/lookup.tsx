@@ -135,7 +135,7 @@ export default function LookupScreen() {
     }),
     [lookup, t],
   );
-  /** "meaning 2", for a form or a relation that belongs to some senses only. */
+  /** "meaning 2", for a reading, form or relation that belongs to some senses only. */
   const onlyFor = (senses: number[]) =>
     senses.length ? t('{count, plural, one {meaning} other {meanings}} {numbers}', { count: senses.length, numbers: senses.join(', ') }) : '';
   const itemsQuery = useQuery({
@@ -477,7 +477,7 @@ export default function LookupScreen() {
         )}
 
         {lookup && !lookupMutation.isPending && (
-          <View style={styles.wordSheet}>
+          <View testID="word-sheet" style={styles.wordSheet}>
             {lookup.resolutionStatus === 'matched' ? (
               <Text style={styles.hint}>{t('Contextual meaning shown first')}</Text>
             ) : lookup.resolutionStatus === 'unmatched' ? (
@@ -489,7 +489,7 @@ export default function LookupScreen() {
             ) : null}
             <View style={styles.entryHeading}>
               <View style={styles.entryCopy}>
-                <Text style={styles.entry}>{selectedSense?.headword || lookup.entry}</Text>
+                <Text testID="headword" style={styles.entry}>{selectedSense?.headword || lookup.entry}</Text>
                 <Text style={styles.entryMeta}>
                   {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
                   {selectedSense?.transcription && !pronunciations.length ? ` · /${selectedSense.transcription}/` : ''}
@@ -524,9 +524,12 @@ export default function LookupScreen() {
                   const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
                   const active = uri !== null && playingClip === uri && playback.playing;
                   return (
-                    <View key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
+                    <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                       <View style={styles.pronunciationCopy}>
                         <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
+                        {!!item.senses?.length && item.senses.length < lookup.senses.length && (
+                          <Text style={styles.hint}>{onlyFor(item.senses)}</Text>
+                        )}
                         {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
                         {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
                         {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
@@ -590,7 +593,7 @@ export default function LookupScreen() {
                   return (
                   <View key={`${sense.index}-${sense.headword}`}>
                   {word && wordFacts && (
-                    <View ref={word.index === focusedGroup ? targetHeading : undefined} collapsable={false}
+                    <View testID="word-details" ref={word.index === focusedGroup ? targetHeading : undefined} collapsable={false}
                       style={[styles.word, index > 0 && styles.senseDivider, word.index === focusedGroup && {backgroundColor: colors.accentSoft}]}>
                       <Text style={styles.wordHead}>
                         {word.lemma !== (selectedSense?.headword || lookup.entry) && <Text style={styles.wordLemma}>{word.lemma}  </Text>}
@@ -644,7 +647,7 @@ export default function LookupScreen() {
                       )}
                     </View>
                   )}
-                  <Pressable
+                  <Pressable testID="sense"
                     onPress={() => {
                       setSenseIndex(index);
                       setSaved(false);

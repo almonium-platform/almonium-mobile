@@ -11,6 +11,15 @@ const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {
 const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
 
 describe('entry shape', () => {
+  it('labels tour grammar and forms without leaking dictionary codes', () => {
+    expect(grammarMarks({classifier: '台'}, 'JA', t)).toEqual(['counter 台']);
+    expect(formLabel(form({Number: 'Count'}), t)).toBe('after numbers');
+    expect(formLabel(form({Case: 'Par'}), t)).toBe('partitive');
+    expect(formLabel(form({Case: 'Loc'}), t, 'RU')).toBe('second locative');
+    expect(formLabel(form({Case: 'Loc'}), t, 'UK')).toBe('locative');
+    expect(formLabel(form({Mood: 'Ind'}), t)).toBe('indicative');
+  });
+
   it('says where a sense is used first, then how, then its field', () => {
     const labels = { ...noLabels, formality: 'informal', attitude: ['humorous'], domain: 'computing', figurative: true };
     const regions = [{ variety: 'en-GB', extent: 'only' }, { variety: 'en-US', extent: 'mainly' }];
@@ -54,10 +63,10 @@ describe('entry shape', () => {
     expect(grammarMarks({ valency: 'Intr', auxiliary: 'be', irregular: true, separable: true, separable_prefix: 'auf' }, 'DE', t))
       .toEqual(['intransitive', 'with sein', 'irregular', 'separable', 'prefix auf']);
     expect(grammarMarks({ auxiliary: 'both' }, 'FR', t)).toEqual(['with avoir or être']);
-    // le ouistiti, le héros, le onze; l'hyène or la hyène; l'oiseau is what a learner expects and says nothing
+    // le ouistiti, le héros, le onze; l'hyène or la hyène; l'homme
     expect(grammarMarks({ gender: 'Masc', initial: 'Cons' }, 'FR', t)).toEqual(['masculine', 'no elision or liaison before it']);
     expect(grammarMarks({ initial: 'Both' }, 'FR', t)).toEqual(['elision and liaison optional']);
-    expect(grammarMarks({ initial: 'Vowel' }, 'FR', t)).toEqual([]);
+    expect(grammarMarks({ initial: 'Vowel' }, 'FR', t)).toEqual(['elision and liaison allowed']);
     expect(grammarMarks({ comparable: false, conjugation: '1', declension: 'weak', note: 'said of people' }, 'FR', t))
       .toEqual(['not comparable', 'conjugation 1', 'weak declension']);
   });

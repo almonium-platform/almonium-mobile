@@ -23,7 +23,8 @@ const slots: Record<string, string> = {
 };
 const named = (names: Record<string, string>, key: string) => Object.hasOwn(names, key) ? names[key] : key;
 
-export function scriptName(value: unknown) {
+export function scriptName(value: unknown, spelling: string) {
+  if (value === 'Jpan' && /\p{Script=Han}/u.test(spelling)) return 'Kanji';
   return named(scripts, text(value));
 }
 

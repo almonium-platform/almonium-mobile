@@ -70,9 +70,10 @@ const FLAGS: Record<string, [string, string]> = {
 
 /**
  * How the word before treats the start of this one, where its first sound does not say: le ouistiti beside l'oiseau,
- * le héros, le onze. Vowel is what a learner expects and says nothing.
+ * le héros, le onze.
  */
 const INITIAL: Record<string, string> = {
+  Vowel: msg('elision and liaison allowed'),
   Cons: msg('no elision or liaison before it'),
   Both: msg('elision and liaison optional'),
 };
@@ -97,14 +98,14 @@ const AUXILIARIES: Record<string, { have: string; be: string }> = {
 const GERMAN_ARTICLES: Record<string, string> = { Masc: 'der', Fem: 'die', Neut: 'das' };
 
 const FEATURES: Record<string, Record<string, string>> = {
-  Number: { Sing: msg('singular'), Plur: msg('plural'), Dual: msg('dual') },
+  Number: { Sing: msg('singular'), Plur: msg('plural'), Dual: msg('dual'), Count: msg('after numbers') },
   Case: {
     Nom: msg('nominative'), Gen: msg('genitive'), Dat: msg('dative'), Acc: msg('accusative'),
-    Ins: msg('instrumental'), Loc: msg('locative'), Voc: msg('vocative'),
+    Ins: msg('instrumental'), Loc: msg('locative'), Par: msg('partitive'), Voc: msg('vocative'),
   },
   Gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter') },
   Degree: { Cmp: msg('comparative'), Sup: msg('superlative') },
-  Mood: { Sub: msg('subjunctive'), Imp: msg('imperative'), Cnd: msg('conditional') },
+  Mood: { Ind: msg('indicative'), Sub: msg('subjunctive'), Imp: msg('imperative'), Cnd: msg('conditional') },
   Tense: { Past: msg('past'), Pres: msg('present'), Fut: msg('future'), Imp: msg('imperfect'), Pqp: msg('pluperfect') },
   Person: { 1: msg('1st person'), 2: msg('2nd person'), 3: msg('3rd person') },
   Polite: { Infm: msg('informal'), Form: msg('polite'), Elev: msg('honorific'), Humb: msg('humble') },
@@ -222,6 +223,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const word = grammar[key] ? yes : no;
     if (word) marks.push(t(word));
   }
+  const counter = text(grammar.classifier);
+  if (counter) marks.push(t('counter {counter}', {counter}));
   const stated = text(grammar.initial) ?? '';
   const initial = language === 'IT' ? ITALIAN_INITIAL[stated]?.[gender === 'Fem' ? 1 : 0] : INITIAL[stated];
   if (initial) marks.push(t(initial));
@@ -244,10 +247,11 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
 }
 
 /** What a form is: "plural", "past participle", "3rd person singular present"; empty when its features say nothing. */
-export function formLabel(form: DiscoverForm, t: Translate): string {
+export function formLabel(form: DiscoverForm, t: Translate, language = ''): string {
   const { features } = form;
   const words = FEATURE_ORDER.filter((name) => features[name])
-    .map((name) => features[name].split(',').map((value) => named(FEATURES[name], value, t)).join(' / '));
+    .map((name) => features[name].split(',').map((value) =>
+      language === 'RU' && name === 'Case' && value === 'Loc' ? t('second locative') : named(FEATURES[name], value, t)).join(' / '));
   const verbForms = (features.VerbForm ?? '').split(',');
   if (verbForms.includes('Part')) {
     const participle = features.Tense === 'Past' ? t('past participle') : features.Tense === 'Pres' ? t('present participle') : t('participle');
@@ -282,9 +286,9 @@ export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Transla
     note: text(lexeme.grammar.note),
     spellings: lexeme.spellings.map((spelling) => ({
       text: spelling.text,
-      where: [scriptName(spelling.script), ...spelling.varieties.map((variety) => varietyName(variety, t)), ...(spelling.preReform ? [t('before the spelling reform')] : [])].filter(Boolean).join(', '),
+      where: [scriptName(spelling.script, spelling.text), ...spelling.varieties.map((variety) => varietyName(variety, t)), ...(spelling.preReform ? [t('before the spelling reform')] : [])].filter(Boolean).join(', '),
     })),
-    forms: lexeme.forms.map((form) => ({ form: writtenForm(form.form, form.reading, form.notation), label: formLabel(form, t), senses: form.senses })),
+    forms: lexeme.forms.map((form) => ({ form: writtenForm(form.form, form.reading, form.notation), label: formLabel(form, t, language), senses: form.senses })),
     relations: lexeme.relations.map((relation) => ({
       ...(relation.why && {why: relation.why}),
       ...(relation.targetLexemeId ? {targetLexemeId: relation.targetLexemeId} : {}),
