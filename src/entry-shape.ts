@@ -77,6 +77,17 @@ const INITIAL: Record<string, string> = {
   Both: msg('elision and liaison optional'),
 };
 
+/**
+ * Italian shows the same fact in the article: l'hotel and la hostess both begin with a silent h, l'uomo and il whisky
+ * with the sound of w, il suono and lo swing with that of sw. First the masculine article, then the feminine.
+ */
+const ITALIAN_INITIAL: Record<string, [string, string]> = {
+  Vowel: [msg('takes l’'), msg('takes l’')],
+  Cons: [msg('takes il'), msg('takes la')],
+  Impure: [msg('takes lo'), msg('takes la, not l’')],
+  Both: [msg('takes l’ or lo'), msg('takes l’ or la')],
+};
+
 /** The perfect auxiliary in the language's own word: a German verb takes "sein", a French one "être". */
 const AUXILIARIES: Record<string, { have: string; be: string }> = {
   DE: { have: 'haben', be: 'sein' }, FR: { have: 'avoir', be: 'être' }, IT: { have: 'avere', be: 'essere' },
@@ -211,7 +222,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const word = grammar[key] ? yes : no;
     if (word) marks.push(t(word));
   }
-  const initial = INITIAL[text(grammar.initial) ?? ''];
+  const stated = text(grammar.initial) ?? '';
+  const initial = language === 'IT' ? ITALIAN_INITIAL[stated]?.[gender === 'Fem' ? 1 : 0] : INITIAL[stated];
   if (initial) marks.push(t(initial));
   const prefix = text(grammar.separable_prefix);
   if (prefix) marks.push(t('prefix {prefix}', { prefix }));
