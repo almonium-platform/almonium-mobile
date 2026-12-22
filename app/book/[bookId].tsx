@@ -338,7 +338,7 @@ function WordsNeeded({ book }: { book: BookDetails }) {
   return (
     <Card>
       <Text style={styles.sectionTitle}>{t('Words you need')}</Text>
-      {[...comparison.rows].sort((a, b) => b.words - a.words).map((row) => {
+      {comparison.rows.map((row) => {
         const current = row.edition.id === book.id;
         return (
           <View key={row.edition.id} accessible style={styles.wordsRow}>

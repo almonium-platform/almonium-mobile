@@ -6,7 +6,7 @@ const LARGEST_USEFUL_FIGURE = 30_000;
 export interface VocabularyComparison<T> {
   /** The share of the text the figures stand for. */
   percent: 95 | 98;
-  /** `share` is the row's figure against the largest of the group, from 0 to 1. */
+  /** The edition that asks for the most words first; `share` is the row's figure against the largest of the group, from 0 to 1. */
   rows: { edition: T; words: number; share: number }[];
 }
 
@@ -24,7 +24,8 @@ export function compareVocabulary<T extends { vocabulary?: VocabularyProfile | n
     if (figures.some((figure) => figure === null || figure > LARGEST_USEFUL_FIGURE)) continue;
     const words = figures.map((figure) => roundWords(figure!));
     const most = Math.max(...words);
-    return { percent, rows: counted.map((edition, index) => ({ edition, words: words[index], share: words[index] / most })) };
+    const rows = counted.map((edition, index) => ({ edition, words: words[index], share: words[index] / most }));
+    return { percent, rows: rows.sort((a, b) => b.words - a.words) };
   }
   return null;
 }

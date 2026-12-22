@@ -9,7 +9,7 @@ const profile = (wordsFor95: number | null, wordsFor98: number | null): Vocabula
 
 describe('compareVocabulary', () => {
   it('puts the editions side by side at 98%, to the hundred', () => {
-    const comparison = compareVocabulary([{ id: 'original', vocabulary: profile(6183, 17291) }, { id: 'b1', vocabulary: profile(3097, 6183) }])!;
+    const comparison = compareVocabulary([{ id: 'b1', vocabulary: profile(3097, 6183) }, { id: 'original', vocabulary: profile(6183, 17291) }])!;
     expect(comparison.percent).toBe(98);
     expect(comparison.rows.map((row) => [row.edition.id, row.words])).toEqual([['original', 17300], ['b1', 6200]]);
     expect(comparison.rows[0].share).toBe(1);
