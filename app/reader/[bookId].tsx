@@ -879,7 +879,7 @@ export default function ReaderScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
                 {showReadings && senseReadings.map((reading, index) => (
-                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[readingLabel(reading, lookup.lexemes, t), reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
+                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[readingLabel(reading, lookup.lexemes, t), reading.reading, reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
                 ))}
               </View>
               {!guest && <Pressable
