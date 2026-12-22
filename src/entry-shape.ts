@@ -65,8 +65,16 @@ const FLAGS: Record<string, [string, string]> = {
   separable: [msg('separable'), msg('inseparable')],
   invariable: [msg('never changes its form'), ''],
   comparable: ['', msg('not comparable')],
-  h_aspire: [msg('h aspiré'), ''],
   suru: [msg('makes a verb with する'), ''],
+};
+
+/**
+ * How the word before treats the start of this one, where its first sound does not say: le ouistiti beside l'oiseau,
+ * le héros, le onze. Vowel is what a learner expects and says nothing.
+ */
+const INITIAL: Record<string, string> = {
+  Cons: msg('no elision or liaison before it'),
+  Both: msg('elision and liaison optional'),
 };
 
 /** The perfect auxiliary in the language's own word: a German verb takes "sein", a French one "être". */
@@ -203,6 +211,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const word = grammar[key] ? yes : no;
     if (word) marks.push(t(word));
   }
+  const initial = INITIAL[text(grammar.initial) ?? ''];
+  if (initial) marks.push(t(initial));
   const prefix = text(grammar.separable_prefix);
   if (prefix) marks.push(t('prefix {prefix}', { prefix }));
   for (const key of ['conjugation', 'declension']) {
