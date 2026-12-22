@@ -41,7 +41,7 @@ import {
   WANTED_POLL_LIMIT_MS,
   type DiscoverLookup,
 } from '@/src/discover';
-import { lexemeFacts, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
+import { lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -125,6 +125,7 @@ export default function LookupScreen() {
     () => (lookup ? orderedPronunciations(lookup.pronunciations, learnerVariety) : []),
     [lookup, learnerVariety],
   );
+  const formClip = pronunciations.find(item => item.form && item.clipUrl)?.clipUrl;
   const hasClip = pronunciations.some((item) => item.clipUrl);
   // What each sense and each word says besides the meaning, in words, by its index.
   const facts = useMemo(
@@ -495,6 +496,12 @@ export default function LookupScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
               </View>
+              {formClip && (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Listen')}
+                  onPress={() => listen(clipUri(config.apiBaseUrl, formClip))} style={styles.audioButton}>
+                  <Ionicons name="volume-high" size={20} color={colors.primary} />
+                </Pressable>
+              )}
               {!hasClip && (
                 <Pressable
                   accessibilityLabel={t('Learn about premium audio')}
@@ -519,7 +526,7 @@ export default function LookupScreen() {
                   return (
                     <View key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                       <View style={styles.pronunciationCopy}>
-                        <Text style={styles.pronunciationVariety}>{varietyLabel}</Text>
+                        <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
                         {!!item.ipa && <Text style={styles.ipa}>/{item.ipa.replace(/^\/|\/$/g, '')}/</Text>}
                         {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
                         {item.clipStatus === 'unverified' && (

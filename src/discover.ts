@@ -10,6 +10,7 @@ export type ClipStatus = 'verified' | 'unverified';
 
 /** One way the word is said; `clipUrl` is a path under the API base, the client prepends its own. */
 export interface DiscoverPronunciation {
+  form?: string;
   matchesContext?: boolean;
   context?: string | null;
   senses?: number[];
@@ -201,6 +202,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   return {
     variety: text(data.variety),
     ipa: text(data.ipa),
+    ...(text(data.form) ? {form: text(data.form)!} : {}),
     ...(data.matchesContext === true ? {matchesContext: true} : {}),
     context: text(data.context),
     senses: numbers(data.senses),
@@ -505,7 +507,7 @@ export function passageTokens(passage?: ResolvedPassage) {
   return (passage?.sentences ?? []).flatMap(sentence => {
     const points = Array.from(sentence.text);
     return sentence.units.map(unit => ({
-      word: unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
+      word: unit.parts.length === 1 ? points.slice(...unit.parts[0]).join('') : unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
       label: unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' … '),
     }));
   });

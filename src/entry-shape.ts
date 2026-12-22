@@ -1,4 +1,4 @@
-import type { DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
+import type { DiscoverPronunciation, DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
 import { msg, type Translate } from './i18n';
 import { languageVarieties } from './language-varieties';
 import { countryName } from './rights-report';
@@ -285,4 +285,15 @@ export function senseFacts(sense: DiscoverSense, language: string, t: Translate)
     grammar: grammarMarks(sense.grammar, language, t),
     note: text(sense.grammar.note),
   };
+}
+
+/** Only name the grammar when every matching form agrees. */
+export function readingLabel(reading: DiscoverPronunciation, lexemes: DiscoverLexeme[] = [], t: Translate): string {
+  if (!reading.form || !reading.variety) return reading.form ?? '';
+  const variety = reading.variety;
+  const labels = new Set(lexemes.flatMap(word => word.forms)
+    .filter(form => form.form === reading.form && form.ipa?.[variety] === reading.ipa)
+    .map(form => formLabel({...form, ipa: undefined, varieties: [], note: null}, t)));
+  const label = labels.size === 1 ? [...labels][0] : '';
+  return label ? reading.form + ' · ' + label : reading.form;
 }

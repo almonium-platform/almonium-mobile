@@ -393,6 +393,13 @@ describe('pronunciation order and clip address', () => {
   });
 });
 
+it('keeps the inflection on a single resolved tap', () => {
+  const tokens = passageTokens({status:'completed', sentences:[{text:'des œufs', units:[
+    {headword:'œuf', status:'matched', senseId:'chosen', parts:[[4,8]]},
+  ]}]});
+  expect(tokens[0].word).toBe('œufs');
+});
+
 it('maps separated parts to one contextual dictionary sense', () => {
   const tokens = passageTokens({status:'completed', sentences:[{text:'🙂 Turn it down.', units:[
     {headword:'turn down', status:'matched', senseId:'chosen', parts:[[2,6],[10,14]]},

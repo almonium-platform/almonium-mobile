@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseDiscoverLookup, type DiscoverForm } from './discover';
-import { formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, senseMarks, type Translate } from './entry-shape';
+import { readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, senseMarks, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
 const t: Translate = (key: string, values: Record<string, string | number> = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
@@ -79,4 +79,14 @@ describe('entry shape', () => {
       relations: [{ label: 'from', targetLexemeId: 'destination', lemma: 'program', partOfSpeech: 'noun', senses: [2] }],
     });
   });
+});
+
+it('labels the matching inflection on a lookup with headword and form pronunciations', () => {
+  const lookup = parseDiscoverLookup({
+    lexemes: [{ index: 1, lemma: 'œuf', forms: [{ form: 'œufs', features: { Number: 'Plur' }, ipa: { 'fr-FR': '/ø/' } }] }],
+    pronunciations: [{ variety: 'fr-FR', ipa: '/œf/' }, { variety: 'fr-FR', ipa: '/ø/', form: 'œufs', matchesContext: true }],
+  });
+  expect(readingLabel(lookup.pronunciations[0], lookup.lexemes, t)).toBe('');
+  expect(readingLabel(lookup.pronunciations[1], lookup.lexemes, t)).toBe('œufs · plural');
+  expect(lookup.pronunciations[1].matchesContext).toBe(true);
 });

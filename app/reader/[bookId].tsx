@@ -47,7 +47,7 @@ import {
   type DiscoverWantedStatus,
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
-import { partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
+import { readingLabel, partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -879,7 +879,7 @@ export default function ReaderScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
                 {showReadings && senseReadings.map((reading, index) => (
-                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
+                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[readingLabel(reading, lookup.lexemes, t), reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
                 ))}
               </View>
               {!guest && <Pressable
