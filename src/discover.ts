@@ -1,3 +1,4 @@
+import {senseDetails, soundDetails, wordStructure, type SoundDetails, type SenseDetails} from './entry-details';
 import type { Translate } from './i18n';
 
 export interface DiscoverFrequency {
@@ -9,7 +10,7 @@ export interface DiscoverFrequency {
 export type ClipStatus = 'verified' | 'unverified';
 
 /** One way the word is said; `clipUrl` is a path under the API base, the client prepends its own. */
-export interface DiscoverPronunciation {
+export interface DiscoverPronunciation extends SoundDetails {
   form?: string;
   matchesContext?: boolean;
   context?: string | null;
@@ -47,7 +48,7 @@ export interface DiscoverRegion {
 /** Grammar as the lexicon writes it: gender "Fem", countability "Mass", irregular true, mainly ["position"]. */
 export type DiscoverGrammar = Record<string, unknown>;
 
-export interface DiscoverSense {
+export interface DiscoverSense extends SenseDetails {
   key?: string | null;
   index: number;
   headword: string;
@@ -73,6 +74,7 @@ export interface DiscoverSense {
 }
 
 export interface DiscoverSpelling {
+  script?: string;
   text: string;
   /** The varieties that write it so; empty for all of them. */
   varieties: string[];
@@ -80,6 +82,7 @@ export interface DiscoverSpelling {
 }
 
 export interface DiscoverForm {
+  notation?: string;
   ipa?: Record<string, string>;
   form: string;
   /** Universal Dependencies features: {Number: "Plur"}, {Tense: "Past", VerbForm: "Part"}. */
@@ -92,6 +95,7 @@ export interface DiscoverForm {
 }
 
 export interface DiscoverRelation {
+  why?: string;
   targetLexemeId?: string;
   type: string;
   lemma: string;
@@ -101,6 +105,7 @@ export interface DiscoverRelation {
 
 /** One word behind the sheet's senses: a lemma in one part of speech, with what holds for all its senses. */
 export interface DiscoverLexeme {
+  structure?: string[];
   id?: string;
   index: number;
   lemma: string;
@@ -112,6 +117,7 @@ export interface DiscoverLexeme {
 }
 
 export interface DiscoverLookup {
+  homophones?: {word: string; varieties: string[]; senses: number[]}[];
   resolutionStatus?: 'matched' | 'unmatched';
   entry: string;
   sourceContext: string | null;
@@ -201,6 +207,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   const status = text(data.clipStatus);
   return {
     variety: text(data.variety),
+    ...soundDetails(data.details),
     ipa: text(data.ipa),
     ...(text(data.form) ? {form: text(data.form)!} : {}),
     ...(data.matchesContext === true ? {matchesContext: true} : {}),
@@ -239,6 +246,7 @@ function parseSense(value: unknown): DiscoverSense | null {
       return variety ? [{ variety, extent: text(region.extent) ?? 'only' }] : [];
     }),
     grammar: record(data.grammar) ?? {},
+    ...senseDetails(data),
     frames: strings(data.frames),
     collocations: strings(data.collocations),
     antonyms: strings(data.antonyms),
@@ -265,16 +273,18 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
   const data = record(value);
   const lemma = data && text(data.lemma);
   if (!lemma || typeof data.index !== 'number') return null;
+  const structure = wordStructure(data);
   return {
     ...(text(data.id) ? {id: data.id as string} : {}),
     index: data.index,
     lemma,
     partOfSpeech: text(data.partOfSpeech),
     grammar: record(data.grammar) ?? {},
+    ...(structure.length && {structure}),
     spellings: list(data.spellings).flatMap((item) => {
       const spelling = record(item);
       const written = spelling && text(spelling.text);
-      return written ? [{ text: written, varieties: strings(spelling.varieties), preReform: spelling.pre_reform === true }] : [];
+      return written ? [{ text: written, ...(typeof spelling.script === 'string' && {script: spelling.script}), varieties: strings(spelling.varieties), preReform: spelling.pre_reform === true }] : [];
     }),
     forms: list(data.forms).flatMap((item) => {
       const form = record(item);
@@ -283,13 +293,13 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
       // A person may come as a number (3); every feature is read as its text.
       const features = Object.fromEntries(Object.entries(record(form.features) ?? {}).map(([name, feature]) => [name, String(feature)]));
       const ipa = Object.fromEntries(Object.entries(record(form.ipa) ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-      return [{ ...(Object.keys(ipa).length ? {ipa} : {}), form: written, features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note) }];
+      return [{ ...(Object.keys(ipa).length ? {ipa} : {}), form: written, ...(typeof form.notation === 'string' && {notation: form.notation}), features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note) }];
     }),
     relations: list(data.relations).flatMap((item) => {
       const relation = record(item);
       const target = relation && text(relation.lemma);
       const type = relation && text(relation.type);
-      return target && type ? [{ ...(text(relation.targetLexemeId) ? {targetLexemeId: relation.targetLexemeId as string} : {}), type, lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
+      return target && type ? [{ ...(text(relation.targetLexemeId) ? {targetLexemeId: relation.targetLexemeId as string} : {}), type, ...(typeof relation.why === 'string' && {why: relation.why}), lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
     }),
   };
 }
@@ -323,6 +333,11 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
       frequency && typeof frequency.score === 'number'
         ? { score: frequency.score, band: text(frequency.band) ?? '', provenance: text(frequency.provenance) ?? '' }
         : null,
+    ...(list(data.homophones).length && {homophones: list(data.homophones).flatMap(item => {
+      const other = record(item);
+      return other && typeof other.word === 'string'
+        ? [{word: other.word, varieties: strings(other.varieties), senses: numbers(other.senses)}] : [];
+    })}),
     pronunciations: list(data.pronunciations).flatMap((item) => parsePronunciation(item) ?? []),
     senses: list(data.senses).flatMap((item) => parseSense(item) ?? []),
     lexemes: list(data.lexemes).flatMap((item) => parseLexeme(item) ?? []),

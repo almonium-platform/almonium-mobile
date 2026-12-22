@@ -527,6 +527,9 @@ export default function LookupScreen() {
                     <View key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                       <View style={styles.pronunciationCopy}>
                         <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
+                        {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
+                        {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
+                        {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
                         {!!item.ipa && <Text style={styles.ipa}>/{item.ipa.replace(/^\/|\/$/g, '')}/</Text>}
                         {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
                         {item.clipStatus === 'unverified' && (
@@ -554,6 +557,22 @@ export default function LookupScreen() {
               </View>
             )}
 
+            {!!lookup.homophones?.length && (
+              <Text style={styles.wordFact}>
+                {t('Sounds like')}{'  '}
+                {lookup.homophones.map((other, at) => (
+                  <Text key={other.word}>
+                    {at > 0 && '  ·  '}
+                    <Text accessibilityRole="link" style={styles.wordLink}
+                      onPress={() => openWord(other.word, undefined, lookup.language)}>{other.word}</Text>
+                    {pronunciations.some(item => item.variety && !other.varieties.includes(item.variety))
+                      && other.varieties.length > 0 && ' ' + other.varieties.join(', ')}
+                    {lookup.senses.some(sense => !other.senses.includes(sense.index))
+                      && other.senses.length > 0 && ' ' + onlyFor(other.senses)}
+                  </Text>
+                ))}
+              </Text>
+            )}
             <View style={styles.senses}>
               {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
                 <Text accessibilityLiveRegion="polite" style={styles.subhead}>{entryPhase(lookup.wanted?.phase, t)}</Text>
@@ -578,6 +597,7 @@ export default function LookupScreen() {
                         <Text style={styles.wordPart}>{partOfSpeechLabel(word.partOfSpeech, t)}</Text>
                         {wordFacts.grammar.map((mark) => ` · ${mark}`).join('')}
                       </Text>
+                      {wordFacts.structure?.map((line, at) => <Text key={at} style={styles.wordFact}>{line}</Text>)}
                       {!!wordFacts.note && <Text style={styles.wordFact}>{wordFacts.note}</Text>}
                       {wordFacts.spellings.length > 0 && (
                         <Text style={styles.wordFact}>
@@ -617,6 +637,7 @@ export default function LookupScreen() {
                                 {relation.lemma}
                               </Text>
                               {[relation.partOfSpeech, onlyFor(relation.senses)].filter(Boolean).map((part) => ` ${part}`).join(',')}
+                              {!!relation.why && <Text style={styles.hint}>{'\n'}{relation.why}</Text>}
                             </Text>
                           ))}
                         </Text>
@@ -655,6 +676,9 @@ export default function LookupScreen() {
                           {sense.definition}
                         </Text>
                       )}
+                      {!!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
+                      {sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
+                      {sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
                       {!!said?.note && <Text style={styles.saidWith}>{said.note}</Text>}
                       {index === senseIndex && lookup.sourceContext && (
                         <Text style={styles.context}>“{lookup.sourceContext}”</Text>
@@ -671,7 +695,13 @@ export default function LookupScreen() {
                       {sense.frames.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Pattern')}{'  '}
-                          <Text style={styles.frame}>{sense.frames.join('  ·  ')}</Text>
+                          {sense.frames.map((frame, at) => (
+                            <Text key={frame}>
+                              {at > 0 && (sense.patterns ? '\n' : '  ·  ')}
+                              <Text style={styles.frame}>{frame}</Text>
+                              {!!sense.patterns?.[frame] && <Text style={styles.hint}>  {sense.patterns[frame]}</Text>}
+                            </Text>
+                          ))}
                         </Text>
                       )}
                       {collocations.length > 0 && (

@@ -1,0 +1,106 @@
+/** Optional information on the dictionary sheet. Keep the original frame beside its expanded slots. */
+type Fields = Record<string, unknown>;
+const fields = (value: unknown): Fields => value && typeof value === 'object' ? value as Fields : {};
+const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const words = (value: unknown) => list(value).map(text).filter(Boolean);
+const join = (values: (string | undefined)[]) => values.filter(Boolean).join(' · ');
+
+const qualifiers: Record<string, string> = {
+  less_common: 'less common', older: 'older speakers', newer: 'younger speakers',
+  careful: 'careful speech', casual: 'casual speech', regional: 'regional', disputed: 'disputed',
+};
+const scripts: Record<string, string> = {
+  Hans: 'Simplified Chinese', Hant: 'Traditional Chinese', Jpan: 'Japanese', Hira: 'Hiragana',
+  Kana: 'Katakana', Cyrl: 'Cyrillic', Latn: 'Latin',
+};
+const roles: Record<string, string> = {head: 'inflects', fixed: 'fixed', agrees: 'agrees'};
+const slots: Record<string, string> = {
+  person: 'someone', thing: 'something', any: 'someone or something',
+  Acc: 'accusative', Nom: 'nominative', Gen: 'genitive', Dat: 'dative', Ins: 'instrumental',
+  Loc: 'locative', Prep: 'prepositional', inf: 'infinitive', 'to-inf': 'to + verb', 'zu-inf': 'zu + verb',
+  ing: '-ing form', subj: 'subjunctive', ind: 'indicative',
+};
+const named = (names: Record<string, string>, key: string) => Object.hasOwn(names, key) ? names[key] : key;
+
+export function scriptName(value: unknown) {
+  return named(scripts, text(value));
+}
+
+export function writtenForm(form: string, reading: string | null, notation?: string) {
+  if (!reading || form === reading) return form;
+  return notation && notation !== 'stress' ? form + ' · ' + reading : reading;
+}
+
+export interface SoundDetails {
+  reading?: string;
+  spelling?: string;
+  qualifier?: string;
+}
+
+export function soundDetails(value: unknown): SoundDetails {
+  const d = fields(value);
+  const accent = d['accent'];
+  const notation = text(d['notation']);
+  const qualifier = join([
+    notation === 'stress' ? '' : notation,
+    typeof accent === 'number' ? 'Tokyo pitch accent ' + accent + (accent === 0 ? ' (no drop)' : '') : '',
+    named(qualifiers, text(d['note'])),
+  ]);
+  return {
+    ...(text(d['reading']) && {reading: text(d['reading'])}),
+    ...(text(d['spelling']) && {spelling: text(d['spelling'])}),
+    ...(qualifier && {qualifier}),
+  };
+}
+
+export function wordStructure(word: Fields): string[] {
+  const components = list(word['components']).map(fields).map(part => {
+    const lemma = text(part['lemma']);
+    const written = text(part['text']);
+    const role = join([lemma !== written ? lemma : '', named(roles, text(part['inflects']))]);
+    return written + (role ? ' (' + role + ')' : '');
+  });
+  const parts = list(word['parts']).map(fields).map(part => join([text(part['text']), text(part['role']), text(part['gloss'])]));
+  const kind = word['kind'] === 'contraction' ? 'contraction' : word['kind'] === 'multiword' ? 'multiword expression' : '';
+  const separable = word['separable'] === true ? 'separable' : word['separable'] === false ? 'inseparable' : '';
+  return [join([kind, separable]), components.join(' + '), ...parts].filter(Boolean);
+}
+
+function patternPart(part: Fields): string {
+  const fixed = text(part['head']) || text(part['word']);
+  if (fixed) return fixed;
+  const slot = words(part['slot']).map(s => named(slots, s)).join(' or ');
+  if (!slot) return '';
+  const constraints = [...words(part['case']), text(part['form']), text(part['mood'])].map(s => named(slots, s));
+  return '[' + join([slot, ...constraints, text(part['label'])]) + ']';
+}
+
+export interface SenseDetails {
+  senseSpellings?: string[];
+  patterns?: Record<string, string>;
+  hints?: string[];
+  glossNotes?: string[];
+}
+
+export function senseDetails(sense: Fields): SenseDetails {
+  const senseSpellings = words(sense['spellings']);
+  const patterns = Object.fromEntries(list(sense['patterns']).map(fields).map(pattern => [
+    text(pattern['frame']), list(pattern['parts']).map(fields).map(patternPart).filter(Boolean).join(' '),
+  ]).filter(([frame, line]) => frame && line && line !== frame));
+  const hints = list(sense['cues']).map(fields).map(cue => join([
+    text(cue['kind']).replaceAll('_', ' '), text(cue['difficulty']), text(cue['text']),
+  ])).filter(Boolean);
+  const glossNotes = list(sense['glosses']).map(fields).flatMap(gloss => {
+    const other = text(gloss['collidesWith']);
+    const exact = gloss['exact'];
+    const note = join([exact === false ? 'approximate' : exact === true ? 'exact' : '', other ? 'also used for ' + other : '']);
+    return note ? [join([text(gloss['text']), note])] : [];
+  });
+  return {
+    ...(senseSpellings.length && {senseSpellings}),
+    ...(Object.keys(patterns).length && {patterns}),
+    ...(hints.length && {hints}),
+    ...(glossNotes.length && {glossNotes}),
+  };
+}

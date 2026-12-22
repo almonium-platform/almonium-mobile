@@ -406,3 +406,24 @@ it('maps separated parts to one contextual dictionary sense', () => {
   ]}]});
   expect(tokens).toEqual([{label:'Turn … down', word:'turn down', senseId:'chosen', context:'🙂 Turn it down.'}]);
 });
+
+it('keeps written pronunciation, relation explanations and the structure of a phrase and its slots', () => {
+  const lookup = parseDiscoverLookup({
+    entry: 'turn down', language: 'EN', translationLanguage: 'UK', provider: 'lexicon', sourceContext: null, frequency: null,
+    pronunciations: [{variety: 'ja-JP', ipa: null, senses: [1], clipUrl: null, clipStatus: null,
+      details: {reading: 'はし', notation: 'kana', accent: 0, note: 'older'}}],
+    lexemes: [{index: 1, lemma: 'turn down', partOfSpeech: 'VERB', kind: 'multiword', separable: true,
+      components: [{text: 'turn', inflects: 'head'}, {text: 'down', inflects: 'fixed'}],
+      relations: [{lemma: 'turn off', type: 'confusable', why: 'different particle'}]}],
+    senses: [{index: 1, headword: 'turn down', partOfSpeech: 'VERB', transcription: null, translations: [],
+      spellings: ['turn down'], cues: [{text: 'An invitation'}], glosses: [{text: 'refuse', exact: false}],
+      patterns: [{frame: 'turn sth down', parts: [{head: 'turn'}, {slot: ['thing']}, {word: 'down'}]}]}],
+  });
+  expect(lookup.pronunciations[0].reading).toBe('はし');
+  expect(lookup.pronunciations[0].qualifier).toContain('0 (no drop)');
+  expect(lookup.lexemes[0].relations[0].why).toBe('different particle');
+  expect(lookup.lexemes[0].structure).toEqual(['multiword expression · separable', 'turn (inflects) + down (fixed)']);
+  expect(lookup.senses[0].patterns?.['turn sth down']).toBe('turn [something] down');
+  expect(lookup.senses[0].glossNotes).toEqual(['refuse · approximate']);
+  expect(lookup.senses[0].hints).toEqual(['An invitation']);
+});

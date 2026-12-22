@@ -1,3 +1,4 @@
+import {scriptName, writtenForm} from './entry-details';
 import type { DiscoverPronunciation, DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
 import { msg, type Translate } from './i18n';
 import { languageVarieties } from './language-varieties';
@@ -242,25 +243,28 @@ export function formLabel(form: DiscoverForm, t: Translate): string {
 
 /** What the sheet prints under a word's part of speech. */
 export interface LexemeFacts {
+  structure?: string[];
   /** "die · plural -¨e · countable or uncountable". */
   grammar: string[];
   note: string | null;
   /** Each spelling with who writes it so: "colour" (British, Australian). */
   spellings: { text: string; where: string }[];
   forms: { form: string; label: string; senses: number[] }[];
-  relations: { targetLexemeId?: string; label: string; lemma: string; partOfSpeech: string; senses: number[] }[];
+  relations: { why?: string; targetLexemeId?: string; label: string; lemma: string; partOfSpeech: string; senses: number[] }[];
 }
 
 export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Translate): LexemeFacts {
   return {
+    ...(lexeme.structure?.length && {structure: lexeme.structure}),
     grammar: grammarMarks(lexeme.grammar, language, t),
     note: text(lexeme.grammar.note),
     spellings: lexeme.spellings.map((spelling) => ({
       text: spelling.text,
-      where: [...spelling.varieties.map((variety) => varietyName(variety, t)), ...(spelling.preReform ? [t('before the spelling reform')] : [])].join(', '),
+      where: [scriptName(spelling.script), ...spelling.varieties.map((variety) => varietyName(variety, t)), ...(spelling.preReform ? [t('before the spelling reform')] : [])].filter(Boolean).join(', '),
     })),
-    forms: lexeme.forms.map((form) => ({ form: form.reading ?? form.form, label: formLabel(form, t), senses: form.senses })),
+    forms: lexeme.forms.map((form) => ({ form: writtenForm(form.form, form.reading, form.notation), label: formLabel(form, t), senses: form.senses })),
     relations: lexeme.relations.map((relation) => ({
+      ...(relation.why && {why: relation.why}),
       ...(relation.targetLexemeId ? {targetLexemeId: relation.targetLexemeId} : {}),
       label: named(RELATIONS, relation.type, t),
       lemma: relation.lemma,
