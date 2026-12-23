@@ -38,6 +38,7 @@ import {
   entryPhase,
   missCopy,
   normalizedLookupEntry,
+  readingSelection,
   senseMeanings,
   wantedLater,
   wantedNext,
@@ -880,11 +881,10 @@ export default function ReaderScreen() {
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
-  const matchedReading = senseIndex === 0 ? lookup?.pronunciations.find(reading => reading.matchesContext) : undefined;
-  const senseReadings = lookup?.pronunciations.filter(reading => matchedReading
-    ? reading.senses?.some(index => matchedReading.senses?.includes(index))
-    : selectedSense && reading.senses?.includes(selectedSense.index)) ?? [];
-  const showReadings = senseReadings.some(reading => reading.context || reading.matchesContext);
+  const { applicable: senseReadings, highlighted } = readingSelection(
+    lookup?.pronunciations ?? [], lookup?.senses ?? [], selectedSense?.index,
+  );
+  const showReadings = highlighted.length > 0 || senseReadings.some(reading => reading.context);
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
@@ -914,9 +914,14 @@ export default function ReaderScreen() {
                   {!showReadings && selectedSense?.transcription ? ` · /${selectedSense.transcription}/` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
-                {showReadings && senseReadings.map((reading, index) => (
-                  <Text key={index} accessibilityState={{selected: reading.matchesContext === true}} style={[styles.sheetMeta, reading.matchesContext && styles.matchedReading]}>{[readingLabel(reading, lookup.lexemes, t), reading.reading, reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}</Text>
-                ))}
+                {showReadings && senseReadings.map((reading, index) => {
+                  const selected = highlighted.includes(reading);
+                  return (
+                    <Text key={index} accessibilityState={{ selected }} style={[styles.sheetMeta, selected && styles.matchedReading]}>
+                      {[readingLabel(reading, lookup.lexemes, t), reading.reading, reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}
+                    </Text>
+                  );
+                })}
               </View>
               {!guest && <Pressable
                 accessibilityLabel={t('Learn about narrated audio')}

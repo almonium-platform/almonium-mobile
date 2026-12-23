@@ -494,6 +494,22 @@ export function missCopy(
   }
 }
 
+/** Sense numbers survive reordering when a book opens on a saved meaning.
+ * Prefer the passage or inflection where it still applies. Otherwise light the
+ * readings specific to this meaning, leaving shared pronunciations neutral. */
+export function readingSelection(
+  readings: DiscoverPronunciation[],
+  senses: Pick<DiscoverSense, 'index'>[],
+  selected: number | undefined,
+) {
+  const applicable = readings.filter(reading =>
+    !reading.senses?.length || (selected !== undefined && reading.senses.includes(selected)));
+  const matched = applicable.filter(reading => reading.matchesContext);
+  const highlighted = matched.length ? matched : applicable.filter(reading =>
+    reading.senses?.length && senses.some(sense => !reading.senses?.includes(sense.index)));
+  return { applicable, highlighted };
+}
+
 /** The learner's own variety first, the rest in the order the dictionary gave them. */
 export function orderedPronunciations(pronunciations: DiscoverPronunciation[], preferredVariety?: string | null) {
   const preferred = preferredVariety?.toLowerCase();

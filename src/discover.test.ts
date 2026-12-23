@@ -6,6 +6,7 @@ import {
   missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
+  readingSelection,
   parseDiscoverLookup,
   parseWantedStatus,
   senseMeanings,
@@ -441,4 +442,31 @@ it('keeps written pronunciation, relation explanations and the structure of a ph
   expect(lookup.senses[0].patterns?.['turn sth down']).toBe('turn [something] down');
   expect(lookup.senses[0].glossNotes).toEqual(['refuse · approximate']);
   expect(lookup.senses[0].hints).toEqual(['An invitation']);
+});
+
+describe('readings for the selected meaning', () => {
+  const senses = [{ index: 4 }, { index: 1 }];
+  const fish: DiscoverPronunciation = { ipa: '/bæs/', variety: 'en-US', senses: [4], clipUrl: null, clipStatus: null };
+  const music = { ...fish, ipa: '/beɪs/', senses: [1] };
+
+  it('follows the stable number of a saved sense, even when it is listed first', () => {
+    const readings = [music, fish];
+    expect(readingSelection(readings, senses, 4)).toEqual({ applicable: [fish], highlighted: [fish] });
+    expect(readingSelection(readings, senses, 1).highlighted).toEqual([music]);
+    expect(readingSelection(readings, senses, 7).highlighted).toEqual([]);
+  });
+
+  it('keeps shared or unscoped readings neutral, including alternative accents', () => {
+    const shared = [{ ...fish, senses: [1, 4] }, { ...music, senses: [] }, { ...fish, senses: undefined }];
+    expect(readingSelection(shared, senses, 4)).toEqual({ applicable: shared, highlighted: [] });
+    expect(readingSelection([fish], [senses[0]], 4).highlighted).toEqual([]);
+  });
+
+  it('respects context for its own meaning and clears it on another meaning', () => {
+    const form = { ...fish, form: 'basses', matchesContext: true };
+    const readings = [fish, music, form];
+    expect(readingSelection(readings, senses, 4).highlighted).toEqual([form]);
+    expect(readingSelection(readings, senses, 1).highlighted).toEqual([music]);
+    expect(readingSelection([form], [senses[0]], 4).highlighted).toEqual([form]);
+  });
 });

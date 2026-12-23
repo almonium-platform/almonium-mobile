@@ -44,7 +44,7 @@ function visible(node: ReactTestInstance | string): string {
   return node.children.map(visible).join(node.type.toString() === 'Text' ? '' : ' ');
 }
 
-async function renderSheet(response: {entry: string; language: string; senses: unknown[]}) {
+async function renderSheet(response: {entry: string; language: string; senses: unknown[]}, expectedSounds?: string[]) {
   Object.assign(route, { text: response.entry, language: response.language, response });
   const client = new QueryClient();
   let screen!: ReactTestRenderer;
@@ -60,8 +60,15 @@ async function renderSheet(response: {entry: string; language: string; senses: u
       entry: response.entry, title: visible(find('headword')[0]), sheet: visible(find('word-sheet')[0]),
       readings: find('reading').map(visible), words: find('word-details').map(visible), senses: [] as string[],
     };
+    const checkSound = (sense: number) => {
+      if (!expectedSounds) return;
+      const selected = find('reading').filter(node => node.props.accessibilityState.selected);
+      expect(selected.map(visible)).toEqual([expect.stringContaining(expectedSounds[sense])]);
+    };
+    checkSound(0);
     for (let i = 0; i < response.senses.length; i++) {
       await act(async () => { find('sense')[i].props.onPress(); });
+      checkSound(i);
       result.senses.push(visible(find('sense')[i]));
     }
     return result;
@@ -71,13 +78,33 @@ async function renderSheet(response: {entry: string; language: string; senses: u
   }
 }
 
+it('opens on the saved sense and switches the highlighted sound on tap', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  const sheet = {
+    entry: 'bass', language: 'EN', provider: 'lexicon',
+    senses: [
+      { index: 2, headword: 'bass', definition: 'a fish' },
+      { index: 1, headword: 'bass', definition: 'a low sound' },
+    ],
+    pronunciations: [
+      { variety: 'en-US', ipa: '/beɪs/', senses: [1] },
+      { variety: 'en-US', ipa: '/bæs/', senses: [2], matchesContext: true },
+    ],
+  };
+  await renderSheet(sheet, ['/bæs/', '/beɪs/']);
+});
+
 const dir = process.env.TOUR_DIR;
 it.runIf(dir)('renders the Studio tour through the lookup screen', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const results = [];
   for (const {recognized, sheet} of JSON.parse(readFileSync(join(dir!, 'sheets.json'), 'utf8'))) {
     route.recognized = recognized;
-    results.push(await renderSheet(sheet));
+    const sounds = sheet.entry === 'übergeben'
+      ? ['/yː.bɐ.ˈɡeː.bən/', '/yː.bɐ.ˈɡeː.bən/', '/yː.bɐ.ˈɡeː.bən/', '/ˈyː.bɐ.ɡeː.bən/']
+      : undefined;
+    results.push(await renderSheet(sheet, sounds));
   }
   writeFileSync(join(dir!, 'mobile.json'), JSON.stringify(results));
 }, 60000);

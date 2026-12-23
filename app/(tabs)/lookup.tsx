@@ -31,6 +31,7 @@ import {
   normalizedLookupEntry,
   orderedPronunciations,
   passageTokens,
+  readingSelection,
   senseMeanings,
   tokenizeSentence,
   wantedLater,
@@ -125,7 +126,8 @@ export default function LookupScreen() {
     () => (lookup ? orderedPronunciations(lookup.pronunciations, learnerVariety) : []),
     [lookup, learnerVariety],
   );
-  const formClip = pronunciations.find(item => item.form && item.clipUrl)?.clipUrl;
+  const { highlighted } = readingSelection(pronunciations, lookup?.senses ?? [], selectedSense?.index);
+  const formClip = highlighted.find(item => item.form && item.clipUrl)?.clipUrl;
   const hasClip = pronunciations.some((item) => item.clipUrl);
   // What each sense and each word says besides the meaning, in words, by its index.
   const facts = useMemo(
@@ -522,9 +524,10 @@ export default function LookupScreen() {
                       ? t(variety.label)
                       : item.variety || t('Pronunciation');
                   const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
+                  const selected = highlighted.includes(item);
                   const active = uri !== null && playingClip === uri && playback.playing;
                   return (
-                    <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{selected: item.matchesContext === true}} style={[styles.pronunciation, item.matchesContext && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
+                    <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{ selected }} style={[styles.pronunciation, selected && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                       <View style={styles.pronunciationCopy}>
                         <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
                         {!!item.senses?.length && item.senses.length < lookup.senses.length && (
