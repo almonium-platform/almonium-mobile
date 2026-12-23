@@ -19,7 +19,7 @@ import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
-import { spellingLabel } from '@/src/edition-spelling';
+import { spellingLabel, spellingNote } from '@/src/edition-spelling';
 import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedBook } from '@/src/offline-books';
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
 import { isUuid } from '@/src/uuid';
@@ -153,6 +153,7 @@ export default function BookDetailsScreen() {
   const book = query.data;
   const pages = Math.max(1, Math.ceil(book.wordCount / 250));
   const spelling = spellingLabel(book.spelling);
+  const respelled = spellingNote(book.spelling, book.spellingUpdated);
   // Open to guests too: anyone who sees the book can say its rights are wrong.
   const reportSlug = book.editionSlug ?? slug;
   const readerParams = { bookId: String(book.id), language: language || book.language, title: book.title, ...(book.editionSlug ? { slug: book.editionSlug } : {}) };
@@ -174,6 +175,7 @@ export default function BookDetailsScreen() {
           <Text style={styles.author}>{book.author}</Text>
           <Text style={styles.meta}>{book.publicationYear}</Text>
           {spelling ? <Text style={styles.meta}>{t(spelling)}</Text> : null}
+          {respelled ? <Text style={styles.note}>{t(respelled)}</Text> : null}
           {!guest && <Pressable
             disabled={favoriteMutation.isPending}
             onPress={() => favoriteMutation.mutate()}
@@ -444,6 +446,8 @@ const useStyles = createThemedStyles((colors) => ({
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 27, lineHeight: serifLineHeight(27), fontWeight: '600' },
   author: { color: colors.muted, fontFamily: fonts.serif, fontSize: 18 },
   meta: { color: colors.muted, fontWeight: '600' },
+  // What we did to the text, said once and quietly under the facts about it.
+  note: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   favorite: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 5 },
   favoriteText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   stats: { flexDirection: 'row', alignItems: 'center' },

@@ -123,6 +123,8 @@ export interface BookDetails extends BookSummary {
   vocabulary?: VocabularyProfile | null;
   /** `en-GB`, `en-US` or `mixed` for an English text that can say; read it through `spellingLabel`. */
   spelling?: string | null;
+  /** True for an original whose spelling we brought to today's, without changing a word; read it through `spellingNote`. */
+  spellingUpdated?: boolean | null;
   favorite: boolean;
   languageVariants: BookEditionVariant[];
   originalLanguage?: string;

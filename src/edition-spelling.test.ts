@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { spellingLabel } from './edition-spelling';
+import { spellingLabel, spellingNote } from './edition-spelling';
 
 describe('spellingLabel', () => {
   it('says British, American or both', () => {
@@ -14,5 +14,21 @@ describe('spellingLabel', () => {
     expect(spellingLabel(undefined)).toBeNull();
     expect(spellingLabel('en-AU')).toBeNull();
     expect(spellingLabel('toString')).toBeNull();
+  });
+});
+
+describe('spellingNote', () => {
+  it('says that the spelling of an original was updated, in the spelling it now has', () => {
+    expect(spellingNote('en-US', true)).toBe('Spelling updated to modern American. No words were changed.');
+    expect(spellingNote('en-GB', true)).toBe('Spelling updated to modern British. No words were changed.');
+  });
+
+  it('says nothing of any other book', () => {
+    expect(spellingNote('en-US', false)).toBeNull();
+    expect(spellingNote('en-US', undefined)).toBeNull();
+    expect(spellingNote('en-US', null)).toBeNull();
+    // a book that does not say how it is spelled has nothing to say of a change to it
+    expect(spellingNote(null, true)).toBeNull();
+    expect(spellingNote('mixed', true)).toBeNull();
   });
 });
