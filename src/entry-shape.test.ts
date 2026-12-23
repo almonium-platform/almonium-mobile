@@ -214,6 +214,190 @@ describe('entry shape', () => {
     expect(grammarMarks({used_in: { Voice: 'Pass' }}, 'EN', t)).toEqual([]);
   });
 
+  it('says "sometimes" for a value that holds for some uses, wherever "often" has words', () => {
+    expect(grammarMarks({countability: 'Count', valency: 'Tr', sometimes: ['countability', 'valency']}, 'EN', t))
+      .toEqual(['sometimes countable', 'sometimes transitive']);
+    expect(grammarMarks({countability: 'Mass', valency: 'Intr', sometimes: ['countability', 'valency']}, 'EN', t))
+      .toEqual(['sometimes uncountable', 'sometimes intransitive']);
+    expect(grammarMarks({number: 'Sing', sometimes: ['number']}, 'EN', t)).toEqual(['sometimes singular']);
+    expect(grammarMarks({number: 'Plur', sometimes: ['number']}, 'EN', t)).toEqual(['sometimes plural']);
+    expect(grammarMarks({position: 'Attr', sometimes: ['position']}, 'EN', t, 'ADJ')).toEqual(['sometimes before a noun']);
+    expect(grammarMarks({position: 'Pred', sometimes: ['position']}, 'EN', t)).toEqual(['sometimes not before a noun']);
+    expect(grammarMarks({position: 'Attr', sometimes: ['position']}, 'EN', t, 'NOUN')).toEqual(['sometimes before another noun']);
+    expect(grammarMarks({comparable: false, sometimes: ['comparable']}, 'EN', t)).toEqual(['sometimes not comparable']);
+    expect(grammarMarks({comparable: true, sometimes: ['comparable']}, 'EN', t)).toEqual([]);
+    expect(grammarMarks({article: 'Def', sometimes: ['article']}, 'EN', t)).toEqual(['sometimes with the definite article']);
+    expect(grammarMarks({article: 'Ind', sometimes: ['article']}, 'EN', t, 'NOUN')).toEqual(['sometimes with the indefinite article']);
+    expect(grammarMarks({article: 'No', sometimes: ['article']}, 'EN', t)).toEqual(['sometimes without an article']);
+    expect(grammarMarks({agreement: 'Sing', sometimes: ['agreement']}, 'EN', t)).toEqual(['sometimes takes a singular verb']);
+    expect(grammarMarks({agreement: 'Plur', sometimes: ['agreement']}, 'EN', t)).toEqual(['sometimes takes a plural verb']);
+    expect(grammarMarks({agreement: 'Both', sometimes: ['agreement']}, 'EN', t)).toEqual(['sometimes takes a singular or plural verb']);
+    expect(grammarMarks({placement: 'Pre', sometimes: ['placement']}, 'FR', t)).toEqual(['sometimes before the noun']);
+    expect(grammarMarks({placement: 'Post', sometimes: ['placement']}, 'FR', t)).toEqual(['sometimes after the noun']);
+    expect(grammarMarks({used_in: [{Voice: 'Pass'}], sometimes: ['used_in']}, 'EN', t)).toEqual(['sometimes in the passive']);
+    expect(grammarMarks({used_in: [{Polarity: 'Neg'}, {Mood: 'Int'}], sometimes: ['used_in']}, 'EN', t))
+      .toEqual(['sometimes in negative sentences or in questions']);
+    // A value with no words of its own under "sometimes" is said as it stands, and a key under no list is untouched.
+    expect(grammarMarks({countability: 'Both', number: 'Plur', sometimes: ['countability']}, 'EN', t))
+      .toEqual(['countable or uncountable', 'plural only']);
+    expect(grammarMarks({number: 'Plur', sometimes: 'number'}, 'EN', t)).toEqual(['plural only']);
+  });
+
+  it('says a verb is reflexive plainly, usually, often and sometimes', () => {
+    expect(grammarMarks({reflexive: true}, 'ES', t, 'VERB')).toEqual(['reflexive']);
+    expect(grammarMarks({reflexive: true, mainly: ['reflexive']}, 'ES', t, 'VERB')).toEqual(['usually reflexive']);
+    expect(grammarMarks({reflexive: true, often: ['reflexive']}, 'ES', t, 'VERB')).toEqual(['often reflexive']);
+    expect(grammarMarks({reflexive: true, sometimes: ['reflexive']}, 'ES', t, 'VERB')).toEqual(['sometimes reflexive']);
+    expect(grammarMarks({valency: 'Refl', reflexive: true, often: ['reflexive']}, 'ES', t)).toEqual(['often reflexive']);
+    expect(grammarMarks({valency: 'Tr', reflexive: true, sometimes: ['reflexive']}, 'ES', t)).toEqual(['transitive', 'sometimes reflexive']);
+    expect(grammarMarks({reflexive: false, sometimes: ['reflexive']}, 'ES', t)).toEqual([]);
+  });
+
+  it('names the genders a noun is also used with, right after its gender', () => {
+    // der or das Joghurt
+    expect(grammarMarks({gender: 'Masc', gender_also: ['Neut']}, 'DE', t, 'NOUN')).toEqual(['der', 'also neuter']);
+    expect(grammarMarks({gender: 'Fem', gender_also: ['Masc'], plural_class: '-s', countability: 'Count'}, 'FR', t, 'NOUN'))
+      .toEqual(['feminine', 'also masculine', 'plural -s', 'countable']);
+    expect(grammarMarks({gender: 'Neut', gender_also: ['Fem']}, 'NL', t)).toEqual(['neuter', 'also feminine']);
+    expect(grammarMarks({gender: 'Fem', gender_also: ['Masc', 'Neut']}, 'DE', t)).toEqual(['die', 'also masculine or neuter']);
+    // It has no levels, and a value this build has no words for is left out.
+    expect(grammarMarks({gender: 'Masc', gender_also: ['Fem'], mainly: ['gender_also']}, 'ES', t)).toEqual(['masculine', 'also feminine']);
+    expect(grammarMarks({gender_also: ['Com', 'Neut', 7, 'Neut']}, 'ES', t)).toEqual(['also neuter']);
+    expect(grammarMarks({gender_also: ['Com']}, 'ES', t)).toEqual([]);
+    expect(grammarMarks({gender_also: 'Neut'}, 'ES', t)).toEqual([]);
+  });
+
+  it('names the language a loanword is still felt to belong to, and says nothing for a code it cannot name', () => {
+    const names: Record<string, string> = {
+      en: 'English', fr: 'French', de: 'German', it: 'Italian', es: 'Spanish', pt: 'Portuguese', la: 'Latin', el: 'Greek',
+      ja: 'Japanese', ar: 'Arabic', ru: 'Russian', nl: 'Dutch', he: 'Hebrew', yi: 'Yiddish', sa: 'Sanskrit', hi: 'Hindi',
+      tr: 'Turkish', zh: 'Chinese', ko: 'Korean', pl: 'Polish', sv: 'Swedish', no: 'Norwegian', da: 'Danish', fa: 'Persian',
+      haw: 'Hawaiian', ga: 'Irish', cy: 'Welsh', ca: 'Catalan', eu: 'Basque', qu: 'Quechua', nah: 'Nahuatl', tup: 'Tupi',
+      hu: 'Hungarian', cs: 'Czech', fi: 'Finnish', ms: 'Malay', sw: 'Swahili', af: 'Afrikaans', tl: 'Tagalog', mi: 'Maori',
+    };
+    for (const [code, name] of Object.entries(names)) {
+      expect(grammarMarks({loan: code}, 'EN', t), code).toEqual(['borrowed from ' + name]);
+    }
+    for (const loan of ['qqq', 'xx', 'FR', 'French', 'f', 'fr-CA', '', 7, true, ['fr']]) {
+      expect(grammarMarks({loan}, 'EN', t), String(loan)).toEqual([]);
+    }
+    // It has no levels.
+    expect(grammarMarks({loan: 'fr', often: ['loan']}, 'EN', t)).toEqual(['borrowed from French']);
+  });
+
+  it('says a word is or was a trademark', () => {
+    expect(grammarMarks({trademark: 'Yes'}, 'EN', t)).toEqual(['a trademark']);
+    expect(grammarMarks({trademark: 'Orig'}, 'EN', t)).toEqual(['originally a trademark']);
+    expect(grammarMarks({trademark: 'Orig', mainly: ['trademark']}, 'EN', t)).toEqual(['originally a trademark']);
+    expect(grammarMarks({trademark: 'No'}, 'EN', t)).toEqual([]);
+    expect(grammarMarks({trademark: true}, 'EN', t)).toEqual([]);
+  });
+
+  it('says a word is written in italics, plainly, usually, often and sometimes', () => {
+    expect(grammarMarks({italics: true}, 'ES', t)).toEqual(['written in italics']);
+    expect(grammarMarks({italics: true, mainly: ['italics']}, 'ES', t)).toEqual(['usually written in italics']);
+    expect(grammarMarks({italics: true, often: ['italics']}, 'ES', t)).toEqual(['often written in italics']);
+    expect(grammarMarks({italics: true, sometimes: ['italics']}, 'ES', t)).toEqual(['sometimes written in italics']);
+    expect(grammarMarks({italics: false, often: ['italics']}, 'ES', t)).toEqual([]);
+    expect(grammarMarks({italics: 'Yes'}, 'ES', t)).toEqual([]);
+    expect(grammarMarks({loan: 'en', italics: true}, 'ES', t, 'NOUN')).toEqual(['borrowed from English', 'written in italics']);
+  });
+
+  it('makes the sentence of a respelling from its fields, one for each item', () => {
+    const said = (...respelling: unknown[]) => grammarMarks({respelling}, 'ES', t, 'VERB');
+    expect(said({change: 'c', to: 'qu', before: ['e'], examples: ['toqué']})).toEqual(['c becomes qu before e: toqué']);
+    expect(said({change: 'é', to: 'è', when: 'silent', examples: ['je cède']})).toEqual(['é becomes è before a silent ending: je cède']);
+    expect(said({change: 'l', to: 'll', examples: ['excelled']})).toEqual(['l doubles: excelled']);
+    expect(said({change: 'p', to: 'pp', examples: ['snipped', 'snipping']})).toEqual(['p doubles: snipped, snipping']);
+    expect(said({change: 'l', to: 'll', optional: true})).toEqual(['l can double']);
+    expect(said({change: 'e', to: 'ie', when: 'stressed', examples: ['pienso']})).toEqual(['e becomes ie when stressed: pienso']);
+    expect(said({change: 'g', to: 'gu', before: ['e', 'i']})).toEqual(['g becomes gu before e or i']);
+    expect(said({change: 'c', to: 'ç', before: ['a', 'o', 'u'], examples: ['plaçons']})).toEqual(['c becomes ç before a, o or u: plaçons']);
+    expect(said({change: 'z', to: 'c', before: ['e'], optional: true, examples: []})).toEqual(['z can become c before e']);
+    expect(said({change: 'e', to: 'è', before: ['e'], when: 'silent'})).toEqual(['e becomes è before e before a silent ending']);
+    expect(said({change: 'c', to: 'qu', before: ['e'], examples: ['toqué']}, {change: 'z', to: 'c', before: ['e'], examples: ['crucé']}))
+      .toEqual(['c becomes qu before e: toqué', 'z becomes c before e: crucé']);
+    // A condition this build has no words for is left out; an item that does not say which letter becomes what says nothing.
+    expect(said({change: 'c', to: 'qu', before: 'e', when: 'final', optional: 'yes', examples: 'toqué'})).toEqual(['c becomes qu']);
+    expect(said({from: 'c', to: 'qu'}, {change: 'c'}, {change: '', to: 'qu'}, 'c', null, ['c', 'qu'])).toEqual([]);
+    expect(grammarMarks({respelling: {change: 'c', to: 'qu'}}, 'ES', t)).toEqual([]);
+  });
+
+  it('says where in its sentence a word stands, plainly, usually, often and sometimes', () => {
+    expect(grammarMarks({sentence_place: ['Start']}, 'EN', t, 'ADV')).toEqual(['at the start of a sentence']);
+    expect(grammarMarks({sentence_place: ['End']}, 'EN', t, 'ADV')).toEqual(['at the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start', 'End']}, 'EN', t)).toEqual(['at the start or the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['End', 'Start']}, 'EN', t)).toEqual(['at the start or the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start'], mainly: ['sentence_place']}, 'EN', t, 'ADV')).toEqual(['usually at the start of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start'], often: ['sentence_place']}, 'EN', t)).toEqual(['often at the start of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start'], sometimes: ['sentence_place']}, 'EN', t)).toEqual(['sometimes at the start of a sentence']);
+    expect(grammarMarks({sentence_place: ['End'], mainly: ['sentence_place']}, 'EN', t)).toEqual(['usually at the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['End'], often: ['sentence_place']}, 'EN', t)).toEqual(['often at the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['End'], sometimes: ['sentence_place']}, 'EN', t)).toEqual(['sometimes at the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start', 'End'], mainly: ['sentence_place']}, 'EN', t))
+      .toEqual(['usually at the start or the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start', 'End'], often: ['sentence_place']}, 'EN', t))
+      .toEqual(['often at the start or the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Start', 'End'], sometimes: ['sentence_place']}, 'EN', t))
+      .toEqual(['sometimes at the start or the end of a sentence']);
+    expect(grammarMarks({sentence_place: ['Middle', 'Start', 'Start']}, 'EN', t)).toEqual(['at the start of a sentence']);
+    expect(grammarMarks({sentence_place: ['Middle']}, 'EN', t)).toEqual([]);
+    expect(grammarMarks({sentence_place: []}, 'EN', t)).toEqual([]);
+    expect(grammarMarks({sentence_place: 'Start'}, 'EN', t)).toEqual([]);
+  });
+
+  it('says a word is set off by commas, plainly, usually, often and sometimes', () => {
+    expect(grammarMarks({parenthetical: true}, 'EN', t)).toEqual(['set off by commas']);
+    expect(grammarMarks({parenthetical: true, mainly: ['parenthetical']}, 'EN', t)).toEqual(['usually set off by commas']);
+    expect(grammarMarks({parenthetical: true, often: ['parenthetical']}, 'EN', t)).toEqual(['often set off by commas']);
+    expect(grammarMarks({parenthetical: true, sometimes: ['parenthetical']}, 'EN', t)).toEqual(['sometimes set off by commas']);
+    expect(grammarMarks({parenthetical: false, often: ['parenthetical']}, 'EN', t)).toEqual([]);
+  });
+
+  it('names the verb "to be" an adjective takes, in the language\'s own word', () => {
+    expect(grammarMarks({copula: 'ser'}, 'ES', t, 'ADJ')).toEqual(['with ser']);
+    expect(grammarMarks({copula: 'ser', mainly: ['copula']}, 'ES', t, 'ADJ')).toEqual(['usually with ser']);
+    expect(grammarMarks({copula: 'ser', often: ['copula']}, 'PT', t, 'ADJ')).toEqual(['often with ser']);
+    expect(grammarMarks({copula: 'ser', sometimes: ['copula']}, 'ES', t, 'ADJ')).toEqual(['sometimes with ser']);
+    expect(grammarMarks({copula: 'estar'}, 'ES', t, 'ADJ')).toEqual(['with estar']);
+    expect(grammarMarks({copula: 'estar', mainly: ['copula']}, 'ES', t, 'ADJ')).toEqual(['usually with estar']);
+    expect(grammarMarks({copula: 'estar', often: ['copula']}, 'ES', t, 'ADJ')).toEqual(['often with estar']);
+    expect(grammarMarks({copula: 'estar', sometimes: ['copula']}, 'PT', t, 'ADJ')).toEqual(['sometimes with estar']);
+    expect(grammarMarks({copula: 'both'}, 'ES', t, 'ADJ')).toEqual([]);
+    expect(grammarMarks({copula: true}, 'ES', t, 'ADJ')).toEqual([]);
+  });
+
+  it('says where a word comes from, how it is written and where it stands after its other marks, on a word and on a sense', () => {
+    expect(grammarMarks({
+      gender: 'Masc', gender_also: ['Fem'], countability: 'Count', reflexive: true, article: 'Def', used_in: [{Voice: 'Pass'}],
+      copula: 'estar', parenthetical: true, sentence_place: ['End'], respelling: [{change: 'l', to: 'll', optional: true}], italics: true,
+      trademark: 'Yes', loan: 'en', mainly: ['copula'], often: ['italics'], sometimes: ['parenthetical', 'reflexive'],
+      by_variety: {'es-MX': {loan: 'fr'}},
+    }, 'ES', t, 'NOUN')).toEqual([
+      'masculine', 'also feminine', 'countable', 'sometimes reflexive', 'with the definite article', 'used in the passive',
+      'borrowed from English', 'a trademark', 'often written in italics', 'l can double', 'at the end of a sentence',
+      'sometimes set off by commas', 'usually with estar', 'Mexico: borrowed from French',
+    ]);
+    const lookup = parseDiscoverLookup({
+      senses: [{
+        index: 0, headword: 'x', partOfSpeech: 'NOUN',
+        grammar: {
+          gender: 'Masc', gender_also: ['Neut'], loan: 'ja', trademark: 'Orig', sentence_place: ['Start'], parenthetical: true, copula: 'ser',
+          often: ['sentence_place'],
+        },
+      }],
+      lexemes: [{
+        index: 1, lemma: 'x', partOfSpeech: 'NOUN',
+        grammar: {loan: 'en', italics: true, respelling: [{change: 'c', to: 'qu', before: ['e'], examples: ['toqué']}]},
+      }],
+    });
+    expect(senseFacts(lookup.senses[0], 'ES', t).grammar).toEqual([
+      'masculine', 'also neuter', 'borrowed from Japanese', 'originally a trademark', 'often at the start of a sentence', 'set off by commas',
+      'with ser',
+    ]);
+    expect(lexemeFacts(lookup.lexemes[0], 'ES', t).grammar).toEqual(['borrowed from English', 'written in italics', 'c becomes qu before e: toqué']);
+  });
+
   it('puts the new marks after the ones a word already had, before what a variety does differently', () => {
     expect(grammarMarks({
       gender: 'Masc', countability: 'Count', irregular: true, declension: 'weak', used_in: [{ Polarity: 'Neg' }], placement: 'Post',

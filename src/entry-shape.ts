@@ -2,6 +2,7 @@ import {scriptName, writtenForm} from './entry-details';
 import type { DiscoverPronunciation, DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverRelation, DiscoverSense } from './discover';
 import { msg, type Translate } from './i18n';
 import { languageVarieties } from './language-varieties';
+import { languageName } from './languages';
 import { countryName } from './rights-report';
 
 /**
@@ -37,7 +38,10 @@ const DOMAINS: Record<string, string> = {
   zoology: msg('zoology'),
 };
 
-/** A grammar value in words, by key; a value under `mainly` is said with "usually" in front, one under `often` with "often". */
+/**
+ * A grammar value in words, by key; a value under `mainly` is said with "usually" in front, one under `often` with
+ * "often", one under `sometimes` with "sometimes".
+ */
 const GRAMMAR: Record<string, Record<string, string>> = {
   countability: { Count: msg('countable'), Mass: msg('uncountable'), Both: msg('countable or uncountable') },
   valency: {
@@ -57,6 +61,8 @@ const GRAMMAR: Record<string, Record<string, string>> = {
  */
 const ONE_FORM_FOR_BOTH_GENDERS = msg('one form for both genders');
 const NOUNS = new Set(['NOUN', 'PROPN']);
+/** The values of `gender_also`. */
+const ALSO_GENDERS = ['Masc', 'Fem', 'Neut'];
 
 const MAINLY: Record<string, Record<string, string>> = {
   countability: { Count: msg('usually countable'), Mass: msg('usually uncountable') },
@@ -73,36 +79,99 @@ const OFTEN: Record<string, Record<string, string>> = {
   position: { Attr: msg('often before a noun'), Pred: msg('often not before a noun') },
 };
 
-/** A value said three ways: where it holds without exception, under `mainly`, under `often`. */
-type Levelled = [string, string, string];
+/** The same values where they hold for some uses, fewer than under `often`. */
+const SOMETIMES: Record<string, Record<string, string>> = {
+  countability: { Count: msg('sometimes countable'), Mass: msg('sometimes uncountable') },
+  valency: { Tr: msg('sometimes transitive'), Intr: msg('sometimes intransitive') },
+  number: { Sing: msg('sometimes singular'), Plur: msg('sometimes plural') },
+  position: { Attr: msg('sometimes before a noun'), Pred: msg('sometimes not before a noun') },
+};
+
+/** A value said four ways: where it holds without exception, under `mainly`, under `often`, under `sometimes`. */
+type Levelled = [string, string, string, string];
 
 /** `Attr` on a noun: "barroom" stands before another noun ("a barroom brawl"). An adjective keeps the words above. */
-const BEFORE_ANOTHER_NOUN: Levelled = [msg('used before another noun'), msg('usually before another noun'), msg('often before another noun')];
+const BEFORE_ANOTHER_NOUN: Levelled = [
+  msg('used before another noun'), msg('usually before another noun'), msg('often before another noun'),
+  msg('sometimes before another noun'),
+];
 
 /**
  * How a noun stands with an article (the Hague, a must, Malta), the number of the verb it takes (the news is, the
  * police are, the team is or are), and the side of its noun a modifier stands on (French "petit" before, "à
- * retardement" after).
+ * retardement" after); then where in its sentence a word stands (`Both` is the start or the end), and the verb "to
+ * be" a Spanish or Portuguese adjective takes, in the language's own word.
  */
 const LEVELLED: Record<string, Record<string, Levelled>> = {
   article: {
-    Def: [msg('with the definite article'), msg('usually with the definite article'), msg('often with the definite article')],
-    Ind: [msg('with the indefinite article'), msg('usually with the indefinite article'), msg('often with the indefinite article')],
-    No: [msg('without an article'), msg('usually without an article'), msg('often without an article')],
+    Def: [
+      msg('with the definite article'), msg('usually with the definite article'), msg('often with the definite article'),
+      msg('sometimes with the definite article'),
+    ],
+    Ind: [
+      msg('with the indefinite article'), msg('usually with the indefinite article'), msg('often with the indefinite article'),
+      msg('sometimes with the indefinite article'),
+    ],
+    No: [
+      msg('without an article'), msg('usually without an article'), msg('often without an article'),
+      msg('sometimes without an article'),
+    ],
   },
   agreement: {
-    Sing: [msg('takes a singular verb'), msg('usually takes a singular verb'), msg('often takes a singular verb')],
-    Plur: [msg('takes a plural verb'), msg('usually takes a plural verb'), msg('often takes a plural verb')],
+    Sing: [
+      msg('takes a singular verb'), msg('usually takes a singular verb'), msg('often takes a singular verb'),
+      msg('sometimes takes a singular verb'),
+    ],
+    Plur: [
+      msg('takes a plural verb'), msg('usually takes a plural verb'), msg('often takes a plural verb'),
+      msg('sometimes takes a plural verb'),
+    ],
     Both: [
       msg('takes a singular or plural verb'), msg('usually takes a singular or plural verb'),
-      msg('often takes a singular or plural verb'),
+      msg('often takes a singular or plural verb'), msg('sometimes takes a singular or plural verb'),
     ],
   },
   placement: {
-    Pre: [msg('before the noun'), msg('usually before the noun'), msg('often before the noun')],
-    Post: [msg('after the noun'), msg('usually after the noun'), msg('often after the noun')],
+    Pre: [msg('before the noun'), msg('usually before the noun'), msg('often before the noun'), msg('sometimes before the noun')],
+    Post: [msg('after the noun'), msg('usually after the noun'), msg('often after the noun'), msg('sometimes after the noun')],
+  },
+  sentence_place: {
+    Start: [
+      msg('at the start of a sentence'), msg('usually at the start of a sentence'), msg('often at the start of a sentence'),
+      msg('sometimes at the start of a sentence'),
+    ],
+    End: [
+      msg('at the end of a sentence'), msg('usually at the end of a sentence'), msg('often at the end of a sentence'),
+      msg('sometimes at the end of a sentence'),
+    ],
+    Both: [
+      msg('at the start or the end of a sentence'), msg('usually at the start or the end of a sentence'),
+      msg('often at the start or the end of a sentence'), msg('sometimes at the start or the end of a sentence'),
+    ],
+  },
+  copula: {
+    ser: [msg('with ser'), msg('usually with ser'), msg('often with ser'), msg('sometimes with ser')],
+    estar: [msg('with estar'), msg('usually with estar'), msg('often with estar'), msg('sometimes with estar')],
   },
 };
+
+/** What holds of a word when the key is true: it is printed in italics (lexeme only), it stands between commas. */
+const LEVELLED_FLAGS: Record<string, Levelled> = {
+  italics: [
+    msg('written in italics'), msg('usually written in italics'), msg('often written in italics'),
+    msg('sometimes written in italics'),
+  ],
+  parenthetical: [
+    msg('set off by commas'), msg('usually set off by commas'), msg('often set off by commas'),
+    msg('sometimes set off by commas'),
+  ],
+};
+
+/** A name that began as a trademark: one that still is one, and one that no longer is. */
+const TRADEMARK: Record<string, string> = { Yes: msg('a trademark'), Orig: msg('originally a trademark') };
+
+/** The languages of `loan` the app's own list (`languages.ts`) has no name for. */
+const LOAN_LANGUAGES: Record<string, string> = { nah: msg('Nahuatl'), tup: msg('Tupi') };
 
 /**
  * The form or the kind of sentence a word is met in, by the features an item of `used_in` carries, written the way
@@ -131,9 +200,19 @@ const FLAGS: Record<string, [string, string]> = {
   suru: [msg('makes a verb with する'), ''],
 };
 
-/** The flags that have words of their own under `often`. */
+/** The flags that have words of their own under `mainly`, `often` and `sometimes`. */
+const MAINLY_FLAGS: Record<string, [string, string]> = {
+  reflexive: [msg('usually reflexive'), ''],
+};
+
 const OFTEN_FLAGS: Record<string, [string, string]> = {
+  reflexive: [msg('often reflexive'), ''],
   comparable: ['', msg('often not comparable')],
+};
+
+const SOMETIMES_FLAGS: Record<string, [string, string]> = {
+  reflexive: [msg('sometimes reflexive'), ''],
+  comparable: ['', msg('sometimes not comparable')],
 };
 
 /**
@@ -285,6 +364,51 @@ function usedIn(items: unknown, t: Translate): string {
   return [...new Set(phrases)].reduce((said, phrase) => said ? t('{said} or {phrase}', { said, phrase: t(phrase) }) : t(phrase), '');
 }
 
+/** "e", "e or i", "a, o or u": alternatives, the last joined with "or". */
+function alternatives(items: string[], t: Translate): string {
+  return items.length < 2 ? items.join('') : t('{said} or {phrase}', { said: items.slice(0, -1).join(', '), phrase: items[items.length - 1] });
+}
+
+/** The strings of a list, each once; nothing for a value that is not a list. */
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set((value as unknown[]).filter((item): item is string => typeof item === 'string' && !!item))] : [];
+}
+
+/**
+ * "French" for fr, in the display language; nothing for a code that names no language the app knows. The names are
+ * the app's own: Hermes has no Intl.DisplayNames to ask.
+ */
+function loanLanguage(code: string, t: Translate): string | undefined {
+  if (!/^[a-z]{2,3}$/.test(code)) return undefined;
+  if (LOAN_LANGUAGES[code]) return t(LOAN_LANGUAGES[code]);
+  const name = languageName(code);
+  return name !== code.toUpperCase() ? name : undefined;
+}
+
+/**
+ * How a letter of the stem is respelt in some forms, one sentence for each item of `respelling`, made from its
+ * fields: "c becomes qu before e: toqué", "l doubles: excelled", "e becomes ie when stressed: pienso". An item that
+ * does not say which letter becomes what is left out.
+ */
+function respellings(items: unknown, t: Translate): string[] {
+  if (!Array.isArray(items)) return [];
+  return (items as unknown[]).flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const { change, to, before, when, optional, examples } = item as Record<string, unknown>;
+    const [letter, becomes] = [text(change), text(to)];
+    if (!letter || !becomes) return [];
+    let said = becomes === letter + letter
+      ? optional === true ? t('{letter} can double', { letter }) : t('{letter} doubles', { letter })
+      : optional === true ? t('{letter} can become {to}', { letter, to: becomes }) : t('{letter} becomes {to}', { letter, to: becomes });
+    const letters = alternatives(strings(before), t);
+    if (letters) said = t('{rule} before {letters}', { rule: said, letters });
+    if (when === 'silent') said = t('{rule} before a silent ending', { rule: said });
+    else if (when === 'stressed') said = t('{rule} when stressed', { rule: said });
+    const shown = strings(examples);
+    return [shown.length ? `${said}: ${shown.join(', ')}` : said];
+  });
+}
+
 /**
  * Grammar in words, in the order a dictionary gives it. `language` is the entry's code in capitals: it picks the
  * auxiliary's own word, and for German the article in place of the gender's name. `partOfSpeech` is the word's: it
@@ -294,8 +418,9 @@ function usedIn(items: unknown, t: Translate): string {
 export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Translate, partOfSpeech?: string | null): string[] {
   const mainly: unknown[] = Array.isArray(grammar.mainly) ? grammar.mainly : [];
   const often: unknown[] = Array.isArray(grammar.often) ? grammar.often : [];
-  /** Where a key's value stands in a `Levelled`: 0 without exception, 1 under `mainly`, 2 under `often`. */
-  const level = (key: string): 0 | 1 | 2 => mainly.includes(key) ? 1 : often.includes(key) ? 2 : 0;
+  const sometimes: unknown[] = Array.isArray(grammar.sometimes) ? grammar.sometimes : [];
+  /** Where a key's value stands in a `Levelled`: 0 without exception, 1 under `mainly`, 2 under `often`, 3 under `sometimes`. */
+  const level = (key: string): 0 | 1 | 2 | 3 => mainly.includes(key) ? 1 : often.includes(key) ? 2 : sometimes.includes(key) ? 3 : 0;
   const noun = !!partOfSpeech && NOUNS.has(partOfSpeech.toUpperCase());
   const marks: string[] = [];
   const gender = text(grammar.gender);
@@ -303,6 +428,9 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const oneForm = gender === 'Com' && !!partOfSpeech && !NOUNS.has(partOfSpeech.toUpperCase());
     marks.push(language === 'DE' && GERMAN_ARTICLES[gender] ? GERMAN_ARTICLES[gender] : oneForm ? t(ONE_FORM_FOR_BOTH_GENDERS) : named(GRAMMAR.gender, gender, t));
   }
+  // der or das Joghurt: the genders a noun is also used with.
+  const also = alternatives(strings(grammar.gender_also).filter((each) => ALSO_GENDERS.includes(each)).map((each) => t(GRAMMAR.gender[each])), t);
+  if (also) marks.push(t('also {genders}', { genders: also }));
   const plural = text(grammar.plural_class);
   if (plural) marks.push(t('plural {ending}', { ending: plural }));
   for (const key of ['countability', 'number', 'valency', 'position', 'aspect', 'animacy']) {
@@ -311,7 +439,7 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     if (!value) continue;
     const weaker = key === 'position' && value === 'Attr' && noun
       ? BEFORE_ANOTHER_NOUN[level(key)]
-      : [undefined, MAINLY, OFTEN][level(key)]?.[key]?.[value];
+      : [undefined, MAINLY, OFTEN, SOMETIMES][level(key)]?.[key]?.[value];
     marks.push(weaker ? t(weaker) : named(GRAMMAR[key], value, t));
   }
   const auxiliary = text(grammar.auxiliary);
@@ -326,7 +454,7 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   }
   for (const [key, always] of Object.entries(FLAGS)) {
     if (typeof grammar[key] !== 'boolean') continue;
-    const [yes, no] = (often.includes(key) ? OFTEN_FLAGS[key] : undefined) ?? always;
+    const [yes, no] = [undefined, MAINLY_FLAGS, OFTEN_FLAGS, SOMETIMES_FLAGS][level(key)]?.[key] ?? always;
     const word = grammar[key] ? yes : no;
     if (word) marks.push(t(word));
   }
@@ -352,7 +480,23 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     if (said) marks.push(t(said));
   }
   const where = usedIn(grammar.used_in, t);
-  if (where) marks.push([t('used {where}', { where }), t('usually {where}', { where }), t('often {where}', { where })][level('used_in')]);
+  if (where) {
+    marks.push([
+      t('used {where}', { where }), t('usually {where}', { where }), t('often {where}', { where }), t('sometimes {where}', { where }),
+    ][level('used_in')]);
+  }
+  const loan = loanLanguage(text(grammar.loan) ?? '', t);
+  if (loan) marks.push(t('borrowed from {language}', { language: loan }));
+  const trademark = TRADEMARK[text(grammar.trademark) ?? ''];
+  if (trademark) marks.push(t(trademark));
+  if (grammar.italics === true) marks.push(t(LEVELLED_FLAGS.italics[level('italics')]));
+  marks.push(...respellings(grammar.respelling, t));
+  const places = strings(grammar.sentence_place).filter((place) => place === 'Start' || place === 'End');
+  const place = LEVELLED.sentence_place[places.length > 1 ? 'Both' : places[0] ?? '']?.[level('sentence_place')];
+  if (place) marks.push(t(place));
+  if (grammar.parenthetical === true) marks.push(t(LEVELLED_FLAGS.parenthetical[level('parenthetical')]));
+  const copula = LEVELLED.copula[text(grammar.copula) ?? '']?.[level('copula')];
+  if (copula) marks.push(t(copula));
   const byVariety = grammar.by_variety;
   if (byVariety && typeof byVariety === 'object') {
     for (const [variety, own] of Object.entries(byVariety as Record<string, DiscoverGrammar>)) {
