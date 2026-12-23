@@ -11,6 +11,12 @@ const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {
 const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
 
 describe('entry shape', () => {
+  it('shows regular as a regional exception for spell', () => {
+    expect(grammarMarks({irregular: false}, 'EN', t)).toEqual([]);
+    expect(grammarMarks({irregular: true, by_variety: {'en-US': {irregular: false}}}, 'EN', t))
+      .toEqual(['irregular', 'American: regular']);
+  });
+
   it('shows reflexive once whether the flag, the valency or both supply it', () => {
     expect(grammarMarks({reflexive: true}, 'EN', t)).toEqual(['reflexive']);
     expect(grammarMarks({valency: 'Refl'}, 'EN', t)).toEqual(['reflexive']);
