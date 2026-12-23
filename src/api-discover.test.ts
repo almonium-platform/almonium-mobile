@@ -139,3 +139,23 @@ it('reads shared passages publicly and sends explicit requests with the member t
     member.mockRestore();
   }
 });
+
+it('asks for book sentences without a token, and a refusal is an error for the sheet to pass over', async () => {
+  const example = {
+    text: 'All kinds of mornings are interesting.', wordStart: 4, wordEnd: 9, chapterSequence: 4,
+    book: { editionSlug: 'anne-b1', title: 'Anne of Green Gables', author: 'L. M. Montgomery', cefrLevel: 'B1', editionType: 'adaptation' },
+  };
+  const fetchMock = vi.fn()
+    .mockImplementationOnce(async () => new Response(JSON.stringify({ entry: 'kind of', language: 'EN', senses: [{ senseKey: 'a', examples: [example] }] })))
+    .mockImplementationOnce(async () => new Response(JSON.stringify({ entry: 'kind of', language: 'EN', senses: [] })))
+    .mockImplementationOnce(async () => new Response('{}', { status: 503 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  expect(await api.bookExamples('kind of', 'EN')).toEqual([{ senseKey: 'a', examples: [example] }]);
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    'https://api.example.test/v1/public/discover/examples/EN?entry=kind+of',
+    expect.objectContaining({ headers: { Accept: 'application/json' } }),
+  );
+  expect(await api.bookExamples('kind of', 'EN')).toEqual([]);
+  await expect(api.bookExamples('kind of', 'EN')).rejects.toThrow();
+});

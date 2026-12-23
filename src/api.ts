@@ -39,6 +39,7 @@ import type { ReadingPlace } from '@/src/progress-utils';
 import { decodeJsonBody, errorMessageFromBody } from '@/src/http-errors';
 import { t } from './i18n';
 import { parseDiscoverLookup, parseWantedStatus, WANTED_REQUEST_TIMEOUT_MS, WANTED_WAIT_SECONDS } from '@/src/discover';
+import { parseBookExamples } from '@/src/book-examples';
 import type { RightsReportReceipt, RightsReportRequest } from '@/src/rights-report';
 import type { LearningActivity, Rhythm, WeeklyTarget } from '@/src/rhythm';
 import type {
@@ -199,6 +200,13 @@ export const api = {
     }
     return parseDiscoverLookup(result);
   },
+  /**
+   * Sentences from the library's books that use the word, under the `key` of the sense each shows. Open to
+   * everyone and asked apart from the lookup, which never waits for it; empty when there are none.
+   */
+  bookExamples: (entry: string, language: string) =>
+    publicRequest<unknown>(`/public/discover/examples/${encodeURIComponent(language)}?${new URLSearchParams({ entry })}`)
+      .then(parseBookExamples),
   /**
    * How the writing of a word with no entry yet stands. While it is waiting or being written the server holds the
    * request until that changes, or for `WANTED_WAIT_SECONDS`; `signal` gives the request up.

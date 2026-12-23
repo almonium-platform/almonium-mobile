@@ -5,12 +5,20 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { expect, it, vi } from 'vitest';
 
 import LookupScreen from '../app/(tabs)/lookup';
+import { parseBookExamples } from './book-examples';
 import { parseDiscoverLookup } from './discover';
 
 // Keep the screen, query lifecycle, translations and response parser real. The native host
 // primitives and device services have no implementation in the Node test environment.
-const route = vi.hoisted(() => ({ text: '', language: '', response: {}, recognized: false }));
-vi.mock('expo-router', () => ({ useFocusEffect: () => {}, useLocalSearchParams: () => route }));
+const route = vi.hoisted(() => ({
+  text: '', language: '', response: {}, recognized: false,
+  // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
+  examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
+}));
+vi.mock('expo-router', () => ({
+  useFocusEffect: () => {}, useLocalSearchParams: () => route, router: { push: (to: unknown) => route.pushed.push(to) },
+}));
+vi.mock('@/src/notice-context', () => ({ useNotice: () => (notice: unknown) => route.notices.push(notice) }));
 vi.mock('react-native', () => ({
   Text: 'Text', TextInput: 'TextInput', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView',
   ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} },
@@ -36,6 +44,15 @@ vi.mock('@/src/api', () => ({ api: {
   discover: async (word: string, language: string) => {
     expect([word, language]).toEqual([route.text, route.language]);
     return parseDiscoverLookup(route.response);
+  },
+  bookExamples: async (entry: string, language: string) => {
+    route.asked.push([entry, language]);
+    if (route.examples === null) throw new Error('unavailable');
+    return parseBookExamples(route.examples);
+  },
+  publicBook: async (slug: string) => {
+    if (slug === 'gone') throw new Error('Not found');
+    return { id: '01a213b0-897b-713a-8b51-cdd973bdb973', language: 'EN', title: 'Anne of Green Gables', editionSlug: slug };
   },
 } }));
 
@@ -93,6 +110,83 @@ it('opens on the saved sense and switches the highlighted sound on tap', async (
     ],
   };
   await renderSheet(sheet, ['/bæs/', '/beɪs/']);
+});
+
+it('shows book sentences under the sense each shows and opens the reader at a tapped one', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const book = { editionSlug: 'anne-b1', title: 'Anne of Green Gables', author: 'L. M. Montgomery', cefrLevel: 'B1', editionType: 'adaptation' };
+  const sentence = { text: 'All kinds of mornings are interesting.', wordStart: 4, wordEnd: 9, chapterSequence: 4, book };
+  Object.assign(route, {
+    text: 'kind', language: 'EN', recognized: true, asked: [], pushed: [], notices: [],
+    response: {
+      entry: 'kind', language: 'EN', provider: 'lexicon',
+      senses: [
+        { index: 1, key: 'sort', headword: 'kind', definition: 'a sort of thing' },
+        { index: 2, key: 'gentle', headword: 'kind', definition: 'gentle and caring' },
+        { index: 3, key: 'payment', headword: 'kind', definition: 'goods, not money' },
+      ],
+    },
+    examples: { entry: 'kind', language: 'EN', senses: [
+      { senseKey: 'sort', examples: [
+        sentence,
+        { ...sentence, text: 'It had some kind of authority.', wordStart: 12, wordEnd: 16, chapterSequence: 11,
+          book: { ...book, editionSlug: 'alice', title: 'Alice’s Adventures in Wonderland', author: 'Lewis Carroll', editionType: 'original' } },
+        { ...sentence, text: 'A kind of intuition.', wordStart: 2, wordEnd: 6, book: { ...book, editionSlug: 'gone', editionType: 'machine_translation' } },
+      ] },
+      { senseKey: 'gentle', examples: [{ ...sentence, text: 'Thank you for your kind visit.', wordStart: 19, wordEnd: 23, book: { ...book, editionType: 'abridgement' } }] },
+    ] },
+  });
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>);
+  });
+  try {
+    const find = (testID: string) => screen.root.findAllByProps({ testID });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(route.asked).toEqual([['kind', 'EN']]);
+    // One sense has sentences this build can label; the abridgement's and the third sense's are not shown.
+    expect(find('from-books')).toHaveLength(1);
+    expect(visible(find('sense')[0])).toContain('From books');
+    expect(find('book-example').map(visible)).toEqual(['All kinds of mornings are interesting. Anne of Green Gables · B1 version']);
+    expect(find('book-example')[0].findAllByType('Text' as never).map(visible)).toContain('kinds');
+
+    await act(async () => { find('more-from-books')[0].props.onPress(); });
+    expect(find('more-from-books')).toHaveLength(0);
+    expect(find('book-example').map(visible)).toEqual([
+      'All kinds of mornings are interesting. Anne of Green Gables · B1 version',
+      'It had some kind of authority. Alice’s Adventures in Wonderland · Lewis Carroll',
+      'A kind of intuition. Anne of Green Gables · translation',
+    ]);
+
+    await act(async () => { await find('book-example')[0].props.onPress(); });
+    expect(route.pushed).toEqual([{ pathname: '/reader/[bookId]', params: {
+      bookId: '01a213b0-897b-713a-8b51-cdd973bdb973', language: 'EN', title: 'Anne of Green Gables', slug: 'anne-b1',
+      chapter: '4', passage: 'All kinds of mornings are interesting.',
+    } }]);
+
+    // A book that cannot be found says so and goes nowhere.
+    await act(async () => { await find('book-example')[2].props.onPress(); });
+    expect(route.pushed).toHaveLength(1);
+    expect(route.notices).toEqual([expect.objectContaining({ title: 'Could not load this book', tone: 'error' })]);
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
+it('leaves the sheet as it is when the book sentences cannot be had, and does not ask without a sense key', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  Object.assign(route, { asked: [], examples: null });
+  const keyed = await renderSheet({ entry: 'kind', language: 'EN', senses: [{ index: 1, key: 'sort', headword: 'kind', definition: 'a sort of thing' }] });
+  expect(route.asked).toEqual([['kind', 'EN']]);
+  expect(keyed.sheet).not.toContain('From books');
+  expect(keyed.senses.map(sense => sense.trim())).toEqual(['1 a sort of thing']);
+
+  Object.assign(route, { asked: [], examples: { senses: [] } });
+  await renderSheet({ entry: 'Haus', language: 'DE', senses: [{ index: 1, headword: 'Haus', translations: ['house'] }] });
+  expect(route.asked).toEqual([]);
 });
 
 const dir = process.env.TOUR_DIR;

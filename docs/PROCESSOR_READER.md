@@ -224,3 +224,46 @@ Checks: TypeScript, ESLint (only the generated `.expo` warning), 114 Vitest
 tests, Android export and the Chromium fixture check. Device acceptance
 pending: the auth sheet over the reader, the sheet swap on save, the carried
 position after sign-in, and the library's Continue card.
+
+## Book sentences in Lookup, and opening at a sentence (2026-12-24)
+
+Once a word's sheet is up, Lookup asks `GET /public/discover/examples/{LANG}?entry=`
+apart from the lookup, which never waits for it, and only when a sense has a
+`key` to place a sentence under. Each sense shows its sentences under a quiet
+"From books": the first, and the others behind "More from books". The word is
+set apart by the server's offsets, which are code points. The line under a
+sentence names the book and whose text it is: an original names its author, a
+level says "B1 version", a translation says "translation". A sentence from a
+kind of edition this build has no label for (`abridgement` today) is left out,
+as on the web. A failed or empty answer changes nothing and says nothing
+(`src/book-examples.ts`).
+
+A tap opens the reader at the sentence. The reader is addressed by the book's
+id, so the tap first reads `/public/books/{editionSlug}` for it, then pushes
+`/reader/{id}?slug=&chapter={sequence}&passage={the sentence, at most 300 characters}`.
+
+- The book's markup has no sentence ids, so the page finds the sentence by its
+  text inside the chapter named (`src/reader-passage.ts`): the chapter's own
+  text, never the companion's or the blocks the reader adds, read as one run
+  with every stretch of whitespace as one space; the first occurrence wins.
+- The chapter opens with the sentence a third of the way down, tinted with the
+  lit-unit tint. The tint is a CSS custom highlight
+  (`::highlight(almonium-passage)`) over a range, so the markup is not changed;
+  a WebView without custom highlights (iOS before 17.2) scrolls to the sentence
+  and tints nothing.
+- **A look is not reading.** While the look lasts the reader's place is neither
+  shown, kept on the phone nor sent to the server, and the end of the book does
+  not finish it. The look ends, and the tint goes, when the reader scrolls a
+  whole screen away from where it opened or picks a chapter in Contents; the
+  page then says `look-ended` with where it stands, and the place is kept from
+  there as on any visit. Looking around the sentence, less than a screen either
+  way, does not end it.
+- A chapter that does not hold the sentence opens at its heading, still as a
+  look. A text without that chapter opens at the kept place as on any visit.
+- A change of type or page, and the chapter headers arriving, put the sentence
+  back in view while the look lasts instead of returning to the kept place.
+
+Checked by `book-examples.test.ts`, `reader-passage.test.ts` (the page script
+against a stand-in page), the book-sentence tests in `discover-tour.test.tsx`
+and `api-discover.test.ts`, and a headless Chromium run of the page script over
+the local backend's real book text. Not run on a device or simulator.

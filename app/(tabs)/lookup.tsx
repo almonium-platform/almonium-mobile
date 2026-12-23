@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -22,6 +22,7 @@ import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
+import { bookExampleParts, bookExampleReaderParams, bookExamplesFor, bookSourceLine, type BookExample } from '@/src/book-examples';
 import { createCardDraft } from '@/src/card-utils';
 import { config } from '@/src/config';
 import {
@@ -46,6 +47,7 @@ import { lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
+import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
 
 const lookupLanguageKey = 'almonium:lookup-language';
@@ -57,6 +59,7 @@ export default function LookupScreen() {
   const params = useLocalSearchParams<{ text?: string }>();
   const { firebaseUser, profile } = useAuth();
   const queryClient = useQueryClient();
+  const showNotice = useNotice();
   const activeLanguages = useMemo(
     () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
     [profile?.learners],
@@ -99,6 +102,10 @@ export default function LookupScreen() {
   const [history, setHistory] = useState<string[]>([]);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [playingClip, setPlayingClip] = useState<string | null>(null);
+  /** The senses whose book sentences after the first have been opened, by sense key. */
+  const [moreFromBooks, setMoreFromBooks] = useState<string[]>([]);
+  /** The book sentence whose reader is being opened. */
+  const [openingExample, setOpeningExample] = useState<BookExample | null>(null);
   const handledSharedText = useRef('');
   // Since when the sheet has been waiting for an entry that is being written, how long it pauses before it asks
   // again, and whether it has looked the word up again.
@@ -140,6 +147,15 @@ export default function LookupScreen() {
   /** "meaning 2", for a reading, spelling, form or relation that belongs to some senses only. */
   const onlyFor = (senses: number[]) =>
     senses.length ? t('{count, plural, one {meaning} other {meanings}} {numbers}', { count: senses.length, numbers: senses.join(', ') }) : '';
+  // Sentences from our books, asked for once the sheet is up, so the lookup never waits for them. Only lexicon
+  // senses have a key to place a sentence under. A failed or empty answer leaves the sheet as it is, silently.
+  const bookExamples = useQuery({
+    queryKey: ['discover-book-examples', lookup?.language, lookup?.entry],
+    queryFn: () => api.bookExamples(lookup!.entry, lookup!.language),
+    enabled: Boolean(lookup?.senses.some((sense) => sense.key)),
+    staleTime: 10 * 60_000,
+    retry: false,
+  }).data;
   const itemsQuery = useQuery({
     queryKey: ['cards', firebaseUser?.uid, sheetLanguage],
     queryFn: () => api.cards(sheetLanguage),
@@ -163,6 +179,7 @@ export default function LookupScreen() {
       setSenseIndex(Math.max(0, result.senses.findIndex(sense =>
         variables.senseId ? sense.key === variables.senseId : group !== null && sense.lexeme === group)));
       setPlayingClip(null);
+      setMoreFromBooks([]);
       setSaved(false);
       setProduce(false);
       if (result.language === language) {
@@ -336,6 +353,25 @@ export default function LookupScreen() {
     setPlayingClip(uri);
     player.replace({ uri });
     player.play();
+  }
+
+  /** Opens the reader at a book sentence. The reader is addressed by the book's id, which the edition's public page gives. */
+  async function openBookExample(example: BookExample) {
+    if (openingExample) return;
+    setOpeningExample(example);
+    const editionSlug = example.book.editionSlug;
+    try {
+      const book = await queryClient.fetchQuery({
+        queryKey: ['public-book', editionSlug],
+        queryFn: () => api.publicBook(editionSlug),
+        staleTime: 10 * 60_000,
+      });
+      router.push({ pathname: '/reader/[bookId]', params: bookExampleReaderParams(example, book) });
+    } catch (error) {
+      showNotice({ title: t('Could not load this book'), message: error instanceof Error ? error.message : t('Please try again.'), tone: 'error' });
+    } finally {
+      setOpeningExample(null);
+    }
   }
 
   function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false, targetLexemeId?: string) {
@@ -593,6 +629,8 @@ export default function LookupScreen() {
                       : undefined;
                   const wordFacts = word && facts.lexemes.get(word.index);
                   const collocations = index === senseIndex ? sense.collocations : sense.collocations.slice(0, 3);
+                  const fromBooks = bookExamplesFor(bookExamples, sense.key);
+                  const allFromBooks = !!sense.key && moreFromBooks.includes(sense.key);
                   return (
                   <View key={`${sense.index}-${sense.headword}`}>
                   {word && wordFacts && (
@@ -698,6 +736,39 @@ export default function LookupScreen() {
                             )}
                           </View>
                         ))}
+                      {fromBooks.length > 0 && (
+                        // Sentences from our books, apart from the dictionary's own: the first, and the rest on request.
+                        // The line under each says whose text it is; a tap opens the reader at the sentence.
+                        <View testID="from-books" style={styles.fromBooks}>
+                          <Text style={styles.fromBooksLabel}>{t('From books')}</Text>
+                          {(allFromBooks ? fromBooks : fromBooks.slice(0, 1)).map((example, at) => {
+                            const parts = bookExampleParts(example);
+                            return (
+                              <Pressable
+                                key={`${at}-${example.book.editionSlug}`}
+                                testID="book-example"
+                                accessibilityRole="link"
+                                onPress={() => void openBookExample(example)}
+                                style={({ pressed }) => [styles.bookExample, (pressed || example === openingExample) && styles.bookExamplePressed]}>
+                                <Text style={styles.context}>
+                                  {parts.before}<Text style={styles.bookExampleWord}>{parts.word}</Text>{parts.after}
+                                </Text>
+                                <Text style={styles.bookSource}>{bookSourceLine(example.book, t)}</Text>
+                              </Pressable>
+                            );
+                          })}
+                          {!allFromBooks && fromBooks.length > 1 && (
+                            <Pressable
+                              testID="more-from-books"
+                              accessibilityRole="button"
+                              hitSlop={8}
+                              onPress={() => setMoreFromBooks((keys) => [...keys, sense.key!])}
+                              style={styles.moreFromBooks}>
+                              <Text style={styles.moreFromBooksText}>{t('More from books')}</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      )}
                       {sense.frames.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Pattern')}{'  '}
@@ -968,6 +1039,16 @@ const useStyles = createThemedStyles((colors) => ({
   example: { gap: 2 },
   exampleTranslation: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19 },
   context: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
+  // Sentences from our books under a sense: a quiet label sets them apart from the dictionary's examples, and each
+  // sentence, with the book and whose text it is under it, opens the reader there.
+  fromBooks: { gap: 2, marginTop: 2 },
+  fromBooksLabel: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  bookExample: { minHeight: 44, justifyContent: 'center', gap: 1, paddingVertical: 4 },
+  bookExamplePressed: { opacity: 0.55 },
+  bookExampleWord: { color: colors.primary, fontFamily: fonts.serif },
+  bookSource: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  moreFromBooks: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  moreFromBooksText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
   intentRow: { flexDirection: 'row', gap: 8 },
   intentSelected: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.accentSoft },
   intent: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
