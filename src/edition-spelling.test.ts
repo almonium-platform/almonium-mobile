@@ -9,6 +9,13 @@ describe('spellingLabel', () => {
     expect(spellingLabel('mixed')).toBe('British and American spelling');
   });
 
+  it('says which Portuguese a Portuguese book is in', () => {
+    expect(spellingLabel('pt-BR')).toBe('Brazilian Portuguese');
+    expect(spellingLabel('pt-PT')).toBe('European Portuguese');
+    // a Portuguese original is not respelled, so nothing is said of a change
+    expect(spellingNote('pt-BR', true)).toBeNull();
+  });
+
   it('says nothing of a book that does not say, or of a label it does not know', () => {
     expect(spellingLabel(null)).toBeNull();
     expect(spellingLabel(undefined)).toBeNull();

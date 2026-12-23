@@ -4,12 +4,15 @@ import { msg } from './i18n';
  * How an English text is spelled, as the processor counted it from the words the two spell
  * differently ("colour" and "color"). The web client reads the same three in
  * `sections/read/book.model.ts`. A German text says `de-1996` or `de-1901`; German has one
- * spelling today, so there is no label for it.
+ * spelling today, so there is no label for it. A Portuguese text says which Portuguese it is in,
+ * Brazilian or European: what its author wrote, or what our own text reads as.
  */
 const LABELS: ReadonlyMap<string, string> = new Map([
   ['en-GB', msg('British spelling')],
   ['en-US', msg('American spelling')],
   ['mixed', msg('British and American spelling')],
+  ['pt-BR', msg('Brazilian Portuguese')],
+  ['pt-PT', msg('European Portuguese')],
 ]);
 
 /**

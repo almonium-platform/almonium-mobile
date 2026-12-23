@@ -118,13 +118,13 @@ export interface BookEditionVariant {
   sourceEditionSlug?: string | null;
   /** Null until the processor has counted the edition's words. */
   vocabulary?: VocabularyProfile | null;
-  /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one; read it through `spellingLabel`. */
+  /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one, `pt-BR` or `pt-PT` for a Portuguese one; read it through `spellingLabel`. */
   spelling?: string | null;
 }
 
 export interface BookDetails extends BookSummary {
   vocabulary?: VocabularyProfile | null;
-  /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one; read it through `spellingLabel`. */
+  /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one, `pt-BR` or `pt-PT` for a Portuguese one; read it through `spellingLabel`. */
   spelling?: string | null;
   /** True for an original whose spelling we brought to today's, without changing a word; read it through `spellingNote`. */
   spellingUpdated?: boolean | null;
