@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, isOtherEditionTranslation, parallelEditionPath, swapReaderParams } from './reader-editions';
+import { chooseCompanion, companionEditions, editionLabel, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -67,4 +67,12 @@ describe('reading the companion as the main edition', () => {
     expect(swapReaderParams(original, translated, 'preface')).toBeUndefined();
     expect(swapReaderParams(original, adapted, 'chapter-2')).toBeUndefined();
   });
+});
+
+it('requests and finds pending translations against the source from any edition', () => {
+  const translation = { id: ukrainian.id, originalId: original.id, languageVariants: [ukrainian, original] };
+  expect(translationSourceId(translation)).toBe(original.id);
+  expect(translationSourceId({ ...translation, languageVariants: [] })).toBe(original.id);
+  expect(translationSourceId({ ...translation, originalId: ukrainian.id })).toBe(original.id);
+  expect(translationSourceId({ id: original.id, languageVariants: [] })).toBe(original.id);
 });

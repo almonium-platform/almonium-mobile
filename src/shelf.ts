@@ -65,7 +65,7 @@ export function shelfRows(started: BookSummary[], downloads: BookSummary[], lang
 }
 
 /** An edition's kind in words: the processor names it original, adaptation or a translation. */
-export type EditionKind = 'original' | 'modernised' | 'adapted' | 'translation' | 'edition';
+export type EditionKind = 'original' | 'modernised' | 'adapted' | 'ai' | 'human' | 'translation' | 'edition';
 
 export interface EditionLevel {
   kind: EditionKind;
@@ -116,13 +116,13 @@ export function editionKind(editionType: string | null | undefined, isTranslatio
   switch (editionType) {
     case 'original': return 'original';
     case 'adaptation': return 'adapted';
-    case 'machine_translation':
-    case 'human_translation': return 'translation';
+    case 'machine_translation': return 'ai';
+    case 'human_translation': return 'human';
     default: return isTranslation ? 'translation' : 'edition';
   }
 }
 
-const kindOrder: Record<EditionKind, number> = { original: 0, modernised: 1, adapted: 2, edition: 2, translation: 3 };
+const kindOrder: Record<EditionKind, number> = { original: 0, modernised: 1, adapted: 2, edition: 2, translation: 3, ai: 3, human: 3 };
 
 /** Kind and level of each edition, original first then the easiest up, a repeated pair read once. */
 export function editionLevels(editions: BookSummary[]): EditionLevel[] {
@@ -140,6 +140,8 @@ export function editionLabel(t: Translate, edition: EditionLevel): string {
     case 'original': return t('Original {level}', { level: edition.level });
     case 'adapted': return t('Adapted {level}', { level: edition.level });
     case 'modernised': return t('Lightly modernised {level}', { level: edition.level });
+    case 'ai': return t('AI translation {level}', { level: edition.level });
+    case 'human': return t('Human translation {level}', { level: edition.level });
     case 'translation': return t('Translation {level}', { level: edition.level });
     default: return t('{level} edition', { level: edition.level });
   }
@@ -158,16 +160,29 @@ export function matchesLength(wordCount: number, length: LengthFilter | null) {
   return wordCount >= 40_000;
 }
 
-export function filterLibrary(entries: LibraryEntry[], search: string, level: CefrLevel | null, length: LengthFilter | null) {
-  const needle = search.trim().toLocaleLowerCase();
-  return entries.map((entry) => {
-    if (!level) return entry;
-    const book = entry.variants.find((variant) => variant.cefrLevel === level);
-    return book ? { ...entry, book, title: book.title, author: book.author, wordCount: book.wordCount } : entry;
-  }).filter((entry) =>
-    (!needle || entry.title.toLocaleLowerCase().includes(needle) || entry.author.toLocaleLowerCase().includes(needle))
-    && (!level || entry.levels.includes(level))
-    && matchesLength(entry.wordCount, length));
+export type EditionFilter = 'all' | 'original' | 'adaptation' | 'translation' | 'machine_translation' | 'human_translation';
+
+export interface LibraryFilters {
+  search: string;
+  type: EditionFilter;
+  parallel: boolean;
+  level: CefrLevel | null;
+  length: LengthFilter | null;
+}
+
+export const allEditions: LibraryFilters = { search: '', type: 'all', parallel: false, level: null, length: null };
+
+/** Apply every filter to the same edition before picking the work's cover and destination. */
+export function filterLibrary(books: BookSummary[], { search, type, parallel, level, length }: LibraryFilters) {
+  const needle = search.trim().toLowerCase();
+  return books.filter(book => {
+    if (parallel && !book.hasParallelTranslation) return false;
+    if (type === 'translation') {
+      if (book.editionType !== 'machine_translation' && book.editionType !== 'human_translation') return false;
+    } else if (type !== 'all' && book.editionType !== type) return false;
+    return (!level || book.cefrLevel === level) && matchesLength(book.wordCount, length)
+      && (!needle || [book.title, book.author, ...(book.otherTitles ?? [])].some(value => value.toLowerCase().includes(needle)));
+  });
 }
 
 /** "122k words" for the library's mono line; under a thousand the count stands as it is. */

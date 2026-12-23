@@ -69,6 +69,7 @@ export interface BookSummary {
   editionSlug?: string;
   workSlug: string;
   title: string;
+  otherTitles?: string[];
   author: string;
   publicationYear: number;
   coverUrl: string | null;
@@ -129,6 +130,7 @@ export interface BookDetails extends BookSummary {
   languageVariants: BookEditionVariant[];
   originalLanguage?: string;
   originalId?: string;
+  originalTitle?: string;
   translator?: string;
 }
 

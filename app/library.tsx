@@ -1,43 +1,33 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BookCover } from '@/components/book-cover';
+import { LibraryControls } from '@/components/library-controls';
 import { CatalogResults } from '@/components/catalog-results';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { languageName } from '@/src/languages';
 import { downloadedBooks } from '@/src/offline-books';
-import { type LengthFilter, type LibraryEntry, editionLabel, filterLibrary, libraryEntries, presentLevels, shelfRows, thousands } from '@/src/shelf';
+import { allEditions, type LibraryEntry, editionLabel, filterLibrary, libraryEntries, presentLevels, shelfRows, thousands } from '@/src/shelf';
 import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
-import type { CefrLevel } from '@/src/types';
-
-const lengths: { value: LengthFilter; label: string }[] = [
-  { value: 'SHORT', label: 'Short' },
-  { value: 'MEDIUM', label: 'Medium' },
-  { value: 'LONG', label: 'Long' },
-];
 
 /**
  * The library (design 4a): every work in this language, one row each, pushed from the shelf.
- * Search and the level and length chips live here only; the level group shows the levels that
- * have a book. Sorted by level then title, no sort control. A search also lists, under the
+ * Only levels with books appear. Sorted by level then title. A search also lists, under the
  * library, the notable books it does not have yet; the header leads to the Wanted queue.
  */
 export default function LibraryScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const styles = useStyles();
+  const { colors } = useTheme();
   const { firebaseUser, profile } = useAuth();
   const params = useLocalSearchParams<{ language?: string }>();
   const language = params.language || profile?.learners.find((learner) => learner.active)?.language || '';
-  const [search, setSearch] = useState('');
-  const [level, setLevel] = useState<CefrLevel | null>(null);
-  const [length, setLength] = useState<LengthFilter | null>(null);
+  const [filters, setFilters] = useState(allEditions);
 
   const query = useQuery({
     queryKey: ['bookshelf', firebaseUser?.uid, language],
@@ -45,13 +35,12 @@ export default function LibraryScreen() {
     enabled: Boolean(language && firebaseUser),
   });
   const downloads = useQuery({ queryKey: ['offline-books'], queryFn: downloadedBooks });
-  const entries = useMemo(() => {
-    if (!query.data) return [] as LibraryEntry[];
-    const shelfIds = new Set(shelfRows(query.data.continueReading, downloads.data ?? [], language).map((row) => row.book.id));
-    return libraryEntries([...query.data.available, ...query.data.favorites, ...query.data.continueReading], shelfIds);
-  }, [downloads.data, language, query.data]);
-  const levels = useMemo(() => presentLevels(entries), [entries]);
-  const rows = useMemo(() => filterLibrary(entries, search, level, length), [entries, length, level, search]);
+  const books = useMemo(() => query.data
+    ? [...query.data.available, ...query.data.favorites, ...query.data.continueReading] : [], [query.data]);
+  const shelfIds = useMemo(() => new Set(shelfRows(query.data?.continueReading ?? [], downloads.data ?? [], language)
+    .map(row => row.book.id)), [downloads.data, language, query.data]);
+  const levels = useMemo(() => presentLevels(libraryEntries(books)), [books]);
+  const rows = useMemo(() => libraryEntries(filterLibrary(books, filters), shelfIds), [books, filters, shelfIds]);
 
   function open(entry: LibraryEntry) {
     const { book } = entry;
@@ -76,32 +65,9 @@ export default function LibraryScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>{t('LIBRARY · {language}', { language: languageName(language).toUpperCase() })}</Text>
-          <Text style={styles.title}>{t('{count, plural, one {# book} other {# books}}', { count: entries.length })}</Text>
+          <Text style={styles.title}>{t('{count, plural, one {# book} other {# books}}', { count: rows.length })}</Text>
         </View>
-        <View style={styles.search}>
-          <Ionicons name="search-outline" size={16} color={colors.muted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('Title or author')}
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            accessibilityLabel={t('Search the library')}
-            style={styles.searchInput}
-          />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
-          <Chip label={t('Any level')} selected={level === null} onPress={() => setLevel(null)} />
-          {levels.map((value) => (
-            <Chip key={value} label={value} selected={level === value} onPress={() => setLevel(level === value ? null : value)} />
-          ))}
-          <View style={styles.chipDivider} />
-          {lengths.map((option) => (
-            <Chip key={option.value} label={t(option.label)} selected={length === option.value} onPress={() => setLength(length === option.value ? null : option.value)} />
-          ))}
-        </ScrollView>
+        <View style={styles.controls}><LibraryControls filters={filters} levels={levels} onChange={setFilters} /></View>
         {query.isLoading && !query.data ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
         ) : query.isError && !query.data ? (
@@ -130,23 +96,14 @@ export default function LibraryScreen() {
           </View>
         ) : (
           <View style={styles.empty}>
-            <Text style={styles.status}>{entries.length ? t('No matching books') : t('No books here yet')}</Text>
-            {!!entries.length && <Text style={styles.statusNote}>{t('Try a title or author with different words.')}</Text>}
+            <Text style={styles.status}>{books.length ? t('No matching books') : t('No books here yet')}</Text>
+            {!!books.length && <Button variant="secondary" onPress={() => setFilters(allEditions)}>{t('Clear filters')}</Button>}
           </View>
         )}
         {/* Every notable book the library does not have, as rows under it (W1, W2). */}
-        <CatalogResults query={search} language={language} />
+        <CatalogResults query={filters.search} language={language} />
       </ScrollView>
     </View>
-  );
-}
-
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
-  const styles = useStyles();
-  return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipActive, pressed && styles.pressed]}>
-      <Text style={[styles.chipText, selected && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -156,15 +113,7 @@ const useStyles = createThemedStyles((colors) => ({
   heading: { gap: 5, paddingHorizontal: 16 },
   eyebrow: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 1.5 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 28, lineHeight: serifLineHeight(28) },
-  search: { height: 46, marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: 0 },
-  chipScroll: { flexGrow: 0 },
-  chips: { flexDirection: 'row', alignItems: 'stretch', gap: 7, paddingHorizontal: 16 },
-  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  chipActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  chipText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
-  chipTextActive: { color: colors.primary },
-  chipDivider: { width: 1, marginVertical: 4, marginHorizontal: 4, backgroundColor: colors.border },
+  controls: { paddingHorizontal: 16 },
   pressed: { opacity: 0.7 },
   headerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   headerLinkText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },

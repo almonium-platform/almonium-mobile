@@ -151,6 +151,9 @@ export default function BookDetailsScreen() {
   }
 
   const book = query.data;
+  // A member needs a learner in the new reading language. Other editions stay available as companions.
+  const readingEditions = book.languageVariants.filter(variant => guest || variant.language === book.language
+    || profile?.learners.some(learner => learner.active && learner.language === variant.language));
   const pages = Math.max(1, Math.ceil(book.wordCount / 250));
   const spelling = spellingLabel(book.spelling);
   const respelled = spellingNote(book.spelling, book.spellingUpdated);
@@ -172,6 +175,7 @@ export default function BookDetailsScreen() {
         />
         <View style={styles.heroCopy}>
           <Text style={styles.title}>{book.title}</Text>
+          {book.originalTitle && <Text style={styles.meta}>{book.originalTitle}</Text>}
           <Text style={styles.author}>{book.author}</Text>
           <Text style={styles.meta}>{book.publicationYear}</Text>
           {spelling ? <Text style={styles.meta}>{t(spelling)}</Text> : null}
@@ -252,21 +256,20 @@ export default function BookDetailsScreen() {
         ) : (
           <AlignmentRow
             book={book}
-            language={language}
             onOpenParallel={(parallel) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel } })}
           />
         )}
-        {book.languageVariants.length > 1 && (
+        {readingEditions.length > 1 && (
           <>
             <Text style={styles.sectionTitle}>{t('Read it in')}</Text>
             <View style={styles.variants}>
-              {book.languageVariants.map((variant) => (
+              {readingEditions.map((variant) => (
                 <Pressable
                   key={`${variant.id}-${variant.language}`}
                   onPress={() =>
                     router.replace({
                       pathname: '/book/[bookId]',
-                      params: { bookId: String(variant.id), language, ...(variant.editionSlug ? { slug: variant.editionSlug } : {}) },
+                      params: { bookId: String(variant.id), language: variant.language, ...(variant.editionSlug ? { slug: variant.editionSlug } : {}) },
                     })
                   }
                   style={[
@@ -426,10 +429,10 @@ function GuestParallelRow({ book, onOpenParallel, onRequest }: { book: BookDetai
             <Text style={styles.variantText}>{editionLabel(variant)}</Text>
           </Pressable>
         ))}
-        <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={[styles.variant, styles.variantAsk]}>
+        {!companions.some(variant => variant.language === target) && <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={[styles.variant, styles.variantAsk]}>
           <Ionicons name="add" size={14} color={colors.primary} />
           <Text style={styles.variantText}>{t('Request a translation')}</Text>
-        </Pressable>
+        </Pressable>}
       </View>
 
     </>

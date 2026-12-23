@@ -9,6 +9,8 @@ import { Sheet } from '@/components/sheet';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
+import { companionEditions, translationSourceId } from '@/src/reader-editions';
+import { editionName, editionTypeLabel } from '@/src/reader-companion';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
@@ -25,7 +27,7 @@ function monthName(value: string | undefined) {
  * fluent list. No badge, no count, no "3 people want this". The ask is a sheet; at the cap the
  * same sheet lists what the allowance went to, with Withdraw.
  */
-export function AlignmentRow({ book, language, onOpenParallel }: { book: BookDetails; language: string; onOpenParallel(parallel: string): void }) {
+export function AlignmentRow({ book, onOpenParallel }: { book: BookDetails; onOpenParallel(parallel: string): void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -41,8 +43,9 @@ export function AlignmentRow({ book, language, onOpenParallel }: { book: BookDet
       queryClient.invalidateQueries({ queryKey: ['translation-orders'] }),
       queryClient.invalidateQueries({ queryKey: ['translation-quota'] }),
     ]);
+  const sourceId = translationSourceId(book);
   const request = useMutation({
-    mutationFn: (target: string) => api.requestTranslation(book.id, target),
+    mutationFn: (target: string) => api.requestTranslation(sourceId, target),
     onSuccess: async (_, target) => {
       await invalidate();
       setAsking(null);
@@ -56,12 +59,12 @@ export function AlignmentRow({ book, language, onOpenParallel }: { book: BookDet
     onError: (error) => showNotice({ title: t('Could not withdraw'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' }),
   });
 
-  const aligned = book.languageVariants.filter((variant) => variant.language !== book.language);
+  const aligned = companionEditions(book.languageVariants, book.id);
   const fluent = (profile?.fluentLangs ?? []).filter((code) => code !== book.language);
   const readingPair = aligned.find((variant) => fluent.includes(variant.language))?.language ?? aligned[0]?.language;
   const requestable = fluent.filter((code) => !aligned.some((variant) => variant.language === code));
   const asked = (orders.data ?? []).filter((order) => order.status === 'ASKED');
-  const askedHere = (code: string) => asked.find((order) => order.bookId === book.id && order.language === code);
+  const askedHere = (code: string) => asked.find((order) => order.bookId === sourceId && order.language === code);
   const limit = quota.data?.limit ?? profile?.subscription.limits.MAX_TRANSLATION_REQUESTS_PER_MONTH ?? 1;
   const used = quota.data?.used ?? asked.length;
   const remaining = Math.max(0, limit - used);
@@ -76,14 +79,17 @@ export function AlignmentRow({ book, language, onOpenParallel }: { book: BookDet
       <View style={styles.chips}>
         {aligned.map((variant) => {
           const solid = variant.language === readingPair;
+          const label = aligned.some(other => other.id !== variant.id && other.language === variant.language)
+            ? [editionName(variant), editionTypeLabel(variant)].filter(Boolean).join(' · ')
+            : languageName(variant.language);
           return (
             <Pressable
-              key={variant.language}
+              key={variant.id}
               accessibilityRole="button"
-              accessibilityLabel={t('Read with {language}', { language: languageName(variant.language) })}
-              onPress={() => onOpenParallel(variant.language)}
+              accessibilityLabel={t('Read with {language}', { language: label })}
+              onPress={() => onOpenParallel(variant.editionSlug!)}
               style={[styles.chip, solid ? styles.chipSolid : styles.chipOutline]}>
-              <Text style={[styles.chipText, solid && styles.chipTextSolid]}>{languageName(variant.language)}</Text>
+              <Text style={[styles.chipText, solid && styles.chipTextSolid]}>{label}</Text>
             </Pressable>
           );
         })}

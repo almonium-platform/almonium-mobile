@@ -1,4 +1,4 @@
-import type { BookEditionVariant } from './types';
+import type { BookDetails, BookEditionVariant } from './types';
 
 /**
  * The editions a book can be read with (design L): only ones in another language than the primary.
@@ -53,4 +53,9 @@ export function swapReaderParams(
     parallel: primary.editionSlug,
     chapter,
   };
+}
+
+/** A request belongs to the original even when opened from another edition of the work. */
+export function translationSourceId(book: Pick<BookDetails, 'id' | 'originalId' | 'languageVariants'>) {
+  return book.languageVariants.find(variant => variant.editionType === 'original')?.id ?? book.originalId ?? book.id;
 }

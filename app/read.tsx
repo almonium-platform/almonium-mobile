@@ -8,6 +8,8 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from '
 
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { BookCover } from '@/components/book-cover';
+import { LibraryControls } from '@/components/library-controls';
+import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels } from '@/src/shelf';
 import { GuestHeader } from '@/components/guest-header';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
@@ -25,6 +27,7 @@ export default function GuestLibraryScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
+  const [filters, setFilters] = useState(allEditions);
   const [language, setLanguage] = useState<string | null>(null);
   const [lastRead, setLastRead] = useState<GuestLastRead | null>(null);
   const [auth, setAuth] = useState<AuthReason | null>(null);
@@ -42,10 +45,11 @@ export default function GuestLibraryScreen() {
   }, [books.data]);
   const languages = useMemo(() => [...counts.keys()].sort((a, b) => languageName(a).localeCompare(languageName(b))), [counts]);
   const selected = language && counts.has(language) ? language : defaultGuestLanguage(counts, getLocales().map((locale) => locale.languageTag));
-  const rows = useMemo(
-    () => (books.data ?? []).filter((book) => book.language === selected && book.editionSlug !== lastRead?.slug),
-    [books.data, lastRead?.slug, selected],
-  );
+  const editions = useMemo(() => (books.data ?? []).filter(book => book.language === selected), [books.data, selected]);
+  const levels = useMemo(() => presentLevels(libraryEntries(editions)), [editions]);
+  const filtering = Boolean(filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
+  const rows = useMemo(() => filterLibrary(editions, filters)
+    .filter(book => filtering || book.editionSlug !== lastRead?.slug), [editions, filters, filtering, lastRead?.slug]);
 
   function open(book: BookSummary) {
     router.push({ pathname: '/book/[bookId]', params: { bookId: String(book.id), language: book.language, ...(book.editionSlug ? { slug: book.editionSlug } : {}) } });
@@ -57,11 +61,13 @@ export default function GuestLibraryScreen() {
       <GuestHeader onSignIn={() => setAuth({ kind: 'signin' })} onReadFree={() => setAuth({ kind: 'start' })} />
       <FlatList
         data={rows}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         keyExtractor={(book) => book.id}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.top}>
-            {lastRead ? (
+            {lastRead && !filtering ? (
               <>
                 <Pressable
                   accessibilityRole="button"
@@ -90,7 +96,7 @@ export default function GuestLibraryScreen() {
                 {languages.map((code) => {
                   const active = code === selected;
                   return (
-                    <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setLanguage(code)}
+                    <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setLanguage(code); setFilters({ ...filters, level: null }); }}
                       style={[styles.chip, active && styles.chipActive]}>
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>{languageName(code)}</Text>
                     </Pressable>
@@ -98,6 +104,7 @@ export default function GuestLibraryScreen() {
                 })}
               </ScrollView>
             )}
+            {!!languages.length && <LibraryControls filters={filters} levels={levels} onChange={setFilters} />}
           </View>
         }
         renderItem={({ item }) => (
@@ -107,7 +114,7 @@ export default function GuestLibraryScreen() {
               <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
               <Text style={styles.rowAuthor} numberOfLines={1}>{item.author}</Text>
               <View style={styles.rowMeta}>
-                <View style={styles.level}><Text style={styles.levelText}>{item.cefrLevel}</Text></View>
+                {editionLevels([item]).map(edition => <Text key={edition.kind} style={styles.rowNote}>{editionLabel(t, edition)}</Text>)}
                 {item.hasParallelTranslation && <Text style={styles.rowNote}>{t('Parallel text')}</Text>}
               </View>
             </View>
@@ -121,7 +128,12 @@ export default function GuestLibraryScreen() {
               <Text style={styles.status}>{books.error instanceof Error ? books.error.message : t('The library would not open.')}</Text>
               <Button onPress={() => books.refetch()}>{t('Try again')}</Button>
             </View>
-          ) : (
+          ) : filtering ? (
+            <View style={styles.empty}>
+              <Text style={styles.status}>{t('No matching books')}</Text>
+              <Button variant="secondary" onPress={() => setFilters(allEditions)}>{t('Clear filters')}</Button>
+            </View>
+          ) : lastRead && editions.length ? null : (
             <Text style={styles.status}>{t('No published books yet.')}</Text>
           )
         }
@@ -156,9 +168,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   rowCopy: { flex: 1, gap: 5 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
   rowAuthor: { color: colors.muted, fontSize: 13 },
-  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  level: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: colors.chatMine },
-  levelText: { color: colors.white, fontFamily: fonts.sans, fontSize: 10.5 },
+  rowMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 2 },
   rowNote: { color: colors.muted, fontSize: 12 },
   loading: { paddingVertical: 40 },
   empty: { gap: 14, paddingVertical: 24 },
