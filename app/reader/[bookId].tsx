@@ -72,6 +72,7 @@ import { editionCode, editionName, editionTypeLabel, loadCompanionChoice, noComp
 import { chooseCompanion, companionEditions, swapReaderParams } from '@/src/reader-editions';
 import { parallelModeScript, parallelScript } from '@/src/reader-parallel';
 import { glossScript } from '@/src/reader-gloss';
+import { PASSAGE_HIGHLIGHT, passageLookEndScript, passageLookRefreshScript, passageLookScript, passageOf } from '@/src/reader-passage';
 import {
   chapterDiscoveryScript, chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange,
   chapterNumber, displayChapterTitle, parseReaderChapters, positionScript, type ReaderChapter,
@@ -195,6 +196,8 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         .aligned-sentence, .segment, .almonium-companion { background: none; outline: none !important; -webkit-tap-highlight-color: transparent; }
         .almonium-lit { background: ${tint}; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; padding: 1px 0; }
         .almonium-selected { border-bottom: 2px solid ${accent}; }
+        /* The sentence a visit came to look at: the lit tint, painted over a range so the markup is left alone. */
+        ::highlight(${PASSAGE_HIGHLIGHT}) { background-color: ${tint}; color: inherit; }
         .almonium-gloss { border-bottom: 1px dotted ${accent}; cursor: pointer; }
         .almonium-character { border-bottom: 1px solid ${accent}; cursor: pointer; }
         .almonium-gloss:focus, .almonium-character:focus { background: ${tint}; outline: none; }
@@ -226,6 +229,8 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
       \`;
       document.documentElement.style.background = '${background}';
       setTimeout(function () {
+        // A sentence being looked at stays in view; otherwise the page goes back to the kept place.
+        if (window.__almoniumLook) { window.__almoniumLook.show(); return; }
         const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         window.__almoniumScrollReset = true;
         window.scrollTo(0, max * ${Math.max(0, Math.min(100, progress)) / 100});
@@ -262,7 +267,7 @@ export default function ReaderScreen() {
   const { t } = useTranslation();
   const { colors, isDark, ready: themeReady, reduceMotion } = useTheme();
   const styles = useStyles();
-  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string }>();
+  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string; passage?: string }>();
   const bookId = params.bookId;
   const validBookId = isUuid(bookId);
   const { firebaseUser, profile, loading: authLoading } = useAuth();
@@ -278,6 +283,11 @@ export default function ReaderScreen() {
   const wasGuest = useRef(false);
   // A chapter asked for by the book page: jumped to once the headings are known, instead of the kept place.
   const startChapter = useRef<number | null>(/^\d+$/.test(params.chapter ?? '') ? Number(params.chapter) : null);
+  // A sentence asked for with the chapter (a book example in Lookup): the chapter opens on it, tinted. That is a
+  // look, not reading: until the reader scrolls a screen away or goes to another chapter, the place is neither
+  // kept on this phone nor sent to the server, and the end of the book does not finish it.
+  const startPassage = useRef<string | null>(startChapter.current === null ? null : passageOf(params.passage ?? '') || null);
+  const looking = useRef(startPassage.current !== null);
   const queryClient = useQueryClient();
   const webView = useRef<WebView>(null);
   const sync = useMemo(
@@ -633,7 +643,8 @@ export default function ReaderScreen() {
       if (!detail) return [];
       return [{ index: chapter.index, meta: chapterMeta(chapter), description: detail.descriptions.join(' ') }];
     });
-    if (headers.length) webView.current?.injectJavaScript(chapterHeaderScript(headers));
+    // The headers push the text down, so a sentence being looked at is put back in view after them.
+    if (headers.length) webView.current?.injectJavaScript(chapterHeaderScript(headers) + passageLookRefreshScript);
   }, [chapterMeta, chapters, chaptersReady, enrichment]);
 
   // The chapter end for the chapter being read, once its words have answered one way or the other.
@@ -679,19 +690,28 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
           setChapters(found);
           setChaptersReady(true);
           const wanted = startChapter.current;
-          if (wanted !== null) {
-            startChapter.current = null;
-            const target = found.find(chapter => chapter.anchor === `chapter-${wanted}`);
-            // After the kept-place scroll the page performs on load, so the jump is the last word.
-            if (target) setTimeout(() => webView.current?.injectJavaScript(chapterJumpScript(target.index)), 450);
-          }
+          const passage = startPassage.current;
+          startChapter.current = null;
+          startPassage.current = null;
+          const target = wanted === null ? undefined : found.find(chapter => chapter.anchor === `chapter-${wanted}`);
+          // A page loaded again, or a text without the chapter, opens at the kept place and is read as on any visit.
+          if (!target || passage === null) looking.current = false;
+          // After the kept-place scroll the page performs on load, so the jump is the last word.
+          if (target) setTimeout(() => webView.current?.injectJavaScript(
+            passage === null ? chapterJumpScript(target.index) : passageLookScript(target.index, passage)), 450);
+          return;
+        }
+        if (payload.type === 'look-ended') {
+          // The reader moved on from the sentence themselves: from here the place is kept as on any visit.
+          looking.current = false;
+          if (typeof payload.percentage === 'number') keepPlace(payload.percentage);
           return;
         }
         if (payload.type === 'position') {
@@ -746,6 +766,13 @@ export default function ReaderScreen() {
     const percentage = Number(message);
     if (!Number.isFinite(percentage) || (!sync && !guest)) return;
     activity.tick();
+    // A look at a sentence is not reading: where the page stands is not the reader's place.
+    if (!looking.current) keepPlace(percentage);
+  }
+
+  /** The page's place becomes the reader's: shown, kept on the phone and, for an account, sent to the server. */
+  function keepPlace(percentage: number) {
+    if (!Number.isFinite(percentage) || (!sync && !guest)) return;
     const next = Math.max(0, Math.min(100, Math.round(percentage)));
     trackBookProgress(String(bookId), progressRef.current, next);
     progressRef.current = next;
@@ -775,7 +802,8 @@ export default function ReaderScreen() {
   }
 
   function jumpTo(chapter: ReaderChapter) {
-    webView.current?.injectJavaScript(chapterJumpScript(chapter.index));
+    // Going to a chapter ends a look at a sentence; the place is kept from the chapter gone to.
+    webView.current?.injectJavaScript(chapterJumpScript(chapter.index) + passageLookEndScript);
     showChrome(true);
     setContentsVisible(false);
   }
