@@ -7,7 +7,7 @@ import type { BookDetails, BookEditionVariant } from './types';
  */
 export function companionEditions(variants: BookEditionVariant[], primaryId: string) {
   const language = variants.find(variant => variant.id === primaryId)?.language;
-  return variants.filter(variant => variant.id !== primaryId && Boolean(variant.editionSlug)
+  return variants.filter(variant => variant.id !== primaryId && variant.aligned === true && Boolean(variant.editionSlug)
     && (!language || variant.language !== language));
 }
 

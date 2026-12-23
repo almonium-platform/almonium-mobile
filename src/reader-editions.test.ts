@@ -5,7 +5,7 @@ import type { BookEditionVariant } from './types';
 
 const original: BookEditionVariant = {id: 'one', editionSlug: 'original', language: 'EN', cefrLevel: 'C1', editionType: 'original'};
 const adapted: BookEditionVariant = {id: 'two', editionSlug: 'b2', language: 'EN', cefrLevel: 'B2', editionType: 'adaptation'};
-const ukrainian: BookEditionVariant = {id: 'three', editionSlug: 'uk', language: 'UK', cefrLevel: 'C1', editionType: 'machine_translation'};
+const ukrainian: BookEditionVariant = {id: 'three', aligned: true, editionSlug: 'uk', language: 'UK', cefrLevel: 'C1', editionType: 'machine_translation'};
 
 describe('edition-addressed reading', () => {
   it('distinguishes original-derived translations from ones made for the adaptation', () => {
@@ -23,6 +23,14 @@ describe('edition-addressed reading', () => {
     expect(chooseCompanion([original, adapted, ukrainian], 'two', 'original', ['UK'])).toEqual(ukrainian);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', undefined, ['UK'])).toEqual(ukrainian);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', undefined, [])).toBeUndefined();
+  });
+  it('skips an unaligned translation even when it is the remembered choice or the fluent default', () => {
+    const human = { ...ukrainian, id: 'human', editionSlug: 'fr-human', language: 'FR', aligned: false };
+    const variants = [original, human, ukrainian];
+    expect(companionEditions(variants, original.id)).toEqual([ukrainian]);
+    expect(chooseCompanion(variants, original.id, human.editionSlug, ['FR'])).toBeUndefined();
+    expect(chooseCompanion(variants, original.id, 'FR', ['FR'])).toBeUndefined();
+    expect(chooseCompanion(variants, original.id, undefined, ['FR', 'UK'])).toBe(ukrainian);
   });
   it('keeps downloaded-only metadata readable without inventing a companion slug', () => {
     expect(companionEditions([{id: 'one', language: 'EN'}], 'one')).toEqual([]);

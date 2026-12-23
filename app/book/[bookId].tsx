@@ -420,6 +420,8 @@ function GuestParallelRow({ book, onOpenParallel, onRequest }: { book: BookDetai
   const companions = companionEditions(book.languageVariants, book.id);
   // The ask names a language: the phone's, unless the book is already in it.
   const target = getLocales().map((locale) => locale.languageCode?.toUpperCase() ?? '').find((code) => code && code !== book.language) ?? (book.language === 'EN' ? 'UK' : 'EN');
+  const canRequest = !book.languageVariants.some(variant => variant.language === target);
+  if (!companions.length && !canRequest) return null;
   return (
     <>
       <Text style={styles.sectionTitle}>{t('Parallel text')}</Text>
@@ -429,7 +431,7 @@ function GuestParallelRow({ book, onOpenParallel, onRequest }: { book: BookDetai
             <Text style={styles.variantText}>{editionLabel(variant)}</Text>
           </Pressable>
         ))}
-        {!companions.some(variant => variant.language === target) && <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={[styles.variant, styles.variantAsk]}>
+        {canRequest && <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={[styles.variant, styles.variantAsk]}>
           <Ionicons name="add" size={14} color={colors.primary} />
           <Text style={styles.variantText}>{t('Request a translation')}</Text>
         </Pressable>}

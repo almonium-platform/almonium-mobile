@@ -107,6 +107,8 @@ export interface VocabularyProfile {
 }
 
 export interface BookEditionVariant {
+  /** Relative to the primary edition returned with these variants. */
+  aligned?: boolean;
   id: string;
   language: string;
   editionSlug?: string;

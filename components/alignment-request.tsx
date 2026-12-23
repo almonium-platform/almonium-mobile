@@ -62,7 +62,7 @@ export function AlignmentRow({ book, onOpenParallel }: { book: BookDetails; onOp
   const aligned = companionEditions(book.languageVariants, book.id);
   const fluent = (profile?.fluentLangs ?? []).filter((code) => code !== book.language);
   const readingPair = aligned.find((variant) => fluent.includes(variant.language))?.language ?? aligned[0]?.language;
-  const requestable = fluent.filter((code) => !aligned.some((variant) => variant.language === code));
+  const requestable = fluent.filter((code) => !book.languageVariants.some((variant) => variant.language === code));
   const asked = (orders.data ?? []).filter((order) => order.status === 'ASKED');
   const askedHere = (code: string) => asked.find((order) => order.bookId === sourceId && order.language === code);
   const limit = quota.data?.limit ?? profile?.subscription.limits.MAX_TRANSLATION_REQUESTS_PER_MONTH ?? 1;
