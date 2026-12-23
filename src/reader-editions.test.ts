@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, isOtherEditionTranslation, parallelEditionPath } from './reader-editions';
+import { chooseCompanion, companionEditions, editionLabel, isOtherEditionTranslation, parallelEditionPath, swapReaderParams } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -47,5 +47,24 @@ describe('companion identity across adaptation levels', () => {
     expect(editionLabel(primary)).toBe(`EN · ${level} · adaptation`);
     expect(isOtherEditionTranslation(inherited, primary)).toBe(true);
     expect(isOtherEditionTranslation(direct, primary)).toBe(false);
+  });
+});
+
+describe('reading the companion as the main edition', () => {
+  const translated = {...ukrainian, sourceEditionSlug: original.editionSlug};
+
+  it('moves the reader and its progress to the translation while keeping the original beside it', () => {
+    expect(swapReaderParams(original, translated, 'chapter-11')).toEqual({
+      bookId: translated.id, slug: 'uk', language: 'UK', parallel: 'original', chapter: '11',
+    });
+    expect(swapReaderParams(translated, original, 'chapter-0')?.chapter).toBe('0');
+  });
+
+  it('keeps the exact companion between sibling translations and avoids guessing unlinked chapters', () => {
+    const other = {...translated, id: 'four', language: 'ES', editionSlug: 'es'};
+    expect(swapReaderParams(translated, other, 'chapter-5')?.parallel).toBe('uk');
+    expect(swapReaderParams(original, ukrainian, 'chapter-5')).toBeUndefined();
+    expect(swapReaderParams(original, translated, 'preface')).toBeUndefined();
+    expect(swapReaderParams(original, adapted, 'chapter-2')).toBeUndefined();
   });
 });

@@ -36,3 +36,21 @@ export function editionLabel(variant: BookEditionVariant, primary?: BookEditionV
 export function parallelEditionPath(primarySlug: string, companionSlug: string) {
   return `/public/books/${encodeURIComponent(primarySlug)}/parallel-edition/${encodeURIComponent(companionSlug)}`;
 }
+
+/** A chapter number travels only between editions that share a source's block tree. */
+export function swapReaderParams(
+  primary: BookEditionVariant | undefined,
+  companion: BookEditionVariant | undefined,
+  anchor: string | undefined,
+) {
+  const chapter = /^chapter-(\d+)$/.exec(anchor ?? '')?.[1];
+  if (!primary?.editionSlug || !companion?.editionSlug || !chapter || primary.language === companion.language) return;
+  if ((primary.sourceEditionSlug ?? primary.editionSlug) !== (companion.sourceEditionSlug ?? companion.editionSlug)) return;
+  return {
+    bookId: companion.id,
+    slug: companion.editionSlug,
+    language: companion.language,
+    parallel: primary.editionSlug,
+    chapter,
+  };
+}

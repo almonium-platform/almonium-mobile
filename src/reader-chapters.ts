@@ -121,9 +121,12 @@ export const positionScript = `
       ticking = false;
       var y = window.scrollY;
       var nodes = window.__almoniumChapters || [];
-      var chapter = -1;
+      // A jump aligns the heading to its scroll margin below the floating reader controls.
+      var margin = nodes.length ? parseFloat(window.getComputedStyle(nodes[0]).scrollMarginTop) : 0;
+      var line = Math.max(140, (margin || 0) + 1);
+      var chapter = nodes.length && nodes[0].id === 'chapter-0' ? 0 : -1;
       for (var i = 0; i < nodes.length; i++) {
-        if (nodes[i].getBoundingClientRect().top <= 140) chapter = i; else break;
+        if (nodes[i].getBoundingClientRect().top <= line) chapter = i; else break;
       }
       var shown = lastShown;
       if (window.__almoniumScrollReset) { window.__almoniumScrollReset = false; anchorY = y; shown = true; }

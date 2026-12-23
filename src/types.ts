@@ -221,6 +221,9 @@ export interface CardDraft {
   partOfSpeech?: string;
   selectedSense?: string;
   senseKey?: string;
+  sourceBookId?: string;
+  sourceBookTitle?: string;
+  sourceChapter?: number;
   sourceContext?: string;
   learningIntents?: LearningIntent[];
 }

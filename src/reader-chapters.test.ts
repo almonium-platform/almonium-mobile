@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange, chapterNumber, displayChapterTitle,
-  parseChapterEnrichments, parseReaderChapters,
+  parseChapterEnrichments, parseReaderChapters, positionScript,
 } from './reader-chapters';
 
 describe('reader chapter navigation', () => {
@@ -39,6 +39,19 @@ describe('reader chapter navigation', () => {
     expect(chapterJumpScript(Number.NaN)).toBe('true;');
     expect(chapterJumpScript(-1)).toBe('true;');
     expect(chapterJumpScript(2)).toContain('[2]');
+  });
+  it('recognizes a chapter aligned below a tall toolbar after a language switch', () => {
+    const positions: number[] = [];
+    const page = {
+      scrollY: 800,
+      __almoniumChapters: [-600, 165.4, 1200].map(top => ({ getBoundingClientRect: () => ({ top }) })),
+      getComputedStyle: () => ({ scrollMarginTop: '165px' }),
+      addEventListener: () => {},
+      ReactNativeWebView: { postMessage: (message: string) => positions.push(JSON.parse(message).chapter) },
+    };
+    const run = (callback: () => void) => callback();
+    new Function('window', 'document', 'setTimeout', 'requestAnimationFrame', positionScript)(page, page, run, run);
+    expect(positions).toEqual([1]);
   });
 });
 

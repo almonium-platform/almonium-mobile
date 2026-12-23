@@ -68,7 +68,7 @@ import type { Bookshelf } from '@/src/types';
 import { useLearningActivity } from '@/src/use-activity';
 import { isUuid } from '@/src/uuid';
 import { editionCode, editionName, editionTypeLabel, loadCompanionChoice, noCompanion, saveCompanionChoice } from '@/src/reader-companion';
-import { chooseCompanion, companionEditions } from '@/src/reader-editions';
+import { chooseCompanion, companionEditions, swapReaderParams } from '@/src/reader-editions';
 import { parallelModeScript, parallelScript } from '@/src/reader-parallel';
 import { glossScript } from '@/src/reader-gloss';
 import {
@@ -240,6 +240,7 @@ function layoutScript(top: number, bottom: number) {
   const below = Math.max(0, Math.round(bottom));
   return `
     (function () {
+      if (!document.head) return;
       let style = document.getElementById('almonium-reader-layout');
       if (!style) { style = document.createElement('style'); style.id = 'almonium-reader-layout'; }
       style.textContent = 'body { padding-top: ${above + 20}px !important; padding-bottom: ${below + 48}px !important; } .chapter-title, h1, h2 { scroll-margin-top: ${above + 12}px; }';
@@ -334,7 +335,7 @@ export default function ReaderScreen() {
     queryFn: async () => {
       if (guest) {
         const book = await api.publicBook(slug!);
-        return { progressPercentage: await readGuestProgress(slug!), language: book.language, languageVariants: book.languageVariants };
+        return { title: book.title, progressPercentage: await readGuestProgress(slug!), language: book.language, languageVariants: book.languageVariants };
       }
       try {
         return await api.bookInfo(bookId);
@@ -398,6 +399,10 @@ export default function ReaderScreen() {
   const parallelLanguage = companion?.language;
   const parallelActive = settings.parallel !== 'off' && Boolean(companion?.editionSlug && primarySlug);
   const parallelMode = parallelModes.find(mode => mode.value === settings.parallel);
+  const canStudyCompanion = guest || profile?.learners.some(learner => learner.active && learner.language === companion?.language);
+  const swapParams = parallelActive && canStudyCompanion
+    ? swapReaderParams(primaryEdition, companion, readingChapter?.anchor)
+    : undefined;
   const parallelQuery = useQuery({
     queryKey: ['book-parallel-edition', primarySlug, companion?.editionSlug],
     queryFn: () => api.publicParallelEditionText(primarySlug!, companion!.editionSlug!),
@@ -603,7 +608,15 @@ export default function ReaderScreen() {
     Animated.timing(chromeShown, { toValue: shown ? 1 : 0, duration: reduceMotion ? 0 : 200, useNativeDriver: true }).start();
   }, [chromeShown, reduceMotion]);
 
-  const bookTitle = params.title || shelfBook?.title || t('This book');
+  // A switch from the reader bypasses the book page that usually supplies the title.
+  const editionQuery = useQuery({
+    queryKey: ['public-book', slug],
+    queryFn: () => api.publicBook(slug!),
+    enabled: Boolean(slug && !guest && !authLoading && !params.title && !shelfBook),
+  });
+  const guestTitle = infoQuery.data && 'title' in infoQuery.data ? infoQuery.data.title : undefined;
+  const editionTitle = params.title || shelfBook?.title || guestTitle || editionQuery.data?.title;
+  const bookTitle = editionTitle || t('This book');
   const enrichment = chaptersQuery.data;
   const chapterMeta = useCallback((chapter: ReaderChapter) => {
     const detail = chapterEnrichment(chapter, enrichment);
@@ -739,7 +752,8 @@ export default function ReaderScreen() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     if (sync) {
       // The place rides with the percentage, so the shelf can say "12% · chapter 3 of 24".
-      void sync.record(next, readingChapter ? { chapter: chapterNumber(readingChapter) } : null);
+      const chapter = readingChapter ? chapterNumber(readingChapter) : 0;
+      void sync.record(next, chapter > 0 ? { chapter } : null);
       saveTimer.current = setTimeout(() => void flush(), 1500);
     } else if (slug) {
       saveTimer.current = setTimeout(() => {
@@ -770,6 +784,13 @@ export default function ReaderScreen() {
     setCompanionChoice(choice);
     void saveCompanionChoice(bookId, choice);
     if (choice !== noCompanion && settings.parallel === 'off') update({ parallel: 'on-demand' });
+  }
+
+  function swapEditions() {
+    if (!swapParams) return;
+    if (guest && slug) void writeGuestProgress(slug, progressRef.current);
+    setCompanionVisible(false);
+    router.replace({ pathname: '/reader/[bookId]', params: swapParams });
   }
 
   function askAccount(reason: AuthReason, then?: () => void) {
@@ -817,7 +838,12 @@ export default function ReaderScreen() {
     draft.partOfSpeech = sense.partOfSpeech || undefined;
     draft.senseKey = sense.key ?? undefined;
     draft.selectedSense = `${sense.index}: ${meanings.join(', ')}`;
-    draft.sourceContext = lookup.sourceContext || undefined;
+    draft.sourceContext = lookup.sourceContext || selection?.context || undefined;
+    if (lookup.language === sourceLanguage && primarySlug) {
+      draft.sourceBookId = bookId;
+      draft.sourceBookTitle = editionTitle;
+      draft.sourceChapter = selection?.source?.chapter ?? readingSequence;
+    }
     draft.learningIntents = produceSelected ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];
     setSavingWord(true);
     setWordSaveError('');
@@ -1074,7 +1100,7 @@ export default function ReaderScreen() {
                   <>
                     <View style={styles.readerTitleCopy}>
                       <Text numberOfLines={1} style={[styles.readerTitle, night && styles.nightText]}>
-                        {params.title || shelfBook?.title || t('Reader')}
+                        {bookTitle}
                       </Text>
                       <Text numberOfLines={1} style={styles.readerMeta}>
                         {readingChapter ? `${displayChapterTitle(readingChapter.title)} · ` : ''}
@@ -1394,6 +1420,11 @@ export default function ReaderScreen() {
         </View>
         <View style={styles.hairline} />
         <View style={styles.rows}>
+          {swapParams && !parallelQuery.isError && parallelQuery.data ? (
+            <Button variant="secondary" onPress={swapEditions}>
+              {t('Read in {language}', { language: languageName(swapParams.language) })}
+            </Button>
+          ) : null}
           {companions.map(edition => {
             const selected = parallelActive && companion?.id === edition.id;
             return (
@@ -1422,7 +1453,7 @@ export default function ReaderScreen() {
           <View style={styles.certificateInner}>
             <BrandMark size={44} />
             <Text style={styles.certificateEyebrow}>{t('READ TO THE END')}</Text>
-            <Text style={styles.certificateTitle}>{params.title || shelfBook?.title || t('This book')}</Text>
+            <Text style={styles.certificateTitle}>{bookTitle}</Text>
             <Text style={styles.certificateMeta}>
               {shelfBook?.author ? `${shelfBook.author} · ` : ''}
               {profile?.username ? t('{language} · read by @{username}', { language: languageName(sourceLanguage), username: profile.username }) : languageName(sourceLanguage)}
@@ -1450,7 +1481,7 @@ export default function ReaderScreen() {
           onPress={() =>
             void Share.share({
               message: t('I read {title} to the end in {language} on Almonium.', {
-                title: params.title || shelfBook?.title || t('a book'),
+                title: bookTitle,
                 language: languageName(sourceLanguage),
               }),
             }).catch(() => undefined)
