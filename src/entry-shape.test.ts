@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseDiscoverLookup, type DiscoverForm } from './discover';
-import { readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, senseMarks, type Translate } from './entry-shape';
+import { readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, relationLabel, senseMarks, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
 const t: Translate = (key: string, values: Record<string, string | number> = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
@@ -80,6 +80,15 @@ describe('entry shape', () => {
       .toBe('past participle, American, in the passive');
     expect(formLabel(form({Number: 'Plur'}, {ipa: {'fr-FR': '/ˈø/'}}), t)).toBe('/ˈø/, plural');
     expect(formLabel(form({}), t)).toBe('');
+  });
+
+  it('says which form of another word a word is', () => {
+    const formOf = (features: Record<string, string> | null) =>
+      relationLabel({ type: 'form_of', lemma: 'x', partOfSpeech: 'PRON', senses: [], features }, t);
+    expect(formOf({ Case: 'Acc', Number: 'Plur', Person: '3' })).toBe('3rd person accusative plural form of');
+    expect(formOf({ Gender: 'Masc,Fem', Number: 'Sing', PronType: 'Prs' })).toBe('masculine / feminine singular form of');
+    expect(formOf({ PronType: 'Prs' })).toBe('form of');
+    expect(formOf(null)).toBe('form of');
   });
 
   it('heads a word by the lexicon’s tag in words and lets a provider’s own word through', () => {

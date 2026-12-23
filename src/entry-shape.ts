@@ -1,5 +1,5 @@
 import {scriptName, writtenForm} from './entry-details';
-import type { DiscoverPronunciation, DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverSense } from './discover';
+import type { DiscoverPronunciation, DiscoverForm, DiscoverGrammar, DiscoverLabels, DiscoverLexeme, DiscoverRegion, DiscoverRelation, DiscoverSense } from './discover';
 import { msg, type Translate } from './i18n';
 import { languageVarieties } from './language-varieties';
 import { countryName } from './rights-report';
@@ -127,6 +127,7 @@ const RELATIONS: Record<string, string> = {
   adverb_of: msg('adverb of'),
   aspect_partner: msg('aspect partner'),
   confusable: msg('not to be confused with'),
+  form_of: msg('form of'),
 };
 
 /** Universal part-of-speech tags as the sheet heads its words; a provider's own word ("noun") passes through. */
@@ -267,6 +268,17 @@ export function formLabel(form: DiscoverForm, t: Translate, language = ''): stri
   return [...readings, words.join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
 }
 
+/**
+ * A relation as the sheet says it, before the word it points at: "from", "diminutive of"; one that says which form
+ * of that word this is says it as a form is said: "3rd person accusative plural form of".
+ */
+export function relationLabel(relation: DiscoverRelation, t: Translate, language = ''): string {
+  const features = relation.type === 'form_of' && relation.features
+    ? formLabel({ form: relation.lemma, features: relation.features, varieties: [], senses: [], reading: null, note: null }, t, language)
+    : '';
+  return features ? t('{features} form of', { features }) : named(RELATIONS, relation.type, t);
+}
+
 /** What the sheet prints under a word's part of speech. */
 export interface LexemeFacts {
   structure?: string[];
@@ -292,7 +304,7 @@ export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Transla
     relations: lexeme.relations.map((relation) => ({
       ...(relation.why && {why: relation.why}),
       ...(relation.targetLexemeId ? {targetLexemeId: relation.targetLexemeId} : {}),
-      label: named(RELATIONS, relation.type, t),
+      label: relationLabel(relation, t, language),
       lemma: relation.lemma,
       partOfSpeech: partOfSpeechLabel(relation.partOfSpeech, t),
       senses: relation.senses,

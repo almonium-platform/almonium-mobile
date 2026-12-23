@@ -101,6 +101,8 @@ export interface DiscoverRelation {
   lemma: string;
   partOfSpeech: string | null;
   senses: number[];
+  /** On a form_of relation, which form of the lemma this word is, in a form's own features: {Case: "Acc", Number: "Plur"}. */
+  features: Record<string, string> | null;
 }
 
 /** One word behind the sheet's senses: a lemma in one part of speech, with what holds for all its senses. */
@@ -299,7 +301,8 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
       const relation = record(item);
       const target = relation && text(relation.lemma);
       const type = relation && text(relation.type);
-      return target && type ? [{ ...(text(relation.targetLexemeId) ? {targetLexemeId: relation.targetLexemeId as string} : {}), type, ...(typeof relation.why === 'string' && {why: relation.why}), lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses) }] : [];
+      const features = relation && record(relation.features);
+      return target && type ? [{ ...(text(relation.targetLexemeId) ? {targetLexemeId: relation.targetLexemeId as string} : {}), type, ...(typeof relation.why === 'string' && {why: relation.why}), lemma: target, partOfSpeech: text(relation.partOfSpeech), senses: numbers(relation.senses), features: features ? Object.fromEntries(Object.entries(features).map(([name, feature]) => [name, String(feature)])) : null }] : [];
     }),
   };
 }
