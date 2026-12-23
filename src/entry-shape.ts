@@ -172,6 +172,15 @@ const FEATURES: Record<string, Record<string, string>> = {
     Ins: msg('instrumental'), Loc: msg('locative'), Par: msg('partitive'), Voc: msg('vocative'),
   },
   Gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter') },
+  Animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
+  Definite: { Def: msg('definite'), Ind: msg('indefinite'), Cons: msg('construct state'), Spec: msg('specific') },
+  NumType: { Card: msg('cardinal'), Ord: msg('ordinal'), Frac: msg('fractional'), Mult: msg('multiplicative') },
+  Poss: { Yes: msg('possessive') },
+  PronType: {
+    Prs: msg('personal'), Dem: msg('demonstrative'), Int: msg('interrogative'), Rel: msg('relative'),
+    Ind: msg('indefinite'), Tot: msg('universal'), Neg: msg('negative'), Art: msg('article'),
+  },
+  Reflex: { Yes: msg('reflexive') },
   Degree: { Cmp: msg('comparative'), Sup: msg('superlative') },
   Mood: { Ind: msg('indicative'), Sub: msg('subjunctive'), Imp: msg('imperative'), Cnd: msg('conditional') },
   Tense: { Past: msg('past'), Pres: msg('present'), Fut: msg('future'), Imp: msg('imperfect'), Pqp: msg('pluperfect') },
@@ -180,7 +189,8 @@ const FEATURES: Record<string, Record<string, string>> = {
 };
 
 /** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
-const FEATURE_ORDER = ['Person', 'Gender', 'Case', 'Number', 'Degree', 'Mood', 'Tense', 'Polite'];
+const FEATURE_ORDER = ['Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
+  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex'];
 
 const RELATIONS: Record<string, string> = {
   derived_from: msg('from'),
@@ -352,11 +362,22 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
 }
 
 /** What a form is: "plural", "past participle", "3rd person singular present"; empty when its features say nothing. */
-export function formLabel(form: DiscoverForm, t: Translate, language = ''): string {
+export function formLabel(form: DiscoverForm, t: Translate, language = '', partOfSpeech?: string | null): string {
   const { features } = form;
-  const words = FEATURE_ORDER.filter((name) => features[name])
-    .map((name) => features[name].split(',').map((value) =>
-      language === 'RU' && name === 'Case' && value === 'Loc' ? t('second locative') : named(FEATURES[name], value, t)).join(' / '));
+  // Prs also covers possessives and reflexives. Prefer the more specific label when available.
+  const specific = features['Poss'] === 'Yes' || features['Reflex'] === 'Yes';
+  const words = FEATURE_ORDER.filter(name => features[name] && !(name === 'PronType' && features[name] === 'Prs' && specific))
+    .map(name => features[name].split(',').map(value => {
+      if (language === 'RU' && name === 'Case' && value === 'Loc') {
+        return partOfSpeech && !NOUNS.has(partOfSpeech) ? t('prepositional') : t('second locative');
+      }
+      if (partOfSpeech === 'PRON') {
+        if (name === 'PronType' && value === 'Prs') return t('personal pronoun');
+        if (name === 'Reflex' && value === 'Yes') return t('reflexive pronoun');
+        if (name === 'Poss' && value === 'Yes') return t('possessive pronoun');
+      }
+      return named(FEATURES[name], value, t);
+    }).join(' / '));
   const verbForms = (features.VerbForm ?? '').split(',');
   if (verbForms.includes('Part')) {
     const participle = features.Tense === 'Past' ? t('past participle') : features.Tense === 'Pres' ? t('present participle') : t('participle');
@@ -369,7 +390,7 @@ export function formLabel(form: DiscoverForm, t: Translate, language = ''): stri
   else if (verbForms.includes('Ger')) words.push(t('gerund'));
   const sounds = Object.entries(form.ipa ?? {});
   const readings = sounds.map(([tag, ipa]) => sounds.length === 1 ? ipa : varietyName(tag, t) + ' ' + ipa);
-  return [...readings, words.join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
+  return [...readings, [...new Set(words)].join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
 }
 
 /**
@@ -378,7 +399,7 @@ export function formLabel(form: DiscoverForm, t: Translate, language = ''): stri
  */
 export function relationLabel(relation: DiscoverRelation, t: Translate, language = ''): string {
   const features = relation.type === 'form_of' && relation.features
-    ? formLabel({ form: relation.lemma, features: relation.features, varieties: [], senses: [], reading: null, note: null }, t, language)
+    ? formLabel({ form: relation.lemma, features: relation.features, varieties: [], senses: [], reading: null, note: null }, t, language, relation.partOfSpeech)
     : '';
   return features ? t('{features} form of', { features }) : named(RELATIONS, relation.type, t);
 }
@@ -422,7 +443,7 @@ export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Transla
       ].filter(Boolean).join(', '),
       senses: spelling.frequency ? spelledIn(spelling.text, lexeme.index, senses) : [],
     })),
-    forms: lexeme.forms.map((form) => ({ form: writtenForm(form.form, form.reading, form.notation), label: formLabel(form, t, language), senses: form.senses })),
+    forms: lexeme.forms.map((form) => ({ form: writtenForm(form.form, form.reading, form.notation), label: formLabel(form, t, language, lexeme.partOfSpeech), senses: form.senses })),
     relations: lexeme.relations.map((relation) => ({
       ...(relation.why && {why: relation.why}),
       ...(relation.targetLexemeId ? {targetLexemeId: relation.targetLexemeId} : {}),
@@ -455,9 +476,10 @@ export function senseFacts(sense: DiscoverSense, language: string, t: Translate)
 export function readingLabel(reading: DiscoverPronunciation, lexemes: DiscoverLexeme[] = [], t: Translate): string {
   if (!reading.form || !reading.variety) return reading.form ?? '';
   const variety = reading.variety;
-  const labels = new Set(lexemes.flatMap(word => word.forms)
+  const language = variety.split('-')[0].toUpperCase();
+  const labels = new Set(lexemes.flatMap(word => word.forms
     .filter(form => form.form === reading.form && form.ipa?.[variety] === reading.ipa)
-    .map(form => formLabel({...form, ipa: undefined, varieties: [], note: null}, t)));
+    .map(form => formLabel({...form, ipa: undefined, varieties: [], note: null}, t, language, word.partOfSpeech))));
   const label = labels.size === 1 ? [...labels][0] : '';
   return label ? reading.form + ' · ' + label : reading.form;
 }
