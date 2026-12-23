@@ -37,7 +37,7 @@ const DOMAINS: Record<string, string> = {
   zoology: msg('zoology'),
 };
 
-/** A grammar value in words, by key; a value under `mainly` is said with "usually" in front. */
+/** A grammar value in words, by key; a value under `mainly` is said with "usually" in front, one under `often` with "often". */
 const GRAMMAR: Record<string, Record<string, string>> = {
   countability: { Count: msg('countable'), Mass: msg('uncountable'), Both: msg('countable or uncountable') },
   valency: {
@@ -65,6 +65,62 @@ const MAINLY: Record<string, Record<string, string>> = {
   position: { Attr: msg('usually before a noun'), Pred: msg('usually not before a noun') },
 };
 
+/** The same values where they hold for many uses, but not for most. */
+const OFTEN: Record<string, Record<string, string>> = {
+  countability: { Count: msg('often countable'), Mass: msg('often uncountable') },
+  valency: { Tr: msg('often transitive'), Intr: msg('often intransitive') },
+  number: { Sing: msg('often singular'), Plur: msg('often plural') },
+  position: { Attr: msg('often before a noun'), Pred: msg('often not before a noun') },
+};
+
+/** A value said three ways: where it holds without exception, under `mainly`, under `often`. */
+type Levelled = [string, string, string];
+
+/** `Attr` on a noun: "barroom" stands before another noun ("a barroom brawl"). An adjective keeps the words above. */
+const BEFORE_ANOTHER_NOUN: Levelled = [msg('used before another noun'), msg('usually before another noun'), msg('often before another noun')];
+
+/**
+ * How a noun stands with an article (the Hague, a must, Malta), the number of the verb it takes (the news is, the
+ * police are, the team is or are), and the side of its noun a modifier stands on (French "petit" before, "à
+ * retardement" after).
+ */
+const LEVELLED: Record<string, Record<string, Levelled>> = {
+  article: {
+    Def: [msg('with the definite article'), msg('usually with the definite article'), msg('often with the definite article')],
+    Ind: [msg('with the indefinite article'), msg('usually with the indefinite article'), msg('often with the indefinite article')],
+    No: [msg('without an article'), msg('usually without an article'), msg('often without an article')],
+  },
+  agreement: {
+    Sing: [msg('takes a singular verb'), msg('usually takes a singular verb'), msg('often takes a singular verb')],
+    Plur: [msg('takes a plural verb'), msg('usually takes a plural verb'), msg('often takes a plural verb')],
+    Both: [
+      msg('takes a singular or plural verb'), msg('usually takes a singular or plural verb'),
+      msg('often takes a singular or plural verb'),
+    ],
+  },
+  placement: {
+    Pre: [msg('before the noun'), msg('usually before the noun'), msg('often before the noun')],
+    Post: [msg('after the noun'), msg('usually after the noun'), msg('often after the noun')],
+  },
+};
+
+/**
+ * The form or the kind of sentence a word is met in, by the features an item of `used_in` carries, written the way
+ * Universal Dependencies writes them: names in order, joined with "|".
+ */
+const USED_IN: Record<string, string> = {
+  'Voice=Pass': msg('in the passive'),
+  'Polarity=Neg': msg('in negative sentences'),
+  'Mood=Int': msg('in questions'),
+  'Mood=Imp': msg('as an order'),
+  'Person=3': msg('in the third person'),
+  'Number=Sing|Person=3': msg('in the third person singular'),
+  'Number=Plur|Person=3': msg('in the third person plural'),
+  'VerbForm=Part': msg('as a participle'),
+  'VerbForm=Inf': msg('in the infinitive'),
+  'Aspect=Prog': msg('in the progressive'),
+};
+
 /** A grammar key that is true or false, in words: [when true, when false]; an empty word says nothing. */
 const FLAGS: Record<string, [string, string]> = {
   irregular: [msg('irregular'), ''],
@@ -73,6 +129,11 @@ const FLAGS: Record<string, [string, string]> = {
   invariable: [msg('never changes its form'), ''],
   comparable: ['', msg('not comparable')],
   suru: [msg('makes a verb with する'), ''],
+};
+
+/** The flags that have words of their own under `often`. */
+const OFTEN_FLAGS: Record<string, [string, string]> = {
+  comparable: ['', msg('often not comparable')],
 };
 
 /**
@@ -200,12 +261,29 @@ export function senseMarks(labels: DiscoverLabels, regions: DiscoverRegion[], t:
 }
 
 /**
+ * "in negative sentences or in questions": the items of `used_in` as alternatives. An item this build has no words
+ * for is left out, and nothing is said when none is left.
+ */
+function usedIn(items: unknown, t: Translate): string {
+  if (!Array.isArray(items)) return '';
+  const phrases = (items as unknown[]).map((item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? USED_IN[Object.entries(item as Record<string, unknown>).map(([name, value]) => `${name}=${String(value)}`).sort().join('|')]
+    : undefined).filter((phrase): phrase is string => !!phrase);
+  return [...new Set(phrases)].reduce((said, phrase) => said ? t('{said} or {phrase}', { said, phrase: t(phrase) }) : t(phrase), '');
+}
+
+/**
  * Grammar in words, in the order a dictionary gives it. `language` is the entry's code in capitals: it picks the
- * auxiliary's own word, and for German the article in place of the gender's name. `partOfSpeech` is the word's,
- * where the grammar is a word's own: it tells an adjective's one form for both genders from a noun's common gender.
+ * auxiliary's own word, and for German the article in place of the gender's name. `partOfSpeech` is the word's: it
+ * tells an adjective's one form for both genders from a noun's common gender, and a noun that stands before another
+ * noun from an adjective that stands before a noun.
  */
 export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Translate, partOfSpeech?: string | null): string[] {
   const mainly: unknown[] = Array.isArray(grammar.mainly) ? grammar.mainly : [];
+  const often: unknown[] = Array.isArray(grammar.often) ? grammar.often : [];
+  /** Where a key's value stands in a `Levelled`: 0 without exception, 1 under `mainly`, 2 under `often`. */
+  const level = (key: string): 0 | 1 | 2 => mainly.includes(key) ? 1 : often.includes(key) ? 2 : 0;
+  const noun = !!partOfSpeech && NOUNS.has(partOfSpeech.toUpperCase());
   const marks: string[] = [];
   const gender = text(grammar.gender);
   if (gender) {
@@ -217,8 +295,10 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   for (const key of ['countability', 'number', 'valency', 'position', 'aspect', 'animacy']) {
     const value = text(grammar[key]);
     if (!value) continue;
-    const usually = mainly.includes(key) ? MAINLY[key]?.[value] : undefined;
-    marks.push(usually ? t(usually) : named(GRAMMAR[key], value, t));
+    const weaker = key === 'position' && value === 'Attr' && noun
+      ? BEFORE_ANOTHER_NOUN[level(key)]
+      : [undefined, MAINLY, OFTEN][level(key)]?.[key]?.[value];
+    marks.push(weaker ? t(weaker) : named(GRAMMAR[key], value, t));
   }
   const auxiliary = text(grammar.auxiliary);
   if (auxiliary) {
@@ -230,8 +310,9 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
         : auxiliary === 'be' ? words.be : words.have;
     marks.push(t('with {auxiliary}', { auxiliary: verb }));
   }
-  for (const [key, [yes, no]] of Object.entries(FLAGS)) {
+  for (const [key, always] of Object.entries(FLAGS)) {
     if (typeof grammar[key] !== 'boolean') continue;
+    const [yes, no] = (often.includes(key) ? OFTEN_FLAGS[key] : undefined) ?? always;
     const word = grammar[key] ? yes : no;
     if (word) marks.push(t(word));
   }
@@ -248,6 +329,12 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const kind = key === 'conjugation' ? t('conjugation') : t('declension');
     marks.push(/^\d$/.test(value) ? `${kind} ${value}` : `${value} ${kind}`);
   }
+  for (const key of ['article', 'agreement', 'placement']) {
+    const said = LEVELLED[key][text(grammar[key]) ?? '']?.[level(key)];
+    if (said) marks.push(t(said));
+  }
+  const where = usedIn(grammar.used_in, t);
+  if (where) marks.push([t('used {where}', { where }), t('usually {where}', { where }), t('often {where}', { where })][level('used_in')]);
   const byVariety = grammar.by_variety;
   if (byVariety && typeof byVariety === 'object') {
     for (const [variety, own] of Object.entries(byVariety as Record<string, DiscoverGrammar>)) {
@@ -335,7 +422,7 @@ export interface SenseFacts {
 export function senseFacts(sense: DiscoverSense, language: string, t: Translate): SenseFacts {
   return {
     marks: senseMarks(sense.labels, sense.regions, t),
-    grammar: grammarMarks(sense.grammar, language, t),
+    grammar: grammarMarks(sense.grammar, language, t, sense.partOfSpeech),
     note: text(sense.grammar.note),
   };
 }
