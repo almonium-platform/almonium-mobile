@@ -79,6 +79,8 @@ export interface DiscoverSpelling {
   /** The varieties that write it so; empty for all of them. */
   varieties: string[];
   preReform: boolean;
+  /** Set on the spelling the word is mostly (`mainly`) or often written in beside another: Sphynx, Vaseline. */
+  frequency?: 'mainly' | 'often';
 }
 
 export interface DiscoverForm {
@@ -286,7 +288,7 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
     spellings: list(data.spellings).flatMap((item) => {
       const spelling = record(item);
       const written = spelling && text(spelling.text);
-      return written ? [{ text: written, ...(typeof spelling.script === 'string' && {script: spelling.script}), varieties: strings(spelling.varieties), preReform: spelling.pre_reform === true }] : [];
+      return written ? [{ text: written, ...(typeof spelling.script === 'string' && {script: spelling.script}), varieties: strings(spelling.varieties), preReform: spelling.pre_reform === true, ...((spelling.frequency === 'mainly' || spelling.frequency === 'often') && {frequency: spelling.frequency}) }] : [];
     }),
     forms: list(data.forms).flatMap((item) => {
       const form = record(item);

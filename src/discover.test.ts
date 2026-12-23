@@ -74,6 +74,19 @@ describe('parseDiscoverLookup', () => {
     expect(lookup.lexemes[0].relations[0]).toEqual({ type: 'derived_from', lemma: 'kräftig', partOfSpeech: 'ADJ', senses: [], features: null });
   });
 
+  it('reads how often a word is written one way, and nothing from a mark it has no words for', () => {
+    const spelling = (more: Record<string, unknown>) => ({ text: 'x', ...more });
+    const { spellings } = parseDiscoverLookup({
+      ...legacy,
+      lexemes: [{
+        index: 1, lemma: 'sphynx', partOfSpeech: 'NOUN',
+        spellings: [spelling({}), spelling({ frequency: 'mainly' }), spelling({ frequency: 'often' }), spelling({ frequency: 'always' }), spelling({ frequency: null })],
+      }],
+    }).lexemes[0];
+    expect(spellings.map((each) => each.frequency)).toEqual([undefined, 'mainly', 'often', undefined, undefined]);
+    expect(spellings[0]).toEqual({ text: 'x', varieties: [], preReform: false });
+  });
+
   it('means its translations when a sense has them, and nothing when it has neither', () => {
     const lookup = parseDiscoverLookup(legacy);
     expect(senseMeanings(lookup.senses[0])).toEqual(['будинок']);

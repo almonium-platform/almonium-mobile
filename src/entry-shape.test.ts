@@ -224,6 +224,35 @@ describe('entry shape', () => {
     expect(partOfSpeechLabel(null, t)).toBe('');
   });
 
+  it('says the phrase a word lives in and the verb it is conjugated like', () => {
+    const label = (type: string) => relationLabel({ type, lemma: 'x', partOfSpeech: null, senses: [], features: null }, t);
+    expect(label('only_in')).toBe('only in');
+    expect(label('mainly_in')).toBe('mostly in');
+    expect(label('inflects_like')).toBe('conjugated like');
+    const garaus = parseDiscoverLookup({
+      lexemes: [{ index: 1, lemma: 'Garaus', partOfSpeech: 'NOUN', relations: [{ type: 'only_in', lemma: 'den Garaus machen' }] }],
+    }).lexemes[0];
+    // The phrase's entry may not be written yet: the relation has no target and is said all the same.
+    expect(lexemeFacts(garaus, 'DE', t).relations).toEqual([{ label: 'only in', lemma: 'den Garaus machen', partOfSpeech: '', senses: [] }]);
+  });
+
+  it('says how often a word is written one way, and in which meanings when not in all', () => {
+    const facts = (spellings: unknown[], senses: unknown[] = []) => {
+      const lookup = parseDiscoverLookup({ senses, lexemes: [{ index: 1, lemma: 'x', partOfSpeech: 'NOUN', spellings }] });
+      return lexemeFacts(lookup.lexemes[0], 'EN', t, lookup.senses).spellings;
+    };
+    expect(facts([{ text: 'sphynx' }, { text: 'Sphynx', frequency: 'mainly' }], [{ index: 1, lexeme: 1 }, { index: 2, lexeme: 1 }]))
+      .toEqual([{ text: 'sphynx', where: '', senses: [] }, { text: 'Sphynx', where: 'usually', senses: [] }]);
+    expect(facts([{ text: 'pinotage' }, { text: 'Pinotage', frequency: 'often' }])[1]).toEqual({ text: 'Pinotage', where: 'often', senses: [] });
+    expect(facts([{ text: 'Vaseline', varieties: ['en-GB'], pre_reform: true, frequency: 'mainly' }])[0].where)
+      .toBe('British, before the spelling reform, usually');
+    // "Earth" is written so in the second meaning only; the third sense is another word's and is not counted.
+    const earth = [{ text: 'earth' }, { text: 'Earth', frequency: 'mainly' }];
+    expect(facts(earth, [{ index: 1, lexeme: 1, spellings: ['earth'] }, { index: 2, lexeme: 1, spellings: ['earth', 'Earth'] }, { index: 3, lexeme: 2 }]))
+      .toEqual([{ text: 'earth', where: '', senses: [] }, { text: 'Earth', where: 'usually', senses: [2] }]);
+    expect(facts(earth, [{ index: 1, lexeme: 1, spellings: ['earth', 'Earth'] }, { index: 2, lexeme: 1 }])[1].senses).toEqual([]);
+  });
+
   it('gathers what holds for the whole word', () => {
     const lexeme = parseDiscoverLookup({
       lexemes: [{
@@ -236,7 +265,7 @@ describe('entry shape', () => {
     expect(lexemeFacts(lexeme, 'EN', t)).toEqual({
       grammar: [],
       note: 'also written program in computing',
-      spellings: [{ text: 'program', where: 'American' }, { text: 'programme', where: 'British' }],
+      spellings: [{ text: 'program', where: 'American', senses: [] }, { text: 'programme', where: 'British', senses: [] }],
       forms: [{ form: 'programmed', label: 'past and past participle', senses: [] }],
       relations: [{ label: 'from', targetLexemeId: 'destination', lemma: 'program', partOfSpeech: 'noun', senses: [2] }],
     });

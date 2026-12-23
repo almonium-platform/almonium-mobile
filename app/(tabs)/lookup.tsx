@@ -131,11 +131,11 @@ export default function LookupScreen() {
   const facts = useMemo(
     () => ({
       senses: new Map(lookup?.senses.map((sense) => [sense.index, senseFacts(sense, lookup.language, t)]) ?? []),
-      lexemes: new Map(lookup?.lexemes.map((lexeme) => [lexeme.index, lexemeFacts(lexeme, lookup.language, t)]) ?? []),
+      lexemes: new Map(lookup?.lexemes.map((lexeme) => [lexeme.index, lexemeFacts(lexeme, lookup.language, t, lookup.senses)]) ?? []),
     }),
     [lookup, t],
   );
-  /** "meaning 2", for a reading, form or relation that belongs to some senses only. */
+  /** "meaning 2", for a reading, spelling, form or relation that belongs to some senses only. */
   const onlyFor = (senses: number[]) =>
     senses.length ? t('{count, plural, one {meaning} other {meanings}} {numbers}', { count: senses.length, numbers: senses.join(', ') }) : '';
   const itemsQuery = useQuery({
@@ -609,7 +609,7 @@ export default function LookupScreen() {
                             <Text key={`${spelling.text}-${at}`}>
                               {at > 0 && '  ·  '}
                               <Text style={styles.wordForm}>{spelling.text}</Text>
-                              {spelling.where ? ` ${spelling.where}` : ''}
+                              {[spelling.where, onlyFor(spelling.senses)].filter(Boolean).map((part) => ` ${part}`).join(',')}
                             </Text>
                           ))}
                         </Text>
