@@ -5,6 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { AppState, Platform } from 'react-native';
 
 import { ApiError } from '@/src/api';
+import { shouldDehydrateQuery } from './query-persistence';
 
 focusManager.setEventListener((setFocused) => {
   if (Platform.OS === 'web') return () => undefined;
@@ -40,14 +41,5 @@ export const persistOptions = {
   persister: queryPersister,
   maxAge: 24 * 60 * 60 * 1_000,
   buster: 'mobile-v1',
-  dehydrateOptions: {
-    shouldDehydrateQuery: (query: { queryKey: readonly unknown[]; state: { status: string } }) => {
-      const scope = String(query.queryKey[0]);
-      return (
-        query.state.status === 'success' &&
-        scope !== 'book-text' &&
-        scope !== 'book-parallel'
-      );
-    },
-  },
+  dehydrateOptions: { shouldDehydrateQuery },
 };
