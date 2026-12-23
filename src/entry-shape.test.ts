@@ -11,6 +11,12 @@ const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {
 const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
 
 describe('entry shape', () => {
+  it('shows reflexive once whether the flag, the valency or both supply it', () => {
+    expect(grammarMarks({reflexive: true}, 'EN', t)).toEqual(['reflexive']);
+    expect(grammarMarks({valency: 'Refl'}, 'EN', t)).toEqual(['reflexive']);
+    expect(grammarMarks({valency: 'Refl', reflexive: true}, 'EN', t)).toEqual(['reflexive']);
+  });
+
   it('labels tour grammar and forms without leaking dictionary codes', () => {
     expect(grammarMarks({classifier: '台'}, 'JA', t)).toEqual(['counter 台']);
     expect(formLabel(form({Number: 'Count'}), t)).toBe('after numbers');

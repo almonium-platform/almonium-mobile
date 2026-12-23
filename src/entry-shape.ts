@@ -297,6 +297,7 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   if (plural) marks.push(t('plural {ending}', { ending: plural }));
   for (const key of ['countability', 'number', 'valency', 'position', 'aspect', 'animacy']) {
     const value = text(grammar[key]);
+    if (key === 'valency' && value === 'Refl' && grammar['reflexive'] === true) continue;
     if (!value) continue;
     const weaker = key === 'position' && value === 'Attr' && noun
       ? BEFORE_ANOTHER_NOUN[level(key)]
