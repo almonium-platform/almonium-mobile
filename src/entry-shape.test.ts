@@ -45,6 +45,20 @@ describe('entry shape', () => {
     expect(grammarMarks({ gender: 'Masc', by_variety: { 'de-AT': { gender: 'Neut' } } }, 'DE', t)).toEqual(['der', 'Austria: das']);
   });
 
+  it('says a word that is not a noun has one form for both genders, and leaves a noun its common gender', () => {
+    // inteligente, feliz; el/la estudiante
+    expect(grammarMarks({ gender: 'Com' }, 'ES', t, 'ADJ')).toEqual(['one form for both genders']);
+    expect(grammarMarks({ gender: 'Com' }, 'PT', t, 'det')).toEqual(['one form for both genders']);
+    expect(grammarMarks({ gender: 'Com' }, 'ES', t, 'NOUN')).toEqual(['common gender']);
+    expect(grammarMarks({ gender: 'Com' }, 'ES', t, 'PROPN')).toEqual(['common gender']);
+    expect(grammarMarks({ gender: 'Com' }, 'ES', t)).toEqual(['common gender']);
+    expect(grammarMarks({ gender: 'Masc', by_variety: { 'es-MX': { gender: 'Com' } } }, 'ES', t, 'ADJ'))
+      .toEqual(['masculine', 'Mexico: one form for both genders']);
+    const word = (partOfSpeech: string) =>
+      parseDiscoverLookup({ lexemes: [{ index: 1, lemma: 'x', partOfSpeech, grammar: { gender: 'Com' } }] }).lexemes[0];
+    expect(lexemeFacts(word('ADJ'), 'ES', t).grammar).toEqual(['one form for both genders']);
+    expect(lexemeFacts(word('NOUN'), 'ES', t).grammar).toEqual(['common gender']);
+  });
 
   it('names the article an Italian word takes where its first sound does not say', () => {
     // l'hotel, il whisky, lo swing, l'haiku or lo haiku; la webcam, la hall, la hostess or l'hostess
