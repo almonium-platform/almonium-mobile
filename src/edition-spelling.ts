@@ -3,7 +3,8 @@ import { msg } from './i18n';
 /**
  * How an English text is spelled, as the processor counted it from the words the two spell
  * differently ("colour" and "color"). The web client reads the same three in
- * `sections/read/book.model.ts`.
+ * `sections/read/book.model.ts`. A German text says `de-1996` or `de-1901`; German has one
+ * spelling today, so there is no label for it.
  */
 const LABELS: ReadonlyMap<string, string> = new Map([
   ['en-GB', msg('British spelling')],
@@ -22,11 +23,13 @@ export function spellingLabel(spelling: string | null | undefined): string | nul
 const UPDATED: ReadonlyMap<string, string> = new Map([
   ['en-GB', msg('Spelling updated to modern British. No words were changed.')],
   ['en-US', msg('Spelling updated to modern American. No words were changed.')],
+  ['de-1996', msg("Spelling updated to today's German. No words were changed.")],
 ]);
 
 /**
  * One line for an original whose spelling we changed (a British printing of an American novel put
- * back into American): the reader is told that the letters are not the printing's. Null for every
+ * back into American, a German book printed before 1996 put into today's spelling): the reader is
+ * told that the letters are not the printing's. Null for every
  * other book, and for one that does not say which spelling it now has.
  */
 export function spellingNote(spelling: string | null | undefined, updated: boolean | null | undefined): string | null {
