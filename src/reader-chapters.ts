@@ -1,4 +1,7 @@
+import { parseCast, type CharacterBrief } from './character-cast';
+
 export interface ReaderChapter {
+  cast?: CharacterBrief[];
   index: number;
   anchor: string;
   title: string;
@@ -36,7 +39,11 @@ export function parseReaderChapters(value: unknown): ReaderChapter[] {
     const row = item as Record<string, unknown>;
     if (!Number.isInteger(row.index) || (row.index as number) < 0 || (row.index as number) >= 5000
       || typeof row.anchor !== 'string' || typeof row.title !== 'string') return [];
-    return [{ index: row.index as number, anchor: row.anchor.slice(0, 300), title: row.title.slice(0, 300) }];
+    const cast = parseCast(row.cast);
+    return [{
+      index: row.index as number, anchor: row.anchor.slice(0, 300), title: row.title.slice(0, 300),
+      ...(cast.length ? { cast } : {}),
+    }];
   });
 }
 
@@ -66,7 +73,9 @@ export const chapterDiscoveryScript = `
     }).slice(0, 5000);
     var chapters = window.__almoniumChapters.map(function (node, index) {
       var primary = node.querySelector('[data-side="primary"]');
-      return {index: index, anchor: node.id || '', title: (primary || node).textContent.trim().slice(0, 300)};
+      var section = node.closest('section.chapter');
+      var cast = section && section.getAttribute('data-character-cast');
+      return {index: index, cast: cast, anchor: node.id || '', title: (primary || node).textContent.trim().slice(0, 300)};
     });
     window.ReactNativeWebView.postMessage(JSON.stringify({type: 'chapters', chapters: chapters}));
   })();

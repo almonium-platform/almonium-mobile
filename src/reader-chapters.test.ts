@@ -16,6 +16,17 @@ describe('reader chapter navigation', () => {
     expect(parseReaderChapters([valid, null, {index: '1'}, {index: -1, anchor: '', title: ''}])).toEqual([valid]);
     expect(parseReaderChapters(null)).toEqual([]);
   });
+  it('keeps only valid character briefs attached to their own chapter', () => {
+    const chapter = { index: 0, anchor: 'chapter-2', title: 'Two' };
+    const entry = { name: 'Victor', aliases: ['Vic'], reminder: 'A student.', mentioned: true };
+    const previous = { ...entry, name: 'Henry', aliases: [], mentioned: false };
+    const result = parseReaderChapters([
+      { ...chapter, cast: JSON.stringify([entry, null, { ...entry, aliases: [3] }, previous]) },
+      { ...chapter, index: 1, cast: 'broken' },
+    ]);
+    expect(result[0].cast).toEqual([entry, previous]);
+    expect(result[1].cast).toBeUndefined();
+  });
   it('uses stable chapter sequence, not array position, and excludes stale estimates', () => {
     const chapter = {index: 0, anchor: 'chapter-11', title: 'V'};
     const enrichment = {sequence: 11, title: 'V', analysisStatus: 'complete', cefrEstimate: 'B2', descriptions: ['An experiment.']};

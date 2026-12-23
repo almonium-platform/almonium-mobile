@@ -13,6 +13,7 @@ import {
   Pressable,
   ScrollView,
   Share,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -287,6 +288,7 @@ export default function ReaderScreen() {
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [fontCss, setFontCss] = useState('');
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [showingCast, setShowingCast] = useState(false);
   const [contentsVisible, setContentsVisible] = useState(false);
   const [wordsVisible, setWordsVisible] = useState(false);
   // The Words sheet follows the chapter being read until its arrows move it; null means follow.
@@ -357,6 +359,7 @@ export default function ReaderScreen() {
   // Chapters that can carry a list: processor anchors only. The arrows in the Words sheet walk these.
   const wordChapters = useMemo(() => chapters.filter(chapter => vocabularySequence(chapter)), [chapters]);
   const readingChapter = chapters[currentChapter] as ReaderChapter | undefined;
+  const cast = readingChapter?.cast;
   const readingSequence = readingChapter ? vocabularySequence(readingChapter) : undefined;
   const wordsChapter = (wordsChapterIndex === null ? undefined : chapters[wordsChapterIndex])
     ?? (readingSequence ? readingChapter : wordChapters[0]);
@@ -774,7 +777,14 @@ export default function ReaderScreen() {
     setAuth(reason);
   }
 
+  function selectContentsTab(characters: boolean) {
+    contentsScrolled.current = characters;
+    contentsScroll.current?.scrollTo({ y: 0, animated: false });
+    setShowingCast(characters);
+  }
+
   function openContents() {
+    setShowingCast(false);
     setRevealedChapter(null);
     contentsScrolled.current = false;
     setContentsVisible(true);
@@ -1120,11 +1130,11 @@ export default function ReaderScreen() {
       )}
 
       {/* Contents: title and level per row; the description on the chapter being read, or on a row tapped once. */}
-      <Sheet visible={contentsVisible} onClose={() => setContentsVisible(false)} scrollRef={contentsScroll}>
+      <Sheet visible={contentsVisible} onClose={() => setContentsVisible(false)} scroll={false} contentStyle={styles.contentsFrame}>
         <View style={styles.settingsHeading}>
           <View style={styles.sheetHeadingCopy}>
             <Text style={styles.sheetTitle}>{t('Contents')}</Text>
-            {chaptersReady && chapters.length > 0 && (
+            {chaptersReady && chapters.length > 0 && !(showingCast && cast) && (
               <Text style={styles.sheetSubtitle}>
                 {t('{count, plural, one {# chapter} other {# chapters}}', { count: chapters.length })}
                 {levelRange ? ` · ${levelRange}` : ''}
@@ -1135,41 +1145,82 @@ export default function ReaderScreen() {
             <Ionicons name="close" size={20} color={colors.muted} />
           </Pressable>
         </View>
-        {!chaptersReady && <Text style={styles.status}>{t('Loading chapter navigation…')}</Text>}
-        {chaptersReady && chapters.length === 0 && <Text style={styles.status}>{t('This edition has no chapter headings. You can keep reading normally.')}</Text>}
-        {chaptersQuery.isError && <Text style={styles.optionNote}>{t('Chapter estimates are unavailable. Navigation still works.')}</Text>}
-        <View style={styles.contentsList} onLayout={event => { contentsListTop.current = event.nativeEvent.layout.y; }}>
-          {chapters.map(chapter => {
-            const detail = chapterEnrichment(chapter, enrichment);
-            const description = detail?.descriptions.join(' ') ?? '';
-            const current = chapter.index === currentChapter;
-            const open = current || chapter.index === revealedChapter;
-            return (
-              <Pressable
-                key={chapter.index}
-                accessibilityRole="button"
-                accessibilityState={{ selected: current }}
-                accessibilityHint={description && !open ? t('Tap once for the description, twice to go') : undefined}
-                onLayout={current && contentsVisible ? event => {
-                  if (contentsScrolled.current) return;
-                  contentsScrolled.current = true;
-                  const y = contentsListTop.current + event.nativeEvent.layout.y;
-                  contentsScroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: false });
-                } : undefined}
-                onPress={() => {
-                  if (description && !open) { setRevealedChapter(chapter.index); return; }
-                  jumpTo(chapter);
-                }}
-                style={({ pressed }) => [styles.contentsRow, open && description ? styles.contentsRowOpen : null, current && styles.contentsRowCurrent, pressed && styles.optionSelected]}>
-                <View style={styles.contentsRowHead}>
-                  <Text style={[styles.contentsTitle, current && styles.contentsTitleCurrent]}>{displayChapterTitle(chapter.title) || t('Untitled chapter')}</Text>
-                  {!!detail?.cefrEstimate && <Text style={styles.levelTag}>{detail.cefrEstimate}</Text>}
-                </View>
-                {open && !!description && <Text style={styles.contentsDescription}>{description}</Text>}
-              </Pressable>
-            );
-          })}
-        </View>
+        {cast && (
+          <View style={styles.contentsTabs}>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: !showingCast }}
+              onPress={() => selectContentsTab(false)} style={({ pressed }) => [styles.contentsTab, !showingCast && styles.optionSelected, pressed && styles.tabPressed]}>
+              <Text style={showingCast ? styles.rowNote : styles.done}>{t('Chapters')}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: showingCast }}
+              onPress={() => selectContentsTab(true)} style={({ pressed }) => [styles.contentsTab, showingCast && styles.optionSelected, pressed && styles.tabPressed]}>
+              <Text style={showingCast ? styles.done : styles.rowNote}>{t('Characters')}</Text>
+            </Pressable>
+          </View>
+        )}
+        <ScrollView ref={contentsScroll} keyboardShouldPersistTaps="handled">
+          {showingCast && cast ? (
+            <View>
+              {[true, false].map(mentioned => {
+                const people = cast.filter(person => person.mentioned === mentioned);
+                if (!people.length) return null;
+                return (
+                  <View key={String(mentioned)}>
+                    <View style={styles.castHeading}>
+                      <Text accessibilityRole="header" style={styles.rowNote}>{mentioned ? t('In this chapter') : t('Met earlier')}</Text>
+                      <View style={styles.castRule} />
+                    </View>
+                    {people.map((person, index) => (
+                      <View key={index} style={[styles.castPerson, index > 0 && styles.castDivider]}>
+                        <Text style={styles.wordLemma}>{person.name}
+                          {person.aliases.length > 0 && <Text style={styles.castAlias}>  {t('also {names}', { names: person.aliases.join(', ') })}</Text>}
+                        </Text>
+                        <Text style={styles.contentsDescription}>{person.reminder}</Text>
+                      </View>
+                    ))}
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              {!chaptersReady && <Text style={styles.status}>{t('Loading chapter navigation…')}</Text>}
+              {chaptersReady && chapters.length === 0 && <Text style={styles.status}>{t('This edition has no chapter headings. You can keep reading normally.')}</Text>}
+              {chaptersQuery.isError && <Text style={styles.optionNote}>{t('Chapter estimates are unavailable. Navigation still works.')}</Text>}
+              <View style={styles.contentsList} onLayout={event => { contentsListTop.current = event.nativeEvent.layout.y; }}>
+                {chapters.map(chapter => {
+                  const detail = chapterEnrichment(chapter, enrichment);
+                  const description = detail?.descriptions.join(' ') ?? '';
+                  const current = chapter.index === currentChapter;
+                  const open = current || chapter.index === revealedChapter;
+                  return (
+                    <Pressable
+                      key={chapter.index}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: current }}
+                      accessibilityHint={description && !open ? t('Tap once for the description, twice to go') : undefined}
+                      onLayout={current && contentsVisible ? event => {
+                        if (contentsScrolled.current) return;
+                        contentsScrolled.current = true;
+                        const y = contentsListTop.current + event.nativeEvent.layout.y;
+                        contentsScroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: false });
+                      } : undefined}
+                      onPress={() => {
+                        if (description && !open) { setRevealedChapter(chapter.index); return; }
+                        jumpTo(chapter);
+                      }}
+                      style={({ pressed }) => [styles.contentsRow, open && description ? styles.contentsRowOpen : null, current && styles.contentsRowCurrent, pressed && styles.optionSelected]}>
+                      <View style={styles.contentsRowHead}>
+                        <Text style={[styles.contentsTitle, current && styles.contentsTitleCurrent]}>{displayChapterTitle(chapter.title) || t('Untitled chapter')}</Text>
+                        {!!detail?.cefrEstimate && <Text style={styles.levelTag}>{detail.cefrEstimate}</Text>}
+                      </View>
+                      {open && !!description && <Text style={styles.contentsDescription}>{description}</Text>}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+        </ScrollView>
       </Sheet>
 
       {/* Words: the chapter's list, which swaps to the word itself when a row is tapped. */}
@@ -1263,8 +1314,18 @@ export default function ReaderScreen() {
           <Text style={styles.settingsTitle}>{gloss?.character ? t('Character') : t('Context')}</Text>
           <Pressable accessibilityLabel={t('Close note')} onPress={() => setGloss(null)} hitSlop={8}><Text style={styles.done}>{t('Done')}</Text></Pressable>
         </View>
-        <Text style={styles.settingsTitle}>{gloss?.quote}</Text>
-        <Text style={styles.optionNote}>{gloss?.body}</Text>
+        <Text style={gloss?.character ? styles.sheetTitle : styles.settingsTitle}>{gloss?.quote}</Text>
+        <Text style={gloss?.character ? styles.definitionText : styles.optionNote}>{gloss?.body}</Text>
+        {gloss?.character && cast && (
+          <Pressable accessibilityRole="button" style={styles.backRow} onPress={() => {
+            setGloss(null);
+            selectContentsTab(true);
+            setContentsVisible(true);
+          }}>
+            <Text style={styles.done}>{t('All characters')}</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+          </Pressable>
+        )}
       </Sheet>
 
       {/* Reader type: three presets, size, translation mode, page. */}
@@ -1482,6 +1543,15 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   contentsRowOpen: { backgroundColor: colors.accentSoft },
   contentsRowCurrent: { backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   contentsRowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  contentsFrame: { flexShrink: 1 },
+  contentsTabs: { alignSelf: 'flex-start', flexDirection: 'row', borderRadius: 30, backgroundColor: colors.track, padding: 3 },
+  contentsTab: { borderRadius: 24, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
+  tabPressed: { opacity: 0.65 },
+  castHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  castRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
+  castPerson: { gap: 4, paddingVertical: 12 },
+  castDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  castAlias: { fontFamily: fonts.serifRegular, fontSize: 14, color: colors.muted, fontStyle: 'italic' },
   contentsTitle: { flex: 1, color: colors.ink, fontSize: 15.5 },
   contentsTitleCurrent: { fontFamily: fonts.sansSemibold, color: colors.primary },
   levelTag: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
