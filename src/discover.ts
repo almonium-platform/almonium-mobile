@@ -69,6 +69,7 @@ export interface DiscoverSense extends SenseDetails {
   /** The words the sense is commonly said with, the less guessable first. */
   collocations: string[];
   antonyms: string[];
+  antonymPartsOfSpeech?: string[];
   /** The standard word for a nonstandard one. */
   standardAlternative: string | null;
 }
@@ -254,6 +255,7 @@ function parseSense(value: unknown): DiscoverSense | null {
     frames: strings(data.frames),
     collocations: strings(data.collocations),
     antonyms: strings(data.antonyms),
+    antonymPartsOfSpeech: list(data.antonymPartsOfSpeech).map(pos => typeof pos === 'string' ? pos : ''),
     standardAlternative: text(data.standardAlternative),
   };
 }

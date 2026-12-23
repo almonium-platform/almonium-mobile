@@ -332,6 +332,10 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   }
   const counter = text(grammar.classifier);
   if (counter) marks.push(t('counter {counter}', {counter}));
+  const root = text(grammar.root);
+  if (root) marks.push(t('root {root}', {root}));
+  const nounClass = text(grammar.noun_class);
+  if (nounClass) marks.push(t('noun class {nounClass}', {nounClass}));
   const stated = text(grammar.initial) ?? '';
   const initial = language === 'IT' ? ITALIAN_INITIAL[stated]?.[gender === 'Fem' ? 1 : 0] : INITIAL[stated];
   if (initial) marks.push(t(initial));

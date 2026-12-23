@@ -55,7 +55,7 @@ describe('parseDiscoverLookup', () => {
       senses: [{
         index: 1, headword: 'Kraft', partOfSpeech: 'NOUN', translations: [], definition: 'körperliche Stärke', lexeme: 1,
         labels: { formality: 'formal', style: ['official'], figurative: true }, regions: [{ variety: 'de-AT', extent: 'mainly' }],
-        grammar: { countability: 'Mass' }, frames: ['Kraft für etw. haben'], collocations: ['mit aller Kraft'], antonyms: ['Schwäche'],
+        grammar: { countability: 'Mass' }, frames: ['Kraft für etw. haben'], collocations: ['mit aller Kraft'], antonyms: ['Schwäche'], antonymPartsOfSpeech: ['NOUN'],
       }],
       lexemes: [{
         index: 1, lemma: 'Kraft', partOfSpeech: 'NOUN', grammar: { gender: 'Fem' },
@@ -67,6 +67,7 @@ describe('parseDiscoverLookup', () => {
     expect(sense.lexeme).toBe(1);
     expect(sense.labels).toMatchObject({ formality: 'formal', style: ['official'], figurative: true, rare: false, attitude: [] });
     expect(sense.regions).toEqual([{ variety: 'de-AT', extent: 'mainly' }]);
+    expect(sense.antonymPartsOfSpeech).toEqual(['NOUN']);
     expect([sense.frames, sense.collocations, sense.antonyms]).toEqual([['Kraft für etw. haben'], ['mit aller Kraft'], ['Schwäche']]);
     expect(senseMeanings(sense)).toEqual(['körperliche Stärke']);
     expect(lookup.lexemes[0].forms).toEqual([
@@ -120,6 +121,7 @@ describe('parseDiscoverLookup', () => {
         frames: [],
         collocations: [],
         antonyms: [],
+        antonymPartsOfSpeech: [],
         standardAlternative: null,
       },
     ]);

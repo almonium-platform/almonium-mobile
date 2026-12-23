@@ -721,9 +721,10 @@ export default function LookupScreen() {
                         <Text style={styles.saidWith}>
                           {t('Opposite')}{'  '}
                           {sense.antonyms.map((antonym, at) => (
-                            <Text key={antonym}>
+                            <Text key={`${antonym}-${at}`}>
                               {at > 0 && '  ·  '}
                               <Text accessibilityRole="link" onPress={() => openWord(antonym, undefined, lookup.language)} style={styles.wordLink}>{antonym}</Text>
+                              {!!sense.antonymPartsOfSpeech?.[at] && ` ${partOfSpeechLabel(sense.antonymPartsOfSpeech[at], t)}`}
                             </Text>
                           ))}
                         </Text>
