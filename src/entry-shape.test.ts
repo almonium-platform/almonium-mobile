@@ -40,6 +40,11 @@ describe('entry shape', () => {
     expect(grammarMarks({noun_class: '7/8'}, 'SW', t)).toEqual(['noun class 7/8']);
     expect(grammarMarks({classifier: '台'}, 'JA', t)).toEqual(['counter 台']);
     expect(formLabel(form({Number: 'Count'}), t)).toBe('after numbers');
+    // cacti beside cactuses: the plural the word mostly takes, and the one it sometimes takes.
+    expect(formLabel(form({Number: 'Plur'}, {frequency: 'mainly'}), t)).toBe('plural, usually');
+    expect(formLabel(form({Number: 'Plur'}, {frequency: 'sometimes', varieties: ['en-GB']}), t)).toBe('plural, British, sometimes');
+    expect(parseDiscoverLookup({ lexemes: [{ index: 1, lemma: 'cactus', forms: [{ form: 'cacti', features: { Number: 'Plur' }, frequency: 'mainly' }] }] })
+      .lexemes[0].forms[0].frequency).toBe('mainly');
     expect(formLabel(form({Case: 'Par'}), t)).toBe('partitive');
     expect(formLabel(form({Case: 'Gen,Loc'}), t, 'RU', 'NUM')).toBe('genitive / prepositional');
     expect(formLabel(form({Case: 'Loc'}), t, 'RU', 'NOUN')).toBe('second locative');

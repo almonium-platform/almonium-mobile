@@ -702,7 +702,10 @@ export function formLabel(form: DiscoverForm, t: Translate, language = '', partO
   else if (verbForms.includes('Ger')) words.push(t('gerund'));
   const sounds = Object.entries(form.ipa ?? {});
   const readings = sounds.map(([tag, ipa]) => sounds.length === 1 ? ipa : varietyName(tag, t) + ' ' + ipa);
-  return [...readings, [...new Set(words)].join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), form.note].filter(Boolean).join(', ');
+  // "plural, usually": the form a word mostly takes, beside another of the same features.
+  const howOften = form.frequency === 'mainly' ? t('usually') : form.frequency === 'often' ? t('often')
+    : form.frequency === 'sometimes' ? t('sometimes') : '';
+  return [...readings, [...new Set(words)].join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), howOften, form.note].filter(Boolean).join(', ');
 }
 
 /**
