@@ -50,7 +50,7 @@ const GRAMMAR: Record<string, Record<string, string>> = {
   },
   number: { Sing: msg('singular only'), Plur: msg('plural only') },
   position: { Attr: msg('only before a noun'), Pred: msg('not before a noun') },
-  aspect: { Imp: msg('imperfective'), Perf: msg('perfective') },
+  aspect: { Imp: msg('imperfective'), Perf: msg('perfective'), Both: msg('imperfective and perfective') },
   animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
   gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter'), Com: msg('common gender') },
 };
@@ -315,9 +315,13 @@ const FEATURES: Record<string, Record<string, string>> = {
   Number: { Sing: msg('singular'), Plur: msg('plural'), Dual: msg('dual'), Count: msg('after numbers') },
   Case: {
     Nom: msg('nominative'), Gen: msg('genitive'), Dat: msg('dative'), Acc: msg('accusative'),
-    Ins: msg('instrumental'), Loc: msg('locative'), Par: msg('partitive'), Voc: msg('vocative'),
+    Ins: msg('instrumental'), Loc: msg('locative'), Loc2: msg('second locative'), Par: msg('partitive'), Voc: msg('vocative'),
   },
-  Gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter') },
+  // Vir and Nvir are the two genders of the Polish plural: the dictionaries' mos and nmos
+  Gender: {
+    Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter'),
+    Vir: msg('masculine personal'), Nvir: msg('not masculine personal'),
+  },
   Animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
   Definite: { Def: msg('definite'), Ind: msg('indefinite'), Cons: msg('construct state'), Spec: msg('specific') },
   NumType: { Card: msg('cardinal'), Ord: msg('ordinal'), Frac: msg('fractional'), Mult: msg('multiplicative') },
@@ -332,11 +336,13 @@ const FEATURES: Record<string, Record<string, string>> = {
   Tense: { Past: msg('past'), Pres: msg('present'), Fut: msg('future'), Imp: msg('imperfect'), Pqp: msg('pluperfect') },
   Person: { 1: msg('1st person'), 2: msg('2nd person'), 3: msg('3rd person') },
   Polite: { Infm: msg('informal'), Form: msg('polite'), Elev: msg('honorific'), Humb: msg('humble') },
+  Variant: { Short: msg('short form') },
+  PrepCase: { Pre: msg('after a preposition'), Npr: msg('without a preposition') },
 };
 
 /** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
-const FEATURE_ORDER = ['Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
-  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex'];
+const FEATURE_ORDER = ['Variant', 'Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
+  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase'];
 
 const RELATIONS: Record<string, string> = {
   derived_from: msg('from'),
