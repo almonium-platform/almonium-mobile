@@ -53,8 +53,9 @@ describe('entry shape', () => {
       .lexemes[0].forms[0].frequency).toBe('mainly');
     expect(formLabel(form({Case: 'Par'}), t)).toBe('partitive');
     expect(formLabel(form({Case: 'Gen,Loc'}), t, 'RU', 'NUM')).toBe('genitive / prepositional');
-    expect(formLabel(form({Case: 'Loc'}), t, 'RU', 'NOUN')).toBe('second locative');
-    expect(formLabel(form({Case: 'Loc'}), t, 'RU')).toBe('second locative');
+    expect(formLabel(form({Case: 'Loc'}), t, 'RU', 'NOUN')).toBe('prepositional');
+    expect(formLabel(form({Case: 'Loc'}), t, 'RU')).toBe('prepositional');
+    expect(formLabel(form({Case: 'Loc2'}), t, 'RU', 'NOUN')).toBe('second locative');
     expect(formLabel(form({Case: 'Loc'}), t, 'UK')).toBe('locative');
     expect(formLabel(form({Mood: 'Ind'}), t)).toBe('indicative');
   });
