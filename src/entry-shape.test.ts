@@ -486,6 +486,37 @@ describe('entry shape', () => {
   });
 });
 
+it('says what stands beside a word, what it is said of and what its reflexive pronoun means', () => {
+  const marks = (grammar: Record<string, unknown>) => grammarMarks(grammar, 'ES', t);
+  expect(marks({ beside: [{ side: 'Before', kinds: ['ADJ', 'ADV'], level: 'mainly' }] })).toEqual(['usually before an adjective or an adverb']);
+  expect(marks({ beside: [{ side: 'Before', words: ['de'] }, { side: 'With', kinds: ['Poss'], level: 'often' }] }))
+    .toEqual(['before de', 'often with a possessive']);
+  expect(marks({ beside: [{ side: 'After', kinds: ['Neg', 'Unknown'], level: 'sometimes' }] })).toEqual(['sometimes after a negative word']);
+  // A kind this build has no words for, a side it does not know and an item that is no object say nothing.
+  expect(marks({ beside: [{ side: 'After', kinds: ['Unknown'] }, { side: 'Above', kinds: ['NOUN'] }, 'Before NOUN'] })).toEqual([]);
+  expect(marks({ said_of: [{ role: 'Subject', kinds: ['Thing'], level: 'mainly' }] })).toEqual(['the subject is usually a thing']);
+  expect(marks({ said_of: [{ role: 'Object', kinds: ['Person', 'Animal'] }] })).toEqual(['the object is a person or an animal']);
+  expect(marks({ said_of: [{ words: ['fruit', 'wine'], level: 'often' }, { kinds: ['Woman'] }] })).toEqual(['often said of fruit or wine', 'said of a woman']);
+  expect(marks({ reflexive_meaning: 'Each' })).toEqual(['the pronoun means each other']);
+  expect(marks({ reflexive_meaning: 'Fixed', mainly: ['reflexive_meaning'] })).toEqual(['the pronoun usually has no meaning of its own']);
+  expect(marks({ object_case: 'Dat' })).toEqual(['takes a dative object']);
+  expect(marks({ object_case: 'Gen', sometimes: ['object_case'] })).toEqual(['sometimes takes a genitive object']);
+  expect(marks({ reflexive_case: 'Dat' })).toEqual(['reflexive pronoun in the dative']);
+  expect(marks({ mood_after: 'Sub', often: ['mood_after'] })).toEqual(['often followed by the subjunctive']);
+  expect(marks({ num_type: 'Ord' })).toEqual(['ordinal number']);
+  expect(marks({ collective: true, proverb: true, defective: true, gender_fixed: false })).toEqual(['collective noun', 'proverb', 'lacks some forms']);
+  expect(marks({ gender_fixed: true, address: true, mainly: ['address'] })).toEqual(['same gender for a man or a woman', 'usually used to address someone']);
+  expect(marks({ title: true, stands_alone: true, often: ['stands_alone'] })).toEqual(['used as a title before a name', 'often used alone as a sentence']);
+  expect(marks({ also_as: ['NOUN'] })).toEqual(['also used as a noun']);
+  expect(marks({ also_as: ['ADJ', 'ADV'], mainly: ['also_as'] })).toEqual(['mostly used as an adjective or an adverb']);
+  expect(marks({ not_used_in: [{ Polarity: 'Neg' }] })).toEqual(['not used in negative sentences']);
+  expect(marks({ not_used_in: [{ Mood: 'Imp' }], mainly: ['not_used_in'] })).toEqual(['not usually used as an order']);
+  expect(marks({ invariable: true, mainly: ['invariable'] })).toEqual(['usually does not change its form']);
+  const relation = (type: string) => relationLabel({ type, lemma: 'x', partOfSpeech: null, senses: [], features: null }, t);
+  expect(relation('short_form')).toBe('shortened to');
+  expect(relation('short_for')).toBe('short for');
+});
+
 it('labels the matching inflection on a lookup with headword and form pronunciations', () => {
   const lookup = parseDiscoverLookup({
     lexemes: [{ index: 1, lemma: 'œuf', forms: [{ form: 'œufs', features: { Number: 'Plur' }, ipa: { 'fr-FR': '/ø/' } }] }],

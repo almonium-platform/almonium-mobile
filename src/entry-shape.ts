@@ -165,7 +165,71 @@ const LEVELLED_FLAGS: Record<string, Levelled> = {
     msg('set off by commas'), msg('usually set off by commas'), msg('often set off by commas'),
     msg('sometimes set off by commas'),
   ],
+  gender_fixed: [msg('same gender for a man or a woman'), msg('usually the same gender for a man or a woman'), msg('often the same gender for a man or a woman'), msg('sometimes the same gender for a man or a woman')],
+  address: [msg('used to address someone'), msg('usually used to address someone'), msg('often used to address someone'), msg('sometimes used to address someone')],
+  title: [msg('used as a title before a name'), msg('usually used as a title before a name'), msg('often used as a title before a name'), msg('sometimes used as a title before a name')],
+  stands_alone: [msg('used alone as a sentence'), msg('usually used alone as a sentence'), msg('often used alone as a sentence'), msg('sometimes used alone as a sentence')],
 };
+
+/**
+ * What the reflexive pronoun of a verb means, the case of an object, the mood of the clause that follows: each said
+ * the four ways of a `Levelled`.
+ */
+const SAID_OF_THE_WORD: Record<string, Record<string, Levelled>> = {
+  reflexive_meaning: {
+    Self: [msg('the pronoun means oneself'), msg('the pronoun usually means oneself'), msg('the pronoun often means oneself'), msg('the pronoun sometimes means oneself')],
+    Each: [msg('the pronoun means each other'), msg('the pronoun usually means each other'), msg('the pronoun often means each other'), msg('the pronoun sometimes means each other')],
+    Change: [msg('the pronoun marks a change of state'), msg('the pronoun usually marks a change of state'), msg('the pronoun often marks a change of state'), msg('the pronoun sometimes marks a change of state')],
+    Fixed: [msg('the pronoun has no meaning of its own'), msg('the pronoun usually has no meaning of its own'), msg('the pronoun often has no meaning of its own'), msg('the pronoun sometimes has no meaning of its own')],
+    Passive: [msg('the pronoun makes a passive'), msg('the pronoun usually makes a passive'), msg('the pronoun often makes a passive'), msg('the pronoun sometimes makes a passive')],
+    NotSelf: [msg('the pronoun does not mean oneself'), msg('the pronoun usually does not mean oneself'), msg('the pronoun often does not mean oneself'), msg('the pronoun sometimes does not mean oneself')],
+  },
+  object_case: {
+    Acc: [msg('takes an accusative object'), msg('usually takes an accusative object'), msg('often takes an accusative object'), msg('sometimes takes an accusative object')],
+    Dat: [msg('takes a dative object'), msg('usually takes a dative object'), msg('often takes a dative object'), msg('sometimes takes a dative object')],
+    Gen: [msg('takes a genitive object'), msg('usually takes a genitive object'), msg('often takes a genitive object'), msg('sometimes takes a genitive object')],
+  },
+  mood_after: {
+    Sub: [msg('followed by the subjunctive'), msg('usually followed by the subjunctive'), msg('often followed by the subjunctive'), msg('sometimes followed by the subjunctive')],
+    Ind: [msg('followed by the indicative'), msg('usually followed by the indicative'), msg('often followed by the indicative'), msg('sometimes followed by the indicative')],
+  },
+};
+
+/** What kind of number word it is, and the case of a German verb's reflexive pronoun: said one way only. */
+const KINDS: Record<string, Record<string, string>> = {
+  num_type: { Card: msg('cardinal number'), Ord: msg('ordinal number'), Frac: msg('fraction'), Mult: msg('multiplicative number') },
+  reflexive_case: { Acc: msg('reflexive pronoun in the accusative'), Dat: msg('reflexive pronoun in the dative') },
+};
+
+/** What a word is when the key is true, with no "usually": a collective noun, a proverb, a verb that lacks forms. */
+const KIND_FLAGS: Record<string, string> = {
+  collective: msg('collective noun'), proverb: msg('proverb'), defective: msg('lacks some forms'),
+};
+
+/** A part of speech as the word is "also used as" one, and as what stands beside a word. */
+const A_PART_OF_SPEECH: Record<string, string> = {
+  NOUN: msg('a noun'), ADJ: msg('an adjective'), ADV: msg('an adverb'), VERB: msg('a verb'),
+  INTJ: msg('an interjection'), PRON: msg('a pronoun'), DET: msg('a determiner'), ADP: msg('a preposition'),
+  CONJ: msg('a conjunction'), NUM: msg('a number'), PROPN: msg('a name'),
+};
+
+/** What stands beside a word, where it is not a part of speech: an item of `beside` names these under `kinds`. */
+const BESIDE_KINDS: Record<string, string> = {
+  ...A_PART_OF_SPEECH,
+  Inf: msg('an infinitive'), Part: msg('a past participle'), Ger: msg('a gerund'), Comp: msg('a comparative'),
+  Sup: msg('a superlative'), Poss: msg('a possessive'), Neg: msg('a negative word'), Clause: msg('a clause'),
+  Bare: msg('a noun without an article'), Plur: msg('a plural noun'), Sing: msg('a singular noun'),
+};
+
+/** Who or what a word is said of: an item of `said_of` names these under `kinds`. */
+const SAID_OF_KINDS: Record<string, string> = {
+  Person: msg('a person'), Man: msg('a man'), Woman: msg('a woman'), Child: msg('a child'),
+  Animal: msg('an animal'), Plant: msg('a plant'), Thing: msg('a thing'), Place: msg('a place'),
+  Group: msg('a group'),
+};
+
+/** Where an item's `level` stands in a `Levelled`. */
+const ITEM_LEVELS: Record<string, 1 | 2 | 3> = { mainly: 1, often: 2, sometimes: 3 };
 
 /** A name that began as a trademark: one that still is one, and one that no longer is. */
 const TRADEMARK: Record<string, string> = { Yes: msg('a trademark'), Orig: msg('originally a trademark') };
@@ -203,15 +267,18 @@ const FLAGS: Record<string, [string, string]> = {
 /** The flags that have words of their own under `mainly`, `often` and `sometimes`. */
 const MAINLY_FLAGS: Record<string, [string, string]> = {
   reflexive: [msg('usually reflexive'), ''],
+  invariable: [msg('usually does not change its form'), ''],
 };
 
 const OFTEN_FLAGS: Record<string, [string, string]> = {
   reflexive: [msg('often reflexive'), ''],
+  invariable: [msg('often does not change its form'), ''],
   comparable: ['', msg('often not comparable')],
 };
 
 const SOMETIMES_FLAGS: Record<string, [string, string]> = {
   reflexive: [msg('sometimes reflexive'), ''],
+  invariable: [msg('sometimes does not change its form'), ''],
   comparable: ['', msg('sometimes not comparable')],
 };
 
@@ -288,6 +355,8 @@ const RELATIONS: Record<string, string> = {
   only_in: msg('only in'),
   mainly_in: msg('mostly in'),
   inflects_like: msg('conjugated like'),
+  short_form: msg('shortened to'),
+  short_for: msg('short for'),
 };
 
 /** Universal part-of-speech tags as the sheet heads its words; a provider's own word ("noun") passes through. */
@@ -362,6 +431,72 @@ function usedIn(items: unknown, t: Translate): string {
     ? USED_IN[Object.entries(item as Record<string, unknown>).map(([name, value]) => `${name}=${String(value)}`).sort().join('|')]
     : undefined).filter((phrase): phrase is string => !!phrase);
   return [...new Set(phrases)].reduce((said, phrase) => said ? t('{said} or {phrase}', { said, phrase: t(phrase) }) : t(phrase), '');
+}
+
+/** The kinds and the words one item of `beside` or `said_of` names, as alternatives; empty when it names none the app knows. */
+function namedIn(item: Record<string, unknown>, kinds: Record<string, string>, t: Translate): string {
+  return alternatives([...strings(item.kinds).map((each) => kinds[each]).filter(Boolean).map((each) => t(each)), ...strings(item.words)], t);
+}
+
+/** What stands beside the word, an item to a mark: "usually before an adjective", "before de", "with a possessive". */
+function beside(items: unknown, t: Translate): string[] {
+  if (!Array.isArray(items)) return [];
+  return (items as unknown[]).flatMap((each) => {
+    if (!each || typeof each !== 'object' || Array.isArray(each)) return [];
+    const item = each as Record<string, unknown>;
+    const what = namedIn(item, BESIDE_KINDS, t);
+    if (!what) return [];
+    const level = ITEM_LEVELS[text(item.level) ?? ''] ?? 0;
+    const side = text(item.side);
+    if (side === 'Before') {
+      return [[
+        t('before {what}', { what }), t('usually before {what}', { what }), t('often before {what}', { what }),
+        t('sometimes before {what}', { what }),
+      ][level]];
+    }
+    if (side === 'After') {
+      return [[
+        t('after {what}', { what }), t('usually after {what}', { what }), t('often after {what}', { what }),
+        t('sometimes after {what}', { what }),
+      ][level]];
+    }
+    if (side === 'With') {
+      return [[
+        t('with {what}', { what }), t('usually with {what}', { what }), t('often with {what}', { what }),
+        t('sometimes with {what}', { what }),
+      ][level]];
+    }
+    return [];
+  });
+}
+
+/** Who or what the word is said of, an item to a mark: "the subject is usually a thing", "said of fruit". */
+function saidOf(items: unknown, t: Translate): string[] {
+  if (!Array.isArray(items)) return [];
+  return (items as unknown[]).flatMap((each) => {
+    if (!each || typeof each !== 'object' || Array.isArray(each)) return [];
+    const item = each as Record<string, unknown>;
+    const what = namedIn(item, SAID_OF_KINDS, t);
+    if (!what) return [];
+    const level = ITEM_LEVELS[text(item.level) ?? ''] ?? 0;
+    const role = text(item.role);
+    if (role === 'Subject') {
+      return [[
+        t('the subject is {what}', { what }), t('the subject is usually {what}', { what }),
+        t('the subject is often {what}', { what }), t('the subject is sometimes {what}', { what }),
+      ][level]];
+    }
+    if (role === 'Object') {
+      return [[
+        t('the object is {what}', { what }), t('the object is usually {what}', { what }),
+        t('the object is often {what}', { what }), t('the object is sometimes {what}', { what }),
+      ][level]];
+    }
+    return [[
+      t('said of {what}', { what }), t('usually said of {what}', { what }), t('often said of {what}', { what }),
+      t('sometimes said of {what}', { what }),
+    ][level]];
+  });
 }
 
 /** "e", "e or i", "a, o or u": alternatives, the last joined with "or". */
@@ -497,6 +632,35 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   if (grammar.parenthetical === true) marks.push(t(LEVELLED_FLAGS.parenthetical[level('parenthetical')]));
   const copula = LEVELLED.copula[text(grammar.copula) ?? '']?.[level('copula')];
   if (copula) marks.push(t(copula));
+  const notWhere = usedIn(grammar.not_used_in, t);
+  if (notWhere) {
+    marks.push([
+      t('not used {where}', { where: notWhere }), t('not usually used {where}', { where: notWhere }),
+      t('often not used {where}', { where: notWhere }), t('sometimes not used {where}', { where: notWhere }),
+    ][level('not_used_in')]);
+  }
+  for (const key of ['reflexive_meaning', 'object_case', 'mood_after']) {
+    const said = SAID_OF_THE_WORD[key][text(grammar[key]) ?? '']?.[level(key)];
+    if (said) marks.push(t(said));
+  }
+  for (const key of ['num_type', 'reflexive_case']) {
+    const said = KINDS[key][text(grammar[key]) ?? ''];
+    if (said) marks.push(t(said));
+  }
+  for (const [key, said] of Object.entries(KIND_FLAGS)) {
+    if (grammar[key] === true) marks.push(t(said));
+  }
+  for (const key of ['gender_fixed', 'address', 'title', 'stands_alone']) {
+    if (grammar[key] === true) marks.push(t(LEVELLED_FLAGS[key][level(key)]));
+  }
+  const alsoAs = alternatives(strings(grammar.also_as).map((each) => A_PART_OF_SPEECH[each]).filter(Boolean).map((each) => t(each)), t);
+  if (alsoAs) {
+    marks.push([
+      t('also used as {what}', { what: alsoAs }), t('mostly used as {what}', { what: alsoAs }),
+      t('often used as {what}', { what: alsoAs }), t('sometimes used as {what}', { what: alsoAs }),
+    ][level('also_as')]);
+  }
+  marks.push(...beside(grammar.beside, t), ...saidOf(grammar.said_of, t));
   const byVariety = grammar.by_variety;
   if (byVariety && typeof byVariety === 'object') {
     for (const [variety, own] of Object.entries(byVariety as Record<string, DiscoverGrammar>)) {
