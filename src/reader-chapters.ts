@@ -5,6 +5,13 @@ export interface ReaderChapter {
   index: number;
   anchor: string;
   title: string;
+  /** A preface or title page: it comes before the story. */
+  front?: boolean;
+}
+
+/** Where a reader new to the book starts: the first chapter behind the prefaces, which stay in the contents. */
+export function storyStart(chapters: ReaderChapter[]): ReaderChapter | undefined {
+  return chapters.find(chapter => !chapter.front) ?? chapters[0];
 }
 
 export interface ChapterEnrichment {
@@ -43,6 +50,7 @@ export function parseReaderChapters(value: unknown): ReaderChapter[] {
     return [{
       index: row.index as number, anchor: row.anchor.slice(0, 300), title: row.title.slice(0, 300),
       ...(cast.length ? { cast } : {}),
+      ...(row.front === true ? { front: true } : {}),
     }];
   });
 }
@@ -75,7 +83,8 @@ export const chapterDiscoveryScript = `
       var primary = node.querySelector('[data-side="primary"]');
       var section = node.closest('section.chapter');
       var cast = section && section.getAttribute('data-character-cast');
-      return {index: index, cast: cast, anchor: node.id || '', title: (primary || node).textContent.trim().slice(0, 300)};
+      var front = !!section && section.getAttribute('data-front') === 'true';
+      return {index: index, cast: cast, front: front, anchor: node.id || '', title: (primary || node).textContent.trim().slice(0, 300)};
     });
     window.ReactNativeWebView.postMessage(JSON.stringify({type: 'chapters', chapters: chapters}));
   })();

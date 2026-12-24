@@ -75,7 +75,7 @@ import { glossScript } from '@/src/reader-gloss';
 import { PASSAGE_HIGHLIGHT, passageLookEndScript, passageLookRefreshScript, passageLookScript, passageOf } from '@/src/reader-passage';
 import {
   chapterDiscoveryScript, chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange,
-  chapterNumber, displayChapterTitle, parseReaderChapters, positionScript, type ReaderChapter,
+  chapterNumber, displayChapterTitle, parseReaderChapters, positionScript, storyStart, type ReaderChapter,
 } from '@/src/reader-chapters';
 import {
   excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
@@ -700,7 +700,11 @@ export default function ReaderScreen() {
           const passage = startPassage.current;
           startChapter.current = null;
           startPassage.current = null;
-          const target = wanted === null ? undefined : found.find(chapter => chapter.anchor === `chapter-${wanted}`);
+          // Nothing read yet and no chapter asked for: the book opens at the story, behind any preface.
+          const opening = progressRef.current <= 0 ? storyStart(found) : undefined;
+          const target = wanted === null
+            ? (opening && opening.index > 0 ? opening : undefined)
+            : found.find(chapter => chapter.anchor === `chapter-${wanted}`);
           // A page loaded again, or a text without the chapter, opens at the kept place and is read as on any visit.
           if (!target || passage === null) looking.current = false;
           // After the kept-place scroll the page performs on load, so the jump is the last word.

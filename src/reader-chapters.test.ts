@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange, chapterNumber, displayChapterTitle,
-  parseChapterEnrichments, parseReaderChapters, positionScript,
+  parseChapterEnrichments, parseReaderChapters, positionScript, storyStart,
 } from './reader-chapters';
 
 describe('reader chapter navigation', () => {
@@ -26,6 +26,12 @@ describe('reader chapter navigation', () => {
     ]);
     expect(result[0].cast).toEqual([entry, previous]);
     expect(result[1].cast).toBeUndefined();
+  });
+  it('starts a new reader at the story, behind the chapters marked as front matter', () => {
+    const chapters = parseReaderChapters([0, 1, 2].map(index => ({ index, anchor: `chapter-${index}`, title: 'T', front: index < 2 })));
+    expect(storyStart(chapters)?.index).toBe(2);
+    expect(storyStart(chapters.slice(0, 2))?.index).toBe(0);
+    expect(storyStart([])).toBeUndefined();
   });
   it('uses stable chapter sequence, not array position, and excludes stale estimates', () => {
     const chapter = {index: 0, anchor: 'chapter-11', title: 'V'};
