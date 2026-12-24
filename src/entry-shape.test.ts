@@ -112,6 +112,18 @@ describe('entry shape', () => {
     expect(grammarMarks({ initial: 'Impure' }, 'FR', t)).toEqual([]);
   });
 
+  it('says what a form stands before, the side of the noun it keeps to, and what a word does to the next one', () => {
+    // bel, begli, la, gran; a casa; la hache
+    expect(formLabel(form({ Gender: 'Masc', Number: 'Sing', Before: 'Cons' }), t, 'IT')).toBe('masculine singular, before a consonant');
+    expect(formLabel(form({ Gender: 'Masc', Number: 'Plur', Before: 'Vowel,Impure' }), t, 'IT'))
+      .toBe('masculine plural, before a vowel or s + consonant, z, gn');
+    expect(formLabel(form({ Gender: 'Fem', Number: 'Sing', Before: 'Cons,Impure' }), t, 'IT')).toBe('feminine singular, before any consonant');
+    expect(formLabel(form({ Number: 'Sing', Placement: 'Pre' }), t, 'ES')).toBe('singular before the noun');
+    expect(grammarMarks({ next_start: 'Double' }, 'IT', t)).toEqual(['doubles the next consonant']);
+    expect(grammarMarks({ gender: 'Fem', initial: 'Cons' }, 'ES', t)).toEqual(['feminine', 'takes la, not el']);
+    expect(grammarMarks({ gender: 'Fem', initial: 'Vowel' }, 'ES', t)).toEqual(['feminine']);
+  });
+
   it('says "usually" for a value that holds for most uses, and names the auxiliary in the language’s own word', () => {
     expect(grammarMarks({ position: 'Attr', mainly: ['position'] }, 'EN', t)).toEqual(['usually before a noun']);
     expect(grammarMarks({ valency: 'Intr', auxiliary: 'be', irregular: true, separable: true, separable_prefix: 'auf' }, 'DE', t))
@@ -472,6 +484,8 @@ describe('entry shape', () => {
     expect(facts([{ text: 'pinotage' }, { text: 'Pinotage', frequency: 'often' }])[1]).toEqual({ text: 'Pinotage', where: 'often', senses: [] });
     expect(facts([{ text: 'Vaseline', varieties: ['en-GB'], pre_reform: true, frequency: 'mainly' }])[0].where)
       .toBe('British, before the spelling reform, usually');
+    // French ognon beside oignon: the newer of two spellings that are both correct.
+    expect(facts([{ text: 'oignon' }, { text: 'ognon', reformed: true }])[1]).toEqual({ text: 'ognon', where: 'since the spelling reform', senses: [] });
     // "Earth" is written so in the second meaning only; the third sense is another word's and is not counted.
     const earth = [{ text: 'earth' }, { text: 'Earth', frequency: 'mainly' }];
     expect(facts(earth, [{ index: 1, lexeme: 1, spellings: ['earth'] }, { index: 2, lexeme: 1, spellings: ['earth', 'Earth'] }, { index: 3, lexeme: 2 }]))

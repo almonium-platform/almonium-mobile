@@ -338,11 +338,32 @@ const FEATURES: Record<string, Record<string, string>> = {
   Polite: { Infm: msg('informal'), Form: msg('polite'), Elev: msg('honorific'), Humb: msg('humble') },
   Variant: { Short: msg('short form') },
   PrepCase: { Pre: msg('after a preposition'), Npr: msg('without a preposition') },
+  // The form a word takes only on one side of its noun: Spanish gran, buen, primer
+  Placement: { Pre: msg('before the noun'), Post: msg('after the noun') },
 };
+
+/**
+ * How the next word begins when a form is the one used (a form's Before): Italian quel before a consonant, quell'
+ * before a vowel, quello before s and a consonant; French bel and cet before a vowel.
+ */
+const NEXT_START: Record<string, string> = {
+  Vowel: msg('a vowel'), Cons: msg('a consonant'), Impure: msg('s + consonant, z, gn'),
+};
+
+/** "before a vowel or s + consonant, z, gn": what a form stands before, or nothing when the next word does not choose it. */
+function standsBefore(stated: string | undefined, t: Translate): string {
+  const starts = (stated ?? '').split(',').filter(start => NEXT_START[start]);
+  if (!starts.length) return '';
+  // Italian la and una stand before every consonant, the ordinary ones and the ones that take lo.
+  const named = starts.includes('Cons') && starts.includes('Impure')
+    ? [...starts.filter(start => start === 'Vowel').map(start => t(NEXT_START[start])), t('any consonant')]
+    : starts.map(start => t(NEXT_START[start]));
+  return t('before {what}', { what: named.reduce((said, phrase) => said ? t('{said} or {phrase}', { said, phrase }) : phrase, '') });
+}
 
 /** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
 const FEATURE_ORDER = ['Variant', 'Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
-  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase'];
+  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase', 'Placement'];
 
 const RELATIONS: Record<string, string> = {
   derived_from: msg('from'),
@@ -606,8 +627,12 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   const nounClass = text(grammar.noun_class);
   if (nounClass) marks.push(t('noun class {nounClass}', {nounClass}));
   const stated = text(grammar.initial) ?? '';
-  const initial = language === 'IT' ? ITALIAN_INITIAL[stated]?.[gender === 'Fem' ? 1 : 0] : INITIAL[stated];
+  // Spanish states it only on a feminine noun in stressed a that keeps la and una: la hache, la a.
+  const initial = language === 'IT' ? ITALIAN_INITIAL[stated]?.[gender === 'Fem' ? 1 : 0]
+    : language === 'ES' ? (stated === 'Cons' ? msg('takes la, not el') : undefined) : INITIAL[stated];
   if (initial) marks.push(t(initial));
+  // Italian a, è, tre: the next word's first consonant is said double (a casa), which spelling does not show.
+  if (text(grammar.next_start) === 'Double') marks.push(t('doubles the next consonant'));
   const prefix = text(grammar.separable_prefix);
   if (prefix) marks.push(t('prefix {prefix}', { prefix }));
   for (const key of ['conjugation', 'declension']) {
@@ -710,7 +735,7 @@ export function formLabel(form: DiscoverForm, t: Translate, language = '', partO
   // "plural, usually": the form a word mostly takes, beside another of the same features.
   const howOften = form.frequency === 'mainly' ? t('usually') : form.frequency === 'often' ? t('often')
     : form.frequency === 'sometimes' ? t('sometimes') : '';
-  return [...readings, [...new Set(words)].join(' '), ...form.varieties.map((variety) => varietyName(variety, t)), howOften, form.note].filter(Boolean).join(', ');
+  return [...readings, [...new Set(words)].join(' '), standsBefore(features.Before, t), ...form.varieties.map((variety) => varietyName(variety, t)), howOften, form.note].filter(Boolean).join(', ');
 }
 
 /**
@@ -759,6 +784,7 @@ export function lexemeFacts(lexeme: DiscoverLexeme, language: string, t: Transla
       where: [
         scriptName(spelling.script, spelling.text), ...spelling.varieties.map((variety) => varietyName(variety, t)),
         ...(spelling.preReform ? [t('before the spelling reform')] : []),
+        ...(spelling.reformed ? [t('since the spelling reform')] : []),
         ...(spelling.frequency ? [spelling.frequency === 'mainly' ? t('usually') : t('often')] : []),
       ].filter(Boolean).join(', '),
       senses: spelling.frequency ? spelledIn(spelling.text, lexeme.index, senses) : [],
