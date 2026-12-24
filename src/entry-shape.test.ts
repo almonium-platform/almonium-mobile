@@ -121,7 +121,7 @@ describe('entry shape', () => {
     expect(formLabel(form({ Number: 'Sing', Placement: 'Pre' }), t, 'ES')).toBe('singular before the noun');
     expect(grammarMarks({ next_start: 'Double' }, 'IT', t)).toEqual(['doubles the next consonant']);
     expect(grammarMarks({ gender: 'Fem', initial: 'Cons' }, 'ES', t)).toEqual(['feminine', 'takes la, not el']);
-    expect(grammarMarks({ gender: 'Fem', initial: 'Vowel' }, 'ES', t)).toEqual(['feminine']);
+    expect(grammarMarks({ gender: 'Fem', initial: 'Vowel' }, 'ES', t)).toEqual(['feminine', 'takes el and un in the singular']);
   });
 
   it('says "usually" for a value that holds for most uses, and names the auxiliary in the language’s own word', () => {
