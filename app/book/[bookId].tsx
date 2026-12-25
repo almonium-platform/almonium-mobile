@@ -15,6 +15,7 @@ import { Screen } from '@/components/screen';
 import { Button, Card } from '@/components/ui';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { api } from '@/src/api';
+import { bookPitch } from '@/src/book-pitch';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { languageName } from '@/src/languages';
@@ -158,6 +159,7 @@ export default function BookDetailsScreen() {
   const pages = Math.max(1, Math.ceil(book.wordCount / 250));
   const spelling = spellingLabel(book.spelling);
   const respelled = spellingNote(book.spelling, book.spellingUpdated);
+  const pitch = bookPitch(book);
   // Open to guests too: anyone who sees the book can say its rights are wrong.
   const reportSlug = book.editionSlug ?? slug;
   const readerParams = { bookId: String(book.id), language: language || book.language, title: book.title, ...(book.editionSlug ? { slug: book.editionSlug } : {}) };
@@ -196,6 +198,14 @@ export default function BookDetailsScreen() {
           </Pressable>}
         </View>
       </View>
+
+      {/* Why to open it, before the button that does: one line, then a short paragraph. A book with neither shows nothing here. */}
+      {pitch && (
+        <View style={styles.pitch}>
+          {!!pitch.hook && <Text style={styles.pitchHook}>{pitch.hook}</Text>}
+          {!!pitch.whyRead && <Text style={styles.pitchText}>{pitch.whyRead}</Text>}
+        </View>
+      )}
 
       <Button onPress={() => router.push({ pathname: '/reader/[bookId]', params: readerParams })}>
         {guest
@@ -476,6 +486,9 @@ const useStyles = createThemedStyles((colors) => ({
   note: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   favorite: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 5 },
   favoriteText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  pitch: { gap: 8 },
+  pitchHook: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: serifLineHeight(19) },
+  pitchText: { color: colors.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 23 },
   stats: { flexDirection: 'row', alignItems: 'center' },
   stat: { flex: 1, gap: 3, alignItems: 'center' },
   divider: { width: 1, height: 32, backgroundColor: colors.line },

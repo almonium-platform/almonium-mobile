@@ -12,6 +12,7 @@ import { BookCover } from '@/components/book-cover';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
+import { bookHook } from '@/src/book-pitch';
 import { useNotice } from '@/src/notice-context';
 import { downloadedBooks } from '@/src/offline-books';
 import { editionLabel, libraryEntries, shelfRows, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
@@ -159,6 +160,7 @@ export default function BooksScreen() {
             {rows.map((row, index) => {
               const dim = offline && !row.offline;
               const { place, chapterCount } = row.book;
+              const hook = bookHook(row.book);
               const target = row.book.hasParallelTranslation && fluent ? `${row.book.language} → ${fluent}` : row.book.language;
               const line = [
                 target,
@@ -176,6 +178,7 @@ export default function BooksScreen() {
                   <BookCover title={row.book.title} author={row.book.author} workSlug={row.book.workSlug} coverUrl={row.book.coverUrl} width={52} height={76} rule />
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle} numberOfLines={2}>{shortTitle(row.book.title)}</Text>
+                    {!!hook && <Text style={styles.rowHook} numberOfLines={1}>{hook}</Text>}
                     <Text style={styles.rowMeta} numberOfLines={2}>{line}</Text>
                     <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
                     <Text style={styles.rowPlace} numberOfLines={1}>
@@ -255,6 +258,8 @@ const useStyles = createThemedStyles((colors) => ({
   pressed: { opacity: 0.7 },
   rowCopy: { flex: 1, gap: 4 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
+  // The line that sells the book, when it has one: a single line, so a row with its place and bar stays short.
+  rowHook: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 13, lineHeight: serifLineHeight(13) },
   rowMeta: { color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   track: { height: 4, marginTop: 2, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' },
   bar: { height: 4, backgroundColor: colors.primary },

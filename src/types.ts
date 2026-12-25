@@ -91,6 +91,8 @@ export interface BookSummary {
   hasParallelTranslation: boolean;
   hasTranslation: boolean;
   isTranslation: boolean;
+  /** One line that sells the book, in the interface language; null or absent until it has one, and always for a reader's own upload. Read it through `bookHook`. */
+  hook?: string | null;
 }
 
 /** The author's chapter, and the part of it when the chapter is read in parts; all from 1. */
@@ -143,6 +145,8 @@ export interface BookDetails extends BookSummary {
   originalId?: string;
   originalTitle?: string;
   translator?: string;
+  /** Two or three sentences on what the book is and why to read it, in the interface language; null or absent like `hook`. Read both through `bookPitch`. */
+  whyRead?: string | null;
 }
 
 export interface BookMiniDetails {

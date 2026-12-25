@@ -1,3 +1,4 @@
+import { bookHook } from './book-pitch';
 import type { Translate } from './i18n';
 import type { BookSummary, CefrLevel } from './types';
 
@@ -78,6 +79,8 @@ export interface LibraryEntry {
   workSlug: string;
   title: string;
   author: string;
+  /** The line that sells the work: the opened edition's, else any other edition's; null when none has one. */
+  hook: string | null;
   levels: CefrLevel[];
   /** The editions the work actually has, original first: what the foot says the book reaches (decision 13). */
   editions: EditionLevel[];
@@ -106,7 +109,8 @@ export function libraryEntries(books: BookSummary[], shelfIds: ReadonlySet<strin
     const onShelf = sorted.find((edition) => shelfIds.has(edition.id));
     const book = onShelf ?? sorted[0];
     const levels = [...new Set(sorted.map((edition) => edition.cefrLevel))].filter(Boolean) as CefrLevel[];
-    entries.push({ book, workSlug, title: book.title, author: book.author, levels, editions: editionLevels(sorted), variants: sorted, wordCount: book.wordCount, onShelf: Boolean(onShelf) });
+    const hook = bookHook(book) ?? sorted.map(bookHook).find(Boolean) ?? null;
+    entries.push({ book, workSlug, title: book.title, author: book.author, hook, levels, editions: editionLevels(sorted), variants: sorted, wordCount: book.wordCount, onShelf: Boolean(onShelf) });
   }
   return entries.sort((a, b) => (levelRank(a.levels[0]) - levelRank(b.levels[0])) || a.title.localeCompare(b.title));
 }

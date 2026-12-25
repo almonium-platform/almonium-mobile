@@ -87,6 +87,7 @@ export default function LibraryScreen() {
                 <View style={styles.rowCopy}>
                   <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
                   <Text style={styles.rowAuthor} numberOfLines={1}>{item.author}</Text>
+                  {!!item.hook && <Text style={styles.rowHook} numberOfLines={2}>{item.hook}</Text>}
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {[...item.editions.map((edition) => editionLabel(t, edition)), t('{count} words', { count: thousands(item.wordCount) }), item.onShelf ? t('on your shelf') : null].filter(Boolean).join(' · ')}
                   </Text>
@@ -123,6 +124,8 @@ const useStyles = createThemedStyles((colors) => ({
   rowCopy: { flex: 1, gap: 3 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
   rowAuthor: { color: colors.muted, fontSize: 13 },
+  // The line that sells the book, when it has one: quieter than the title it sits under.
+  rowHook: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 13, lineHeight: serifLineHeight(13) },
   rowMeta: { color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   loading: { paddingVertical: 40 },
   empty: { gap: 8, paddingVertical: 32, paddingHorizontal: 24 },

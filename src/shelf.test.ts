@@ -53,6 +53,20 @@ describe('the library', () => {
     ]);
     expect(presentLevels(entries)).toEqual(['B1', 'B2', 'C1']);
   });
+  it('carries the line that sells the work, from whichever edition has one', () => {
+    const hook = 'A scientist makes a man and cannot bear to look at him.';
+    const entries = libraryEntries([
+      ...books.filter((entry) => entry.workSlug === 'pride'),
+      book({ id: 'fr-c1', workSlug: 'frank', title: 'Frankenstein', author: 'Mary Shelley', cefrLevel: 'C1', hook }),
+      book({ id: 'fr-b2', workSlug: 'frank', title: 'Frankenstein', author: 'Mary Shelley', cefrLevel: 'B2', hook: null }),
+      book({ id: 'tm', workSlug: 'time', title: 'The Time Machine', author: 'H. G. Wells', cefrLevel: 'B1', hook: '  ' }),
+    ]);
+    expect(entries.map((entry) => [entry.title, entry.book.id, entry.hook])).toEqual([
+      ['The Time Machine', 'tm', null],
+      ['Frankenstein', 'fr-b2', hook],
+      ['Pride and Prejudice', 'pp-b2', null],
+    ]);
+  });
   it('filters by words, level and length', () => {
     const entries = books;
     expect(libraryEntries(filterLibrary(entries, { ...allEditions, search: 'wells', level: null, length: null })).map((entry) => entry.title)).toEqual(['The Time Machine']);

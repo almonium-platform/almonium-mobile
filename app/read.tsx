@@ -13,6 +13,7 @@ import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries
 import { GuestHeader } from '@/components/guest-header';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
+import { bookHook } from '@/src/book-pitch';
 import { defaultGuestLanguage, readGuestLastRead, type GuestLastRead } from '@/src/guest';
 import { languageName } from '@/src/languages';
 import { createThemedStyles, darkColors, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
@@ -107,19 +108,23 @@ export default function GuestLibraryScreen() {
             {!!languages.length && <LibraryControls filters={filters} levels={levels} onChange={setFilters} />}
           </View>
         }
-        renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <BookCover title={item.title} author={item.author} workSlug={item.workSlug} coverUrl={item.coverUrl} width={64} height={92} />
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
-              <Text style={styles.rowAuthor} numberOfLines={1}>{item.author}</Text>
-              <View style={styles.rowMeta}>
-                {editionLevels([item]).map(edition => <Text key={edition.kind} style={styles.rowNote}>{editionLabel(t, edition)}</Text>)}
-                {item.hasParallelTranslation && <Text style={styles.rowNote}>{t('Parallel text')}</Text>}
+        renderItem={({ item }) => {
+          const hook = bookHook(item);
+          return (
+            <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <BookCover title={item.title} author={item.author} workSlug={item.workSlug} coverUrl={item.coverUrl} width={64} height={92} />
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
+                <Text style={styles.rowAuthor} numberOfLines={1}>{item.author}</Text>
+                {!!hook && <Text style={styles.rowHook} numberOfLines={2}>{hook}</Text>}
+                <View style={styles.rowMeta}>
+                  {editionLevels([item]).map(edition => <Text key={edition.kind} style={styles.rowNote}>{editionLabel(t, edition)}</Text>)}
+                  {item.hasParallelTranslation && <Text style={styles.rowNote}>{t('Parallel text')}</Text>}
+                </View>
               </View>
-            </View>
-          </Pressable>
-        )}
+            </Pressable>
+          );
+        }}
         ListEmptyComponent={
           books.isLoading ? (
             <ActivityIndicator color={colors.primary} style={styles.loading} />
@@ -168,6 +173,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   rowCopy: { flex: 1, gap: 5 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
   rowAuthor: { color: colors.muted, fontSize: 13 },
+  // The line that sells the book, when it has one: quieter than the title it sits under.
+  rowHook: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 13, lineHeight: serifLineHeight(13) },
   rowMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 2 },
   rowNote: { color: colors.muted, fontSize: 12 },
   loading: { paddingVertical: 40 },
