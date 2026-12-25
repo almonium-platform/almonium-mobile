@@ -120,6 +120,9 @@ describe('entry shape', () => {
     expect(formLabel(form({ Gender: 'Fem', Number: 'Sing', Before: 'Cons,Impure' }), t, 'IT')).toBe('feminine singular, before any consonant');
     expect(formLabel(form({ Number: 'Sing', Placement: 'Pre' }), t, 'ES')).toBe('singular before the noun');
     expect(grammarMarks({ next_start: 'Double' }, 'IT', t)).toEqual(['doubles the next consonant']);
+    expect(grammarMarks({ read: 'Full' }, 'DE', t)).toEqual(['read as the full words']);
+    expect(grammarMarks({ read: 'Letters' }, 'EN', t)).toEqual(['said letter by letter']);
+    expect(grammarMarks({ read: 'Word' }, 'EN', t)).toEqual(['said as a word']);
     expect(grammarMarks({ gender: 'Fem', initial: 'Cons' }, 'ES', t)).toEqual(['feminine', 'takes la, not el']);
     expect(grammarMarks({ gender: 'Fem', initial: 'Vowel' }, 'ES', t)).toEqual(['feminine', 'takes el and un in the singular']);
   });
