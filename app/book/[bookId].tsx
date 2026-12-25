@@ -423,7 +423,7 @@ function Contents({ chapters, onOpen }: { chapters: ChapterEnrichment[]; onOpen(
       })}
       {!all && groups.length > rows.length && (
         <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={styles.contentsMore}>
-          <Text style={styles.contentsMoreText}>{t('All {count} chapters', { count: groups.length })}</Text>
+          <Text style={styles.contentsMoreText}>{t('All {count} sections', { count: groups.length })}</Text>
         </Pressable>
       )}
     </View>

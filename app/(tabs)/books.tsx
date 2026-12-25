@@ -180,7 +180,7 @@ export default function BooksScreen() {
                     <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
                     <Text style={styles.rowPlace} numberOfLines={1}>
                       {place && chapterCount
-                        ? t('{percentage}% · chapter {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
+                        ? t('{percentage}% · section {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
                         : t('{percentage}%', { percentage: row.progress })}
                     </Text>
                   </View>

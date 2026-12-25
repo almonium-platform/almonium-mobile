@@ -649,7 +649,7 @@ export default function ReaderScreen() {
     const place = chapterPlace(chapterGroups, item => item.index === chapter.index);
     const detail = chapterEnrichment(chapter, enrichment);
     return [
-      place && t('Chapter {number} of {total}', { number: place.group.number, total: chapterGroups.length }),
+      place && t('{number} of {total}', { number: place.group.number, total: chapterGroups.length }),
       place && place.group.parts.length > 1 && t('Part {number} of {total}', { number: place.part, total: place.group.parts.length }),
       detail?.cefrEstimate && `${t('Estimated')} ${detail.cefrEstimate}`,
     ].filter(Boolean).join(' · ');
@@ -1273,7 +1273,7 @@ export default function ReaderScreen() {
             <Text style={styles.sheetTitle}>{t('Contents')}</Text>
             {chaptersReady && chapters.length > 0 && !(showingCast && cast) && (
               <Text style={styles.sheetSubtitle}>
-                {t('{count, plural, one {# chapter} other {# chapters}}', { count: chapterGroups.length })}
+                {t('{count, plural, one {# section} other {# sections}}', { count: chapterGroups.length })}
                 {levelRange ? ` · ${levelRange}` : ''}
               </Text>
             )}
