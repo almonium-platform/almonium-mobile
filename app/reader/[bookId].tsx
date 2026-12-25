@@ -29,6 +29,7 @@ import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
+import { abbreviationAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
@@ -116,11 +117,12 @@ const selectionScript = `
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word.segment.length);
         if (Array.from(range.getClientRects()).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) {
-          return word.segment;
+          return {word: word.segment, wider: abbreviationAround(node.data, word.index, word.index + word.segment.length)};
         }
       }
     }
-    function reportSelection(tapped, word) {
+    ${abbreviationAroundScript}
+    function reportSelection(tapped, word, wider) {
       const selection = window.getSelection();
       const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
       if (!text || text.length > 80) return;
@@ -137,7 +139,7 @@ const selectionScript = `
       }
       const mark = node?.closest('[data-sense-id]');
       const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, companion,
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, companion, wider,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
     document.addEventListener('click', function (event) {
@@ -146,8 +148,8 @@ const selectionScript = `
       if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
-        const word = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
-        if (word) reportSelection(target, word);
+        const tapped = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
+        if (tapped) reportSelection(target, tapped.word, tapped.wider);
       }
     });
     document.addEventListener('selectionchange', function () {
@@ -690,7 +692,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
@@ -742,14 +744,22 @@ export default function ReaderScreen() {
           return;
         }
         if (payload.type === 'selection' && payload.text) {
-          const entry = normalizedLookupEntry(payload.text);
-          if (entry) {
-            setWordSaved(false);
-            setWordSaveError('');
-            setProduceSelected(false);
-            setSenseIndex(0);
+          const word = normalizedLookupEntry(payload.text);
+          if (word) {
             const language = payload.companion === true && parallelActive ? parallelLanguage : undefined;
-            setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
+            const open = (entry: string) => {
+              setWordSaved(false);
+              setWordSaveError('');
+              setProduceSelected(false);
+              setSenseIndex(0);
+              setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
+            };
+            // A tap on one part of "z. B." or on the n of "n°": the whole abbreviation when the dictionary knows it,
+            // and the word alone when it does not ("No. Yes." looks the same) or cannot be asked.
+            const wider = typeof payload.wider === 'string' && payload.wider.length <= 24 ? payload.wider : '';
+            const asked = language ?? sourceLanguage;
+            if (wider && asked) api.recognizesEntry(wider, asked).then(known => open(known ? wider : word), () => open(word));
+            else open(word);
           }
         }
         if (payload.type === 'character' && typeof payload.name === 'string' && typeof payload.body === 'string'
