@@ -11,6 +11,12 @@ describe('reader chapter navigation', () => {
       .toEqual([{sequence: 11, title: '', analysisStatus: 'complete', cefrEstimate: null, descriptions: ['Opening.']}]);
     expect(parseChapterEnrichments([{sequence: 1, title: 'CHAPTER I.', analysisStatus: 'pending'}])[0].title).toBe('CHAPTER I.');
   });
+  it('reads which part of a longer chapter a row is and drops a broken one', () => {
+    const row = {sequence: 2, title: '', analysisStatus: 'complete', cefrEstimate: 'B2', descriptions: []};
+    expect(parseChapterEnrichments([{...row, part: {first: 1, number: 2, count: 6}}])[0].part).toEqual({first: 1, number: 2, count: 6});
+    expect(parseChapterEnrichments([{...row, part: null}])[0]).toEqual(row);
+    expect(parseChapterEnrichments([{...row, part: {first: 1}}])[0]).toEqual(row);
+  });
   it('accepts local heading metadata but ignores malformed messages', () => {
     const valid = {index: 0, anchor: 'chapter-11', title: 'Chapter V'};
     expect(parseReaderChapters([valid, null, {index: '1'}, {index: -1, anchor: '', title: ''}])).toEqual([valid]);

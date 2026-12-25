@@ -14,6 +14,13 @@ export function storyStart(chapters: ReaderChapter[]): ReaderChapter | undefined
   return chapters.find(chapter => !chapter.front) ?? chapters[0];
 }
 
+/** Part `number` of `count` of a chapter the Studio cut by size; `first` is the sequence of the part that opens it. */
+export interface ChapterPart {
+  first: number;
+  number: number;
+  count: number;
+}
+
 export interface ChapterEnrichment {
   sequence: number;
   /** The processor's heading text; the book page lists chapters from it before any text is loaded. */
@@ -21,6 +28,15 @@ export interface ChapterEnrichment {
   analysisStatus: string;
   cefrEstimate: string | null;
   descriptions: string[];
+  /** Set when this row is only a part of a longer chapter; the later parts have no title. */
+  part?: ChapterPart;
+}
+
+function parsePart(value: unknown): ChapterPart | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { first, number, count } = value as Record<string, unknown>;
+  if (!Number.isInteger(first) || !Number.isInteger(number) || !Number.isInteger(count)) return undefined;
+  return { first: first as number, number: number as number, count: count as number };
 }
 
 export function parseChapterEnrichments(value: unknown): ChapterEnrichment[] {
@@ -29,12 +45,14 @@ export function parseChapterEnrichments(value: unknown): ChapterEnrichment[] {
     if (!item || typeof item !== 'object') return [];
     const row = item as Record<string, unknown>;
     if (!Number.isInteger(row.sequence) || typeof row.analysisStatus !== 'string') return [];
+    const part = parsePart(row.part);
     return [{
       sequence: row.sequence as number,
       title: typeof row.title === 'string' ? row.title.slice(0, 300) : '',
       analysisStatus: row.analysisStatus,
       cefrEstimate: typeof row.cefrEstimate === 'string' && /^(A1|A2|B1|B2|C1|C2)$/.test(row.cefrEstimate) ? row.cefrEstimate : null,
       descriptions: Array.isArray(row.descriptions) ? row.descriptions.filter((text): text is string => typeof text === 'string') : [],
+      ...(part ? { part } : {}),
     }];
   });
 }
