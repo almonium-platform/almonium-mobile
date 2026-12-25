@@ -39,13 +39,15 @@ export interface SoundDetails {
   qualifier?: string;
 }
 
-export function soundDetails(value: unknown): SoundDetails {
+/** `variety` says whose accent a number is: the pitch of Tokyo speech, or the Swedish word accent 1 or 2. */
+export function soundDetails(value: unknown, variety = ''): SoundDetails {
   const d = fields(value);
   const accent = d['accent'];
   const notation = text(d['notation']);
   const qualifier = join([
     notation === 'stress' ? '' : notation,
-    typeof accent === 'number' ? 'Tokyo pitch accent ' + accent + (accent === 0 ? ' (no drop)' : '') : '',
+    typeof accent !== 'number' ? '' : variety.toLowerCase().startsWith('sv') ? 'word accent ' + accent
+      : 'Tokyo pitch accent ' + accent + (accent === 0 ? ' (no drop)' : ''),
     named(qualifiers, text(d['note'])),
   ]);
   return {

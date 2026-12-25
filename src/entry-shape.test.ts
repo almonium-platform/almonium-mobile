@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseDiscoverLookup, type DiscoverForm } from './discover';
+import { soundDetails } from './entry-details';
 import { citedParts, readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, relationLabel, senseFacts, senseMarks, withoutCitations, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
@@ -9,6 +10,23 @@ const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {
   form: 'x', features, varieties: [], senses: [], reading: null, note: null, ...extra,
 });
 const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
+
+it('names what Swedish and Turkish entries add: en and ett, the supine, the two presents, cases and verb relations', () => {
+  expect(grammarMarks({gender: 'Com'}, 'SV', t, 'NOUN')).toEqual(['en']);
+  expect(grammarMarks({gender: 'Neut'}, 'SV', t, 'NOUN')).toEqual(['ett']);
+  expect(grammarMarks({gender: 'Neut'}, 'RU', t, 'NOUN')).toEqual(['neuter']);
+  expect(formLabel(form({VerbForm: 'Sup'}), t, 'SV')).toBe('supine');
+  expect(formLabel(form({Tense: 'Pres', Aspect: 'Hab', Person: '3', Number: 'Sing'}), t, 'TR')).toBe('3rd person singular aorist');
+  expect(formLabel(form({Tense: 'Pres', Aspect: 'Prog', Person: '3', Number: 'Sing'}), t, 'TR')).toBe('3rd person singular present continuous');
+  expect(formLabel(form({Case: 'Abl'}), t, 'TR')).toBe('ablative');
+  expect(grammarMarks({object_case: 'Abl'}, 'TR', t, 'VERB')).toEqual(['takes an ablative object']);
+  expect(grammarMarks({object_case: 'Ins', mainly: ['object_case']}, 'TR', t, 'VERB')).toEqual(['usually takes an instrumental object']);
+  const relation = (type: string) => relationLabel({type, lemma: 'x', partOfSpeech: 'VERB', senses: [], features: null}, t);
+  expect(['causative_of', 'passive_of', 'reciprocal_of', 'reflexive_of'].map(relation))
+    .toEqual(['causative of', 'passive of', 'reciprocal of', 'reflexive of']);
+  expect(soundDetails({accent: 2}, 'sv-SE').qualifier).toBe('word accent 2');
+  expect(soundDetails({accent: 2, notation: 'kana'}, 'ja-JP').qualifier).toBe('kana · Tokyo pitch accent 2');
+});
 
 describe('entry shape', () => {
   it('names the morphological features of forms and keeps alternatives together', () => {

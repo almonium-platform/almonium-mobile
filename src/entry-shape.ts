@@ -188,6 +188,10 @@ const SAID_OF_THE_WORD: Record<string, Record<string, Levelled>> = {
     Acc: [msg('takes an accusative object'), msg('usually takes an accusative object'), msg('often takes an accusative object'), msg('sometimes takes an accusative object')],
     Dat: [msg('takes a dative object'), msg('usually takes a dative object'), msg('often takes a dative object'), msg('sometimes takes a dative object')],
     Gen: [msg('takes a genitive object'), msg('usually takes a genitive object'), msg('often takes a genitive object'), msg('sometimes takes a genitive object')],
+    // Turkish: korkmak takes the ablative, evlenmek what stands with ile, ısrar etmek the locative
+    Abl: [msg('takes an ablative object'), msg('usually takes an ablative object'), msg('often takes an ablative object'), msg('sometimes takes an ablative object')],
+    Ins: [msg('takes an instrumental object'), msg('usually takes an instrumental object'), msg('often takes an instrumental object'), msg('sometimes takes an instrumental object')],
+    Loc: [msg('takes a locative object'), msg('usually takes a locative object'), msg('often takes a locative object'), msg('sometimes takes a locative object')],
   },
   mood_after: {
     Sub: [msg('followed by the subjunctive'), msg('usually followed by the subjunctive'), msg('often followed by the subjunctive'), msg('sometimes followed by the subjunctive')],
@@ -323,12 +327,14 @@ const AUXILIARIES: Record<string, { have: string; be: string }> = {
 };
 
 const GERMAN_ARTICLES: Record<string, string> = { Masc: 'der', Fem: 'die', Neut: 'das' };
+// Swedish has two genders and names them by the article: an en word (utrum, Com in the entry) and an ett word.
+const SWEDISH_ARTICLES: Record<string, string> = { Com: 'en', Neut: 'ett' };
 
 const FEATURES: Record<string, Record<string, string>> = {
   Number: { Sing: msg('singular'), Plur: msg('plural'), Dual: msg('dual'), Count: msg('after numbers') },
   Case: {
     Nom: msg('nominative'), Gen: msg('genitive'), Dat: msg('dative'), Acc: msg('accusative'),
-    Ins: msg('instrumental'), Loc: msg('locative'), Loc2: msg('second locative'), Par: msg('partitive'), Voc: msg('vocative'),
+    Ins: msg('instrumental'), Loc: msg('locative'), Loc2: msg('second locative'), Par: msg('partitive'), Voc: msg('vocative'), Abl: msg('ablative'),
   },
   // Vir and Nvir are the two genders of the Polish plural: the dictionaries' mos and nmos
   Gender: {
@@ -397,6 +403,10 @@ const RELATIONS: Record<string, string> = {
   inflects_like: msg('conjugated like'),
   short_form: msg('shortened to'),
   short_for: msg('short for'),
+  causative_of: msg('causative of'),
+  passive_of: msg('passive of'),
+  reciprocal_of: msg('reciprocal of'),
+  reflexive_of: msg('reflexive of'),
 };
 
 /** Universal part-of-speech tags as the sheet heads its words; a provider's own word ("noun") passes through. */
@@ -630,7 +640,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   const gender = text(grammar.gender);
   if (gender) {
     const oneForm = gender === 'Com' && !!partOfSpeech && !NOUNS.has(partOfSpeech.toUpperCase());
-    marks.push(language === 'DE' && GERMAN_ARTICLES[gender] ? GERMAN_ARTICLES[gender] : oneForm ? t(ONE_FORM_FOR_BOTH_GENDERS) : named(GRAMMAR.gender, gender, t));
+    const article = language === 'DE' ? GERMAN_ARTICLES[gender] : language === 'SV' && !oneForm ? SWEDISH_ARTICLES[gender] : '';
+    marks.push(article || (oneForm ? t(ONE_FORM_FOR_BOTH_GENDERS) : named(GRAMMAR.gender, gender, t)));
   }
   // der or das Joghurt: the genders a noun is also used with.
   const also = alternatives(strings(grammar.gender_also).filter((each) => ALSO_GENDERS.includes(each)).map((each) => t(GRAMMAR.gender[each])), t);
@@ -774,6 +785,13 @@ export function formLabel(form: DiscoverForm, t: Translate, language = '', partO
     } else words.push(participle);
   } else if (verbForms.includes('Inf')) words.push(t('infinitive'));
   else if (verbForms.includes('Ger')) words.push(t('gerund'));
+  // The Swedish form after har and hade (talat, skrivit), which is not the past participle
+  else if (verbForms.includes('Sup')) words.push(t('supine'));
+  // The two presents of Turkish: geniş zaman (gelir) and the present in -iyor (geliyor)
+  const aspects = (features.Aspect ?? '').split(',');
+  const present = words.indexOf(named(FEATURES.Tense, 'Pres', t));
+  if (present >= 0 && aspects.includes('Hab')) words.splice(present, 1, t('aorist'));
+  else if (present >= 0 && aspects.includes('Prog')) words.splice(present, 1, t('present continuous'));
   const sounds = Object.entries(form.ipa ?? {});
   const readings = sounds.map(([tag, ipa]) => sounds.length === 1 ? ipa : varietyName(tag, t) + ' ' + ipa);
   // "plural, usually": the form a word mostly takes, beside another of the same features.

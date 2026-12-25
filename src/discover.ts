@@ -216,7 +216,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   const status = text(data.clipStatus);
   return {
     variety: text(data.variety),
-    ...soundDetails(data.details),
+    ...soundDetails(data.details, text(data.variety) ?? ''),
     ipa: text(data.ipa),
     ...(text(data.form) ? {form: text(data.form)!} : {}),
     ...(data.matchesContext === true ? {matchesContext: true} : {}),
