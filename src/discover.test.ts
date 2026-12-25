@@ -270,6 +270,36 @@ describe('parseDiscoverLookup', () => {
       expect(missCopy(wanting('FAILED').miss!, 'flâneries', 'French', t)).toEqual(today);
     });
 
+    it('says a shortened spelling a member asked for is being written, in place of calling it a misspelling', () => {
+      const shortened = { ...legacy, entry: 'thx', senses: [], miss: { kind: 'SHORTENED_OR_MISSPELLED', word: 'thx', suggestions: [], generation: 'ON_DEMAND' } };
+      const asked = (state: string) => parseDiscoverLookup({ ...shortened, wanted: { word: 'thx', state } });
+      const says = (lookup: ReturnType<typeof parseDiscoverLookup>) => missCopy(lookup.miss!, lookup.entry, 'English', t, lookup.wanted);
+      expect(says(parseDiscoverLookup(shortened))).toEqual({ title: '“thx” is an abbreviation or a misspelling.', detail: null });
+      expect(says(asked('QUEUED'))).toEqual({
+        title: 'We’re writing the entry for “thx” now.',
+        detail: 'It usually takes a minute or two. It will appear here by itself.',
+      });
+      expect(wantedPolls(asked('WRITING'))).toBe(true);
+      expect(says(asked('LATER'))).toEqual({
+        title: '“thx” is an abbreviation or a misspelling.',
+        detail: 'It is in line to be written; look it up again later.',
+      });
+      expect(says(wantedNext(asked('WRITING'), { word: 'thx', state: 'FAILED' }))).toEqual({
+        title: '“thx” is an abbreviation or a misspelling.',
+        detail: null,
+      });
+      const unknown = parseDiscoverLookup({
+        ...legacy, entry: 'km/h', senses: [],
+        miss: { kind: 'UNKNOWN', word: 'km/h', suggestions: [], generation: 'ON_DEMAND' },
+        wanted: { word: 'km/h', state: 'QUEUED' },
+      });
+      expect(says(unknown).title).toBe('We’re writing the entry for “km/h” now.');
+      expect(says({ ...unknown, wanted: { word: 'km/h', state: 'LATER' } })).toEqual({
+        title: 'No English word “km/h” that we know of.',
+        detail: 'It is in line to be written; look it up again later.',
+      });
+    });
+
     it('keeps waiting only while the entry is on its way', () => {
       expect(['QUEUED', 'WRITING', 'WRITTEN', 'LATER', 'FAILED'].map((state) => wantedPolls(wanting(state)))).toEqual([
         true,

@@ -146,12 +146,18 @@ export interface DiscoverLookup {
   scriptMismatch: boolean;
   /** Set when the dictionary has no entry for the word in the language asked for. */
   miss: DiscoverMiss | null;
-  /** Set when a word with no entry yet has been handed to the writer; only ever beside a NOT_WRITTEN miss. */
+  /**
+   * Set when a word with no entry yet has been handed to the writer: beside a NOT_WRITTEN miss, or beside an
+   * abbreviation a member asked to have written.
+   */
   wanted: DiscoverWanted | null;
 }
 
 export const DISCOVER_MISS_KINDS = ['NOT_WRITTEN', 'NAME', 'SHORTENED_OR_MISSPELLED', 'FRAGMENT', 'UNKNOWN'] as const;
 export type DiscoverMissKind = (typeof DISCOVER_MISS_KINDS)[number];
+
+/** The misses an entry can be written for: a word not written yet, and an abbreviation a member asked for. */
+const MAY_BE_WRITTEN: readonly DiscoverMissKind[] = ['NOT_WRITTEN', 'SHORTENED_OR_MISSPELLED', 'UNKNOWN'];
 
 /**
  * What a word with no entry is, as far as the backend can tell: a word (or a form of `word`) not written yet, a
@@ -356,7 +362,7 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     availableLanguages: strings(data.availableLanguages),
     scriptMismatch: data.scriptMismatch === true,
     miss,
-    wanted: miss?.kind === 'NOT_WRITTEN' ? parseWanted(data.wanted) : null,
+    wanted: miss && MAY_BE_WRITTEN.includes(miss.kind) ? parseWanted(data.wanted) : null,
   };
 }
 
@@ -437,8 +443,9 @@ export function wantedLater(lookup: DiscoverLookup): DiscoverLookup {
 
 /**
  * What the sheet says of a word with no entry: a line that names what the word is and, for some kinds, a second
- * that explains. `language` is the name of the language looked in. A word not written yet reads differently
- * while its entry is being written (`wanted`) or is put off to a later day.
+ * that explains. `language` is the name of the language looked in. A word not written yet, and an abbreviation
+ * a member asked for, read differently while the entry is being written (`wanted`) or is put off to a
+ * later day.
  */
 export function entryPhase(phase: string | undefined, t: Translate): string | null {
   switch (phase) {
@@ -459,16 +466,16 @@ export function missCopy(
   t: Translate,
   wanted?: DiscoverWanted | null,
 ): { title: string; detail: string | null } {
+  if (MAY_BE_WRITTEN.includes(miss.kind) && (wanted?.state === 'QUEUED' || wanted?.state === 'WRITING' || wanted?.state === 'WRITTEN')) {
+    const phase = entryPhase(wanted.phase, t);
+    if (phase) return { title: phase, detail: t('The entry will appear here when it’s ready.') };
+    return {
+      title: t('We’re writing the entry for “{word}” now.', { word: wanted.word ?? miss.word ?? entry }),
+      detail: t('It usually takes a minute or two. It will appear here by itself.'),
+    };
+  }
   switch (miss.kind) {
     case 'NOT_WRITTEN': {
-      if (wanted?.state === 'QUEUED' || wanted?.state === 'WRITING' || wanted?.state === 'WRITTEN') {
-        const phase = entryPhase(wanted.phase, t);
-        if (phase) return { title: phase, detail: t('The entry will appear here when it’s ready.') };
-        return {
-          title: t('We’re writing the entry for “{word}” now.', { word: wanted.word ?? miss.word ?? entry }),
-          detail: t('It usually takes a minute or two. It will appear here by itself.'),
-        };
-      }
       if (wanted?.state === 'LATER') {
         return {
           title: t('“{entry}” has no entry yet.', { entry }),
@@ -489,13 +496,19 @@ export function missCopy(
         detail: t('The dictionary holds words, not the names of people, places or brands.'),
       };
     case 'SHORTENED_OR_MISSPELLED':
-      return { title: t('“{entry}” is an abbreviation or a misspelling.', { entry }), detail: null };
+      return {
+        title: t('“{entry}” is an abbreviation or a misspelling.', { entry }),
+        detail: wanted?.state === 'LATER' ? t('It is in line to be written; look it up again later.') : null,
+      };
     case 'FRAGMENT':
       return { title: t('“{entry}” is a letter, a sign or a piece of a word, not a word of its own.', { entry }), detail: null };
     default:
       return {
         title: t('No {language} word “{entry}” that we know of.', { entry, language }),
-        detail: miss.suggestions.length ? null : t('Check the spelling, or the language you’re looking in.'),
+        detail:
+          wanted?.state === 'LATER'
+            ? t('It is in line to be written; look it up again later.')
+            : miss.suggestions.length ? null : t('Check the spelling, or the language you’re looking in.'),
       };
   }
 }
