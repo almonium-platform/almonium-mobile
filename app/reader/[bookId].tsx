@@ -191,6 +191,9 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
           line-height: 1.65 !important;
         }
         p { margin: 0 0 1.1em !important; }
+        /* A scene break: three centred marks with room around them, as on the web. */
+        hr { overflow: visible !important; height: auto !important; margin: 1.6em 0 !important; border: 0 !important; background: none !important; color: ${metadata} !important; line-height: 1 !important; text-align: center !important; }
+        hr::after { content: '* * *'; word-spacing: .9em; }
         img { max-width: 100% !important; height: auto !important; }
         a { color: ${lightColors.raspberry} !important; }
         /* Alignment is invisible until asked for: sentence spans have no paint at rest. */
