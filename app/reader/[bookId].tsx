@@ -192,6 +192,11 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         }
         p { margin: 0 0 1.1em !important; }
         img { max-width: 100% !important; height: auto !important; }
+        /* A scene break: three centred marks with room around them, as on the web. */
+        hr { overflow: visible !important; height: auto !important; margin: 1.6em 0 !important; border: 0 !important; background: none !important; color: ${metadata} !important; line-height: 1 !important; text-align: center !important; }
+        hr::after { content: '* * *'; word-spacing: .9em; }
+        /* The author's dotted line, a silence or time that passes: not a scene break. */
+        hr.dots::after { content: '. . . . . . . . .'; word-spacing: .35em; }
         a { color: ${lightColors.raspberry} !important; }
         /* Alignment is invisible until asked for: sentence spans have no paint at rest. */
         .almonium-secondary { display: none !important; }
