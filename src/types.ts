@@ -82,13 +82,22 @@ export interface BookSummary {
   /** The lowest level a faithful adaptation of the work reached both of its gates at, found per book; null until one has. */
   adaptsTo?: CefrLevel | null;
   progressPercentage: number | null;
-  /** The chapter a reader stopped in, as the processor numbers it; null until a reader sends it. */
+  /** The piece of the text a reader stopped in, by the number a link names; null until a reader sends it. */
   currentChapter: number | null;
-  /** How many chapters the processor published; null for an edition published before it said. */
+  /** The same place as the reader is told it, against `chapterCount`; null for a book not begun, and absent from a shelf cached before the server said it. */
+  place?: ChapterPlace | null;
+  /** How many chapters the author wrote; null for an edition published before the processor said. */
   chapterCount: number | null;
   hasParallelTranslation: boolean;
   hasTranslation: boolean;
   isTranslation: boolean;
+}
+
+/** The author's chapter, and the part of it when the chapter is read in parts; all from 1. */
+export interface ChapterPlace {
+  chapter: number;
+  part: number | null;
+  parts: number | null;
 }
 
 /**

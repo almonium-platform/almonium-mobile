@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { onlineManager, useQueries, useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +13,6 @@ import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { useNotice } from '@/src/notice-context';
-import { chapterPlace, groupChapters } from '@/src/chapter-outline';
-import type { ChapterEnrichment } from '@/src/reader-chapters';
 import { downloadedBooks } from '@/src/offline-books';
 import { editionLabel, libraryEntries, shelfRows, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
 import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
@@ -70,21 +68,6 @@ export default function BooksScreen() {
     () => shelfRows(query.data?.continueReading ?? [], downloads.data ?? [], language),
     [downloads.data, language, query.data?.continueReading],
   );
-  // The server counts every page of a long chapter; the reader is told the author's chapters.
-  const places = useQueries({
-    queries: rows.map(({ book }) => ({
-      queryKey: ['book-chapters', undefined, book.editionSlug],
-      queryFn: () => api.bookChapters(book.editionSlug!),
-      enabled: Boolean(book.editionSlug && book.currentChapter),
-      staleTime: 10 * 60_000,
-      retry: false,
-      select: (chapters: ChapterEnrichment[]) => {
-        const groups = groupChapters(chapters, (chapter) => chapter.part);
-        const place = chapterPlace(groups, (chapter) => chapter.sequence === book.currentChapter);
-        return place ? { chapter: place.group.number, total: groups.length } : null;
-      },
-    })),
-  });
   const library = useMemo(() => {
     if (!query.data) return [] as LibraryEntry[];
     const shelfIds = new Set(rows.map((row) => row.book.id));
@@ -175,7 +158,7 @@ export default function BooksScreen() {
           <View style={styles.card}>
             {rows.map((row, index) => {
               const dim = offline && !row.offline;
-              const place = places[index]?.data ?? null;
+              const { place, chapterCount } = row.book;
               const target = row.book.hasParallelTranslation && fluent ? `${row.book.language} → ${fluent}` : row.book.language;
               const line = [
                 target,
@@ -196,8 +179,8 @@ export default function BooksScreen() {
                     <Text style={styles.rowMeta} numberOfLines={2}>{line}</Text>
                     <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
                     <Text style={styles.rowPlace} numberOfLines={1}>
-                      {place
-                        ? t('{percentage}% · chapter {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: place.total })
+                      {place && chapterCount
+                        ? t('{percentage}% · chapter {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
                         : t('{percentage}%', { percentage: row.progress })}
                     </Text>
                   </View>

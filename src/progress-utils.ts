@@ -2,7 +2,7 @@ export function clampProgress(percentage: number) {
   return Math.max(0, Math.min(100, Math.round(percentage)));
 }
 
-/** The chapter being read, as the processor numbers it; the count it is said against is the book's own. */
+/** The piece of the text being read, by its number in the text; the server says which chapter that is. */
 export interface ReadingPlace {
   chapter: number;
 }
