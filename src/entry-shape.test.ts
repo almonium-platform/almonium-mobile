@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseDiscoverLookup, type DiscoverForm } from './discover';
-import { readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, relationLabel, senseFacts, senseMarks, type Translate } from './entry-shape';
+import { citedParts, readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, relationLabel, senseFacts, senseMarks, withoutCitations, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
 const t: Translate = (key: string, values: Record<string, string | number> = {}) => key.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
@@ -126,9 +126,12 @@ describe('entry shape', () => {
 
   it('says "usually" for a value that holds for most uses, and names the auxiliary in the language’s own word', () => {
     expect(grammarMarks({ position: 'Attr', mainly: ['position'] }, 'EN', t)).toEqual(['usually before a noun']);
-    expect(grammarMarks({ valency: 'Intr', auxiliary: 'be', irregular: true, separable: true, separable_prefix: 'auf' }, 'DE', t))
-      .toEqual(['intransitive', 'with sein', 'irregular', 'separable', 'prefix auf']);
-    expect(grammarMarks({ auxiliary: 'both' }, 'FR', t)).toEqual(['with avoir or être']);
+    expect(grammarMarks({ valency: 'Intr', auxiliary: 'be', irregular: true, separable: true, separable_prefix: 'auf' }, 'DE', t)
+      .map(withoutCitations)).toEqual(['intransitive', 'with sein', 'irregular', 'separable', 'prefix auf']);
+    const [both] = grammarMarks({ auxiliary: 'both' }, 'FR', t);
+    expect(withoutCitations(both)).toBe('with avoir or être');
+    // The auxiliary and the prefix are the language's words: the sheet prints them apart.
+    expect(citedParts(both).filter((part) => part.cited).map((part) => part.text)).toEqual(['avoir', 'être']);
     // le ouistiti, le héros, le onze; l'hyène or la hyène; l'homme
     expect(grammarMarks({ gender: 'Masc', initial: 'Cons' }, 'FR', t)).toEqual(['masculine', 'no elision or liaison before it']);
     expect(grammarMarks({ initial: 'Both' }, 'FR', t)).toEqual(['elision and liaison optional']);
@@ -512,8 +515,21 @@ describe('entry shape', () => {
   });
 });
 
+it('sets a word of the entry’s language apart from the words the app writes around it', () => {
+  const [line] = grammarMarks({ said_of: [{ role: 'Subject', kinds: ['Thing'], words: ['événement'], level: 'mainly' }] }, 'FR', t);
+  expect(citedParts(line)).toEqual([{ text: 'the subject is usually a thing or ', cited: false }, { text: 'événement', cited: true }]);
+  expect(withoutCitations(line)).toBe('the subject is usually a thing or événement');
+  const [beside] = grammarMarks({ beside: [{ side: 'Before', words: ['de', 'du'] }] }, 'FR', t);
+  expect(citedParts(beside)).toEqual([
+    { text: 'before ', cited: false }, { text: 'de', cited: true }, { text: ' or ', cited: false }, { text: 'du', cited: true },
+  ]);
+  // A line with no such word is one piece, and a mark left open is plain text.
+  expect(citedParts('usually plural')).toEqual([{ text: 'usually plural', cited: false }]);
+  expect(citedParts('before \u2068de')).toEqual([{ text: 'before ', cited: false }, { text: 'de', cited: false }]);
+});
+
 it('says what stands beside a word, what it is said of and what its reflexive pronoun means', () => {
-  const marks = (grammar: Record<string, unknown>) => grammarMarks(grammar, 'ES', t);
+  const marks = (grammar: Record<string, unknown>) => grammarMarks(grammar, 'ES', t).map(withoutCitations);
   expect(marks({ beside: [{ side: 'Before', kinds: ['ADJ', 'ADV'], level: 'mainly' }] })).toEqual(['usually before an adjective or an adverb']);
   expect(marks({ beside: [{ side: 'Before', words: ['de'] }, { side: 'With', kinds: ['Poss'], level: 'often' }] }))
     .toEqual(['before de', 'often with a possessive']);

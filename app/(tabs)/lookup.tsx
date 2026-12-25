@@ -43,7 +43,7 @@ import {
   WANTED_POLL_LIMIT_MS,
   type DiscoverLookup,
 } from '@/src/discover';
-import { lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
+import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -51,6 +51,16 @@ import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
 
 const lookupLanguageKey = 'almonium:lookup-language';
+
+/** Chinese, Japanese and Korean have no italic of their own: a cited word there stays upright. */
+const UPRIGHT = new Set(['JA', 'ZH', 'KO']);
+
+/** A grammar line with the words of the entry's language in it printed apart: "said of montre or horloge", the two nouns in italics. */
+function citedLine(line: string, language: string) {
+  return citedParts(line).map((part, at) => part.cited && !UPRIGHT.has(language)
+    ? <Text key={at} style={{ fontStyle: 'italic' }}>{part.text}</Text>
+    : part.text);
+}
 
 export default function LookupScreen() {
   const { t } = useTranslation();
@@ -639,7 +649,7 @@ export default function LookupScreen() {
                       <Text style={styles.wordHead}>
                         {word.lemma !== (selectedSense?.headword || lookup.entry) && <Text style={styles.wordLemma}>{word.lemma}  </Text>}
                         <Text style={styles.wordPart}>{partOfSpeechLabel(word.partOfSpeech, t)}</Text>
-                        {wordFacts.grammar.map((mark) => ` · ${mark}`).join('')}
+                        {wordFacts.grammar.map((mark, at) => <Text key={at}> · {citedLine(mark, lookup.language)}</Text>)}
                       </Text>
                       {wordFacts.structure?.map((line, at) => <Text key={at} style={styles.wordFact}>{line}</Text>)}
                       {!!wordFacts.note && <Text style={styles.wordFact}>{wordFacts.note}</Text>}
@@ -712,7 +722,7 @@ export default function LookupScreen() {
                         <Text style={styles.marks}>
                           <Text style={styles.mark}>{said.marks.join(' · ')}</Text>
                           {said.marks.length > 0 && said.grammar.length > 0 && ' · '}
-                          {said.grammar.join(' · ')}
+                          {said.grammar.map((mark, at) => <Text key={at}>{at > 0 && ' · '}{citedLine(mark, lookup.language)}</Text>)}
                         </Text>
                       )}
                       {!!sense.definition && sense.translations.length > 0 && (

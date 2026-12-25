@@ -466,9 +466,38 @@ function usedIn(items: unknown, t: Translate): string {
   return [...new Set(phrases)].reduce((said, phrase) => said ? t('{said} or {phrase}', { said, phrase: t(phrase) }) : t(phrase), '');
 }
 
+/**
+ * A word of the entry's language inside a line the app writes in the display language stands between these two, so
+ * the sheet can print it apart: "the subject is usually a thing or événement" has one English word and one French
+ * one side by side. They are Unicode's isolates for text set into a sentence of another language: they print
+ * nothing, so a place that shows the line as plain text shows it as before.
+ */
+const CITED_START = '\u2068';
+const CITED_END = '\u2069';
+
+function cited(word: string): string {
+  return CITED_START + word + CITED_END;
+}
+
+/** A line in the pieces the sheet prints: the app's own words, and each word of the entry's language (`cited`). */
+export function citedParts(line: string): { text: string; cited: boolean }[] {
+  const parts: { text: string; cited: boolean }[] = [];
+  line.split(CITED_START).forEach((piece, at) => {
+    const [inside, after] = at === 0 ? ['', piece] : piece.includes(CITED_END) ? piece.split(CITED_END, 2) : ['', piece];
+    if (inside) parts.push({ text: inside, cited: true });
+    if (after) parts.push({ text: after, cited: false });
+  });
+  return parts;
+}
+
+/** The line as plain text, for a place that prints every word alike. */
+export function withoutCitations(line: string): string {
+  return line.split(CITED_START).join('').split(CITED_END).join('');
+}
+
 /** The kinds and the words one item of `beside` or `said_of` names, as alternatives; empty when it names none the app knows. */
 function namedIn(item: Record<string, unknown>, kinds: Record<string, string>, t: Translate): string {
-  return alternatives([...strings(item.kinds).map((each) => kinds[each]).filter(Boolean).map((each) => t(each)), ...strings(item.words)], t);
+  return alternatives([...strings(item.kinds).map((each) => kinds[each]).filter(Boolean).map((each) => t(each)), ...strings(item.words).map(cited)], t);
 }
 
 /** What stands beside the word, an item to a mark: "usually before an adjective", "before de", "with a possessive". */
@@ -616,8 +645,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const verb = !words
       ? auxiliary
       : auxiliary === 'both'
-        ? t('{have} or {be}', { have: words.have, be: words.be })
-        : auxiliary === 'be' ? words.be : words.have;
+        ? t('{have} or {be}', { have: cited(words.have), be: cited(words.be) })
+        : cited(auxiliary === 'be' ? words.be : words.have);
     marks.push(t('with {auxiliary}', { auxiliary: verb }));
   }
   for (const [key, always] of Object.entries(FLAGS)) {
@@ -640,7 +669,7 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
   // Italian a, è, tre: the next word's first consonant is said double (a casa), which spelling does not show.
   if (text(grammar.next_start) === 'Double') marks.push(t('doubles the next consonant'));
   const prefix = text(grammar.separable_prefix);
-  if (prefix) marks.push(t('prefix {prefix}', { prefix }));
+  if (prefix) marks.push(t('prefix {prefix}', { prefix: cited(prefix) }));
   for (const key of ['conjugation', 'declension']) {
     const value = text(grammar[key]);
     if (!value) continue;
