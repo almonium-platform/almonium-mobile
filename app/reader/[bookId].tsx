@@ -763,7 +763,7 @@ export default function ReaderScreen() {
             // dictionary knows it, the widest it knows, and the word alone when it knows none ("No. Yes." looks the
             // same) or cannot be asked.
             const wider = Array.isArray(payload.wider)
-              ? payload.wider.filter((one): one is string => typeof one === 'string' && one.length <= 24).slice(0, 3)
+              ? payload.wider.filter((one): one is string => typeof one === 'string' && one.length <= 24).slice(0, 4)
               : [];
             const asked = language ?? sourceLanguage;
             const openWidest = (candidates: string[]): void => {
