@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseDiscoverLookup, type DiscoverForm } from './discover';
-import { soundDetails } from './entry-details';
+import { senseDetails, soundDetails } from './entry-details';
 import { citedParts, readingLabel, formLabel, grammarMarks, lexemeFacts, partOfSpeechLabel, relationLabel, senseFacts, senseMarks, withoutCitations, type Translate } from './entry-shape';
 
 // The English text is the key, so the test's translator only fills the places.
@@ -29,6 +29,16 @@ it('names what Swedish and Turkish entries add: en and ett, the supine, the two 
 });
 
 describe('entry shape', () => {
+  it('names the governed case and the verb form of an open place in Turkish and Dutch patterns', () => {
+    expect(senseDetails({ patterns: [
+      {frame: 'bir şeyden korkmak', parts: [{slot: ['thing'], case: ['Abl']}, {head: 'korkmak'}]},
+      {frame: 'proberen iets te doen', parts: [{head: 'proberen'}, {slot: ['verb'], form: 'te-inf'}]},
+    ] }).patterns).toEqual({
+      'bir şeyden korkmak': '[something · ablative] korkmak',
+      'proberen iets te doen': 'proberen [verb · te + verb]',
+    });
+  });
+
   it('names the morphological features of forms and keeps alternatives together', () => {
     const label = (features: Record<string, string>) => formLabel(form(features), t);
     expect(label({Case: 'Acc', Animacy: 'Anim,Inan'})).toBe('accusative animate / inanimate');

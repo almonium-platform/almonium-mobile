@@ -18,8 +18,8 @@ const roles: Record<string, string> = {head: 'inflects', fixed: 'fixed', agrees:
 const slots: Record<string, string> = {
   person: 'someone', thing: 'something', any: 'someone or something',
   Acc: 'accusative', Nom: 'nominative', Gen: 'genitive', Dat: 'dative', Ins: 'instrumental',
-  Loc: 'locative', Prep: 'prepositional', inf: 'infinitive', 'to-inf': 'to + verb', 'zu-inf': 'zu + verb',
-  ing: '-ing form', subj: 'subjunctive', ind: 'indicative',
+  Loc: 'locative', Prep: 'prepositional', Abl: 'ablative', inf: 'infinitive', 'to-inf': 'to + verb',
+  'zu-inf': 'zu + verb', 'te-inf': 'te + verb', ing: '-ing form', subj: 'subjunctive', ind: 'indicative',
 };
 const named = (names: Record<string, string>, key: string) => Object.hasOwn(names, key) ? names[key] : key;
 
