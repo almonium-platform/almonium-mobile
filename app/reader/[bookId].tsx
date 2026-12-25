@@ -29,7 +29,7 @@ import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
-import { abbreviationAroundScript } from '@/src/abbreviation-around';
+import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
@@ -117,11 +117,11 @@ const selectionScript = `
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word.segment.length);
         if (Array.from(range.getClientRects()).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) {
-          return {word: word.segment, wider: abbreviationAround(node.data, word.index, word.index + word.segment.length)};
+          return {word: word.segment, wider: abbreviationsAround(node.data, word.index, word.index + word.segment.length)};
         }
       }
     }
-    ${abbreviationAroundScript}
+    ${abbreviationsAroundScript}
     function reportSelection(tapped, word, wider) {
       const selection = window.getSelection();
       const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
@@ -759,12 +759,19 @@ export default function ReaderScreen() {
               setSenseIndex(0);
               setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
             };
-            // A tap on one part of "z. B." or on the n of "n°": the whole abbreviation when the dictionary knows it,
-            // and the word alone when it does not ("No. Yes." looks the same) or cannot be asked.
-            const wider = typeof payload.wider === 'string' && payload.wider.length <= 24 ? payload.wider : '';
+            // A tap on one part of "z. B.", of "и т. д." or on the n of "n°": the whole abbreviation when the
+            // dictionary knows it, the widest it knows, and the word alone when it knows none ("No. Yes." looks the
+            // same) or cannot be asked.
+            const wider = Array.isArray(payload.wider)
+              ? payload.wider.filter((one): one is string => typeof one === 'string' && one.length <= 24).slice(0, 3)
+              : [];
             const asked = language ?? sourceLanguage;
-            if (wider && asked) api.recognizesEntry(wider, asked).then(known => open(known ? wider : word), () => open(word));
-            else open(word);
+            const openWidest = (candidates: string[]): void => {
+              const [first, ...rest] = candidates;
+              if (!first || !asked) open(word);
+              else api.recognizesEntry(first, asked).then(known => (known ? open(first) : openWidest(rest)), () => open(word));
+            };
+            openWidest(wider);
           }
         }
         if (payload.type === 'character' && typeof payload.name === 'string' && typeof payload.body === 'string'
