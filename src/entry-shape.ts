@@ -51,7 +51,8 @@ const GRAMMAR: Record<string, Record<string, string>> = {
   number: { Sing: msg('singular only'), Plur: msg('plural only') },
   position: { Attr: msg('only before a noun'), Pred: msg('not before a noun') },
   aspect: { Imp: msg('imperfective'), Perf: msg('perfective'), Both: msg('imperfective and perfective') },
-  animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
+  // Hum is the Polish masculine noun for a man: the dictionaries' mos (męskoosobowy)
+  animacy: { Hum: msg('personal'), Anim: msg('animate'), Inan: msg('inanimate') },
   gender: { Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter'), Com: msg('common gender') },
 };
 
@@ -341,7 +342,7 @@ const FEATURES: Record<string, Record<string, string>> = {
     Masc: msg('masculine'), Fem: msg('feminine'), Neut: msg('neuter'),
     Vir: msg('masculine personal'), Nvir: msg('not masculine personal'),
   },
-  Animacy: { Anim: msg('animate'), Inan: msg('inanimate') },
+  Animacy: { Hum: msg('personal'), Anim: msg('animate'), Inan: msg('inanimate') },
   Definite: { Def: msg('definite'), Ind: msg('indefinite'), Cons: msg('construct state'), Spec: msg('specific') },
   NumType: { Card: msg('cardinal'), Ord: msg('ordinal'), Frac: msg('fractional'), Mult: msg('multiplicative') },
   Poss: { Yes: msg('possessive') },
@@ -350,7 +351,9 @@ const FEATURES: Record<string, Record<string, string>> = {
     Ind: msg('indefinite'), Tot: msg('universal'), Neg: msg('negative'), Art: msg('article'),
   },
   Reflex: { Yes: msg('reflexive') },
-  Degree: { Cmp: msg('comparative'), Sup: msg('superlative') },
+  Degree: { Cmp: msg('comparative'), Sup: msg('superlative'), Dim: msg('diminutive') },
+  // The register of a form where it is not the word's own: Polish se beside sobie
+  Style: { Coll: msg('colloquial'), Form: msg('formal'), Arch: msg('dated'), Vrnc: msg('dialect'), Nstd: msg('nonstandard') },
   Mood: { Ind: msg('indicative'), Sub: msg('subjunctive'), Imp: msg('imperative'), Cnd: msg('conditional') },
   Tense: { Past: msg('past'), Pres: msg('present'), Fut: msg('future'), Imp: msg('imperfect'), Pqp: msg('pluperfect') },
   Person: { 1: msg('1st person'), 2: msg('2nd person'), 3: msg('3rd person') },
@@ -381,7 +384,7 @@ function standsBefore(stated: string | undefined, t: Translate): string {
 }
 
 /** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
-const FEATURE_ORDER = ['Variant', 'Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
+const FEATURE_ORDER = ['Style', 'Variant', 'Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
   'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase', 'Placement'];
 
 const RELATIONS: Record<string, string> = {
@@ -656,7 +659,12 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
       ? BEFORE_ANOTHER_NOUN[level(key)]
       : [undefined, MAINLY, OFTEN, SOMETIMES][level(key)]?.[key]?.[value];
     marks.push(weaker ? t(weaker) : named(GRAMMAR[key], value, t));
+    // обещать: imperfective, and sometimes used as a perfective too
+    const second = key === 'aspect' ? text(grammar.aspect_also) : '';
+    if (second && second !== value && GRAMMAR.aspect[second]) marks.push(t('also {aspect}', { aspect: t(GRAMMAR.aspect[second]) }));
   }
+  // twee jaar, tien euro: a noun of measure that does not take the plural after a number
+  if (text(grammar.after_number) === 'Sing') marks.push(t('singular after a number'));
   const auxiliary = text(grammar.auxiliary);
   if (auxiliary) {
     const words = AUXILIARIES[language];
@@ -666,6 +674,8 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
         ? t('{have} or {be}', { have: cited(words.have), be: cited(words.be) })
         : cited(auxiliary === 'be' ? words.be : words.have);
     marks.push(t('with {auxiliary}', { auxiliary: verb }));
+    // ik heb gelopen, ik ben naar huis gelopen: a verb of movement takes "be" when where it goes is said
+    if (text(grammar.be_with) === 'Direction') marks.push(t('{be} when a direction is named', { be: words ? cited(words.be) : 'be' }));
   }
   for (const [key, always] of Object.entries(FLAGS)) {
     if (typeof grammar[key] !== 'boolean') continue;

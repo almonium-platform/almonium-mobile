@@ -11,6 +11,15 @@ const form = (features: Record<string, string>, extra: Partial<DiscoverForm> = {
 });
 const noLabels = parseDiscoverLookup({ senses: [{}] }).senses[0].labels;
 
+it('shows the fields of prompt v4.29', () => {
+  expect(grammarMarks({gender: 'Masc', animacy: 'Hum'}, 'PL', t, 'NOUN')).toEqual(['masculine', 'personal']);
+  expect(grammarMarks({aspect: 'Imp', aspect_also: 'Perf'}, 'RU', t, 'VERB')).toEqual(['imperfective', 'also perfective']);
+  expect(grammarMarks({after_number: 'Sing'}, 'NL', t, 'NOUN')).toEqual(['singular after a number']);
+  expect(grammarMarks({auxiliary: 'both', be_with: 'Direction'}, 'NL', t, 'VERB').join(' | ')).toContain('when a direction is named');
+  expect(formLabel(form({Degree: 'Dim'}), t, 'NL')).toBe('diminutive');
+  expect(formLabel(form({Style: 'Coll', Case: 'Dat'}), t, 'PL')).toBe('colloquial dative');
+});
+
 it('names what Swedish and Turkish entries add: en and ett, the supine, the two presents, cases and verb relations', () => {
   expect(grammarMarks({gender: 'Com'}, 'SV', t, 'NOUN')).toEqual(['en']);
   expect(grammarMarks({gender: 'Neut'}, 'SV', t, 'NOUN')).toEqual(['ett']);
