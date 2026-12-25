@@ -362,6 +362,8 @@ const FEATURES: Record<string, Record<string, string>> = {
   PrepCase: { Pre: msg('after a preposition'), Npr: msg('without a preposition') },
   // The form a word takes only on one side of its noun: Spanish gran, buen, primer
   Placement: { Pre: msg('before the noun'), Post: msg('after the noun') },
+  // A form a spelling reform introduced beside the traditional one: Ukrainian радости beside радості (2019)
+  Reformed: { Yes: msg('since the spelling reform') },
 };
 
 /**
@@ -385,7 +387,7 @@ function standsBefore(stated: string | undefined, t: Translate): string {
 
 /** The features of a form in the order a learner says them: "3rd person singular present", "genitive plural". */
 const FEATURE_ORDER = ['Style', 'Variant', 'Person', 'Gender', 'Case', 'Number', 'Animacy', 'Degree', 'Mood', 'Tense', 'Polite',
-  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase', 'Placement'];
+  'NumType', 'Definite', 'PronType', 'Poss', 'Reflex', 'PrepCase', 'Placement', 'Reformed'];
 
 const RELATIONS: Record<string, string> = {
   derived_from: msg('from'),
@@ -663,6 +665,10 @@ export function grammarMarks(grammar: DiscoverGrammar, language: string, t: Tran
     const second = key === 'aspect' ? text(grammar.aspect_also) : '';
     if (second && second !== value && GRAMMAR.aspect[second]) marks.push(t('also {aspect}', { aspect: t(GRAMMAR.aspect[second]) }));
   }
+  // здесь пахнет дымом: a verb with a valency of its own that is also used without a subject
+  if (text(grammar.valency_also) === 'Impers' && text(grammar.valency) !== 'Impers') {
+    marks.push([t('also impersonal'), t('also impersonal'), t('often impersonal'), t('sometimes impersonal')][level('valency_also')]);
+  }
   // twee jaar, tien euro: a noun of measure that does not take the plural after a number
   if (text(grammar.after_number) === 'Sing') marks.push(t('singular after a number'));
   const auxiliary = text(grammar.auxiliary);
@@ -806,7 +812,7 @@ export function formLabel(form: DiscoverForm, t: Translate, language = '', partO
   const readings = sounds.map(([tag, ipa]) => sounds.length === 1 ? ipa : varietyName(tag, t) + ' ' + ipa);
   // "plural, usually": the form a word mostly takes, beside another of the same features.
   const howOften = form.frequency === 'mainly' ? t('usually') : form.frequency === 'often' ? t('often')
-    : form.frequency === 'sometimes' ? t('sometimes') : '';
+    : form.frequency === 'sometimes' ? t('sometimes') : form.frequency === 'rarely' ? t('rarely used') : '';
   return [...readings, [...new Set(words)].join(' '), standsBefore(features.Before, t), ...form.varieties.map((variety) => varietyName(variety, t)), howOften, form.note].filter(Boolean).join(', ');
 }
 

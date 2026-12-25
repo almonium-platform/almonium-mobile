@@ -20,6 +20,15 @@ it('shows the fields of prompt v4.29', () => {
   expect(formLabel(form({Style: 'Coll', Case: 'Dat'}), t, 'PL')).toBe('colloquial dative');
 });
 
+it('shows a verb also used impersonally, a rarely used form and a form a spelling reform introduced', () => {
+  expect(grammarMarks({valency: 'Intr', valency_also: 'Impers'}, 'RU', t, 'VERB')).toEqual(['intransitive', 'also impersonal']);
+  expect(grammarMarks({valency: 'Tr', valency_also: 'Impers', often: ['valency_also']}, 'UK', t, 'VERB')).toEqual(['transitive', 'often impersonal']);
+  expect(grammarMarks({valency_also: 'Impers', sometimes: ['valency_also']}, 'PL', t, 'VERB')).toEqual(['sometimes impersonal']);
+  expect(grammarMarks({valency: 'Impers', valency_also: 'Impers'}, 'RU', t, 'VERB')).toEqual(['impersonal']);
+  expect(formLabel({...form({Degree: 'Dim'}), frequency: 'rarely'}, t, 'NL')).toBe('diminutive, rarely used');
+  expect(formLabel(form({Case: 'Gen', Number: 'Sing', Reformed: 'Yes'}), t, 'UK')).toBe('genitive singular since the spelling reform');
+});
+
 it('names what Swedish and Turkish entries add: en and ett, the supine, the two presents, cases and verb relations', () => {
   expect(grammarMarks({gender: 'Com'}, 'SV', t, 'NOUN')).toEqual(['en']);
   expect(grammarMarks({gender: 'Neut'}, 'SV', t, 'NOUN')).toEqual(['ett']);

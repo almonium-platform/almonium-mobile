@@ -98,7 +98,7 @@ export interface DiscoverForm {
   reading: string | null;
   note: string | null;
   /** For a form used beside another of the same features: the plural a word mostly, often or sometimes takes. */
-  frequency?: 'mainly' | 'often' | 'sometimes';
+  frequency?: 'mainly' | 'often' | 'sometimes' | 'rarely';
 }
 
 export interface DiscoverRelation {
@@ -303,7 +303,7 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
       // A person may come as a number (3); every feature is read as its text.
       const features = Object.fromEntries(Object.entries(record(form.features) ?? {}).map(([name, feature]) => [name, String(feature)]));
       const ipa = Object.fromEntries(Object.entries(record(form.ipa) ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-      return [{ ...(Object.keys(ipa).length ? {ipa} : {}), form: written, ...(typeof form.notation === 'string' && {notation: form.notation}), features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note), ...((form.frequency === 'mainly' || form.frequency === 'often' || form.frequency === 'sometimes') && {frequency: form.frequency}) }];
+      return [{ ...(Object.keys(ipa).length ? {ipa} : {}), form: written, ...(typeof form.notation === 'string' && {notation: form.notation}), features, varieties: strings(form.varieties), senses: numbers(form.senses), reading: text(form.reading), note: text(form.note), ...((form.frequency === 'mainly' || form.frequency === 'often' || form.frequency === 'sometimes' || form.frequency === 'rarely') && {frequency: form.frequency}) }];
     }),
     relations: list(data.relations).flatMap((item) => {
       const relation = record(item);
