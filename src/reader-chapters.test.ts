@@ -96,6 +96,8 @@ describe('chapter page presentation', () => {
     expect(header).not.toContain('innerHTML');
     expect(header).toContain('"index":0');
     expect(header).not.toContain('"index":-1');
+    expect(header).not.toContain('"title"');
+    expect(chapterHeaderScript([{ index: 2, title: 'Amok · Part 2', meta: '', description: '' }])).toContain('"title":"Amok · Part 2"');
     const end = chapterEndScript({ index: 0, title: 'Words', note: '', words: [{ lemma: 'a', surface: 'a', context: 'a b', blockId: 'c1.p1' }], shown: 3, allLabel: 'All', next: { index: 1, meta: 'Next', title: 'II', description: '' } });
     expect(end).toContain('"blockId":"c1.p1"');
     expect(end).not.toContain('innerHTML');

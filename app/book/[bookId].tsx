@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, Text, View } from 'react-native';
 
@@ -24,7 +24,8 @@ import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedB
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
 import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
-import { chapterLevelRange, displayChapterTitle, type ChapterEnrichment } from '@/src/reader-chapters';
+import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
+import { groupChapters, groupTitle } from '@/src/chapter-outline';
 import { companionEditions, editionLabel } from '@/src/reader-editions';
 import type { BookDetails } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
@@ -372,37 +373,57 @@ function WordsNeeded({ book }: { book: BookDetails }) {
 
 /**
  * The contents under the parallel row (J1): number, title, one line of description and the
- * chapter's estimate in mono. Eight rows, then the rest in place. A row opens the reader there.
+ * chapter's estimate in mono. Eight rows, then the rest in place. A row opens the reader there;
+ * a chapter cut by size opens onto its parts first.
  */
 function Contents({ chapters, onOpen }: { chapters: ChapterEnrichment[]; onOpen(sequence: number): void }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const [all, setAll] = useState(false);
-  const range = chapterLevelRange(chapters.map((row) => ({ index: row.sequence - 1, anchor: `chapter-${row.sequence}`, title: row.title })), chapters);
-  const rows = all ? chapters : chapters.slice(0, 8);
+  const [toggled, setToggled] = useState<Record<number, boolean>>({});
+  const rangeOf = (some: ChapterEnrichment[]) =>
+    chapterLevelRange(some.map((row) => ({ index: row.sequence - 1, anchor: `chapter-${row.sequence}`, title: row.title })), some);
+  const range = rangeOf(chapters);
+  const groups = groupChapters(chapters, (row) => row.part);
+  const rows = all ? groups : groups.slice(0, 8);
   return (
     <View style={styles.contents}>
       <View style={styles.contentsHead}>
         <Text style={styles.contentsEyebrow}>{t('CONTENTS')}</Text>
         {!!range && <Text style={styles.contentsRange}>{range}</Text>}
       </View>
-      {rows.map((row) => {
-        const complete = row.analysisStatus === 'complete';
-        const description = complete ? row.descriptions.join(' ') : '';
+      {rows.map((group) => {
+        const opening = group.parts[0];
+        const inParts = group.parts.length > 1;
+        const open = inParts && (toggled[group.number] ?? groups.length === 1);
+        const complete = opening.analysisStatus === 'complete';
+        const description = complete && !open ? opening.descriptions.join(' ') : '';
         return (
-          <Pressable key={row.sequence} accessibilityRole="button" onPress={() => onOpen(row.sequence)} style={({ pressed }) => [styles.contentsRow, pressed && styles.contentsRowPressed]}>
-            <Text style={styles.contentsNumber}>{row.sequence}</Text>
-            <View style={styles.contentsCopy}>
-              <Text style={[styles.contentsTitle, !description && styles.contentsTitleFront]}>{displayChapterTitle(row.title) || t('Untitled chapter')}</Text>
-              {!!description && <Text style={styles.contentsDescription} numberOfLines={1}>{description}</Text>}
-            </View>
-            <Text style={styles.contentsLevel}>{row.cefrEstimate ?? (complete ? '' : '–')}</Text>
-          </Pressable>
+          <Fragment key={group.number}>
+            <Pressable accessibilityRole="button" accessibilityState={inParts ? { expanded: open } : undefined}
+              onPress={() => inParts ? setToggled((current) => ({ ...current, [group.number]: !open })) : onOpen(opening.sequence)}
+              style={({ pressed }) => [styles.contentsRow, pressed && styles.contentsRowPressed]}>
+              <Text style={styles.contentsNumber}>{group.number}</Text>
+              <View style={styles.contentsCopy}>
+                <Text style={[styles.contentsTitle, !description && !inParts && styles.contentsTitleFront]}>{groupTitle(group, t)}</Text>
+                {!!description && <Text style={styles.contentsDescription} numberOfLines={1}>{description}</Text>}
+              </View>
+              {inParts && <Text style={styles.contentsParts}>{t('{count, plural, one {# part} other {# parts}}', { count: group.parts.length })} {open ? '▴' : '▾'}</Text>}
+              <Text style={styles.contentsLevel}>{(inParts ? rangeOf(group.parts) : opening.cefrEstimate) ?? (complete ? '' : '–')}</Text>
+            </Pressable>
+            {open && group.parts.map((part, index) => (
+              <Pressable key={part.sequence} accessibilityRole="button" onPress={() => onOpen(part.sequence)}
+                style={({ pressed }) => [styles.contentsPart, pressed && styles.contentsRowPressed]}>
+                <Text style={styles.contentsPartName}>{t('Part {number}', { number: index + 1 })}</Text>
+                <Text style={styles.contentsPartText} numberOfLines={1}>{part.descriptions.join(' ')}</Text>
+              </Pressable>
+            ))}
+          </Fragment>
         );
       })}
-      {!all && chapters.length > rows.length && (
+      {!all && groups.length > rows.length && (
         <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={styles.contentsMore}>
-          <Text style={styles.contentsMoreText}>{t('All {count} chapters', { count: chapters.length })}</Text>
+          <Text style={styles.contentsMoreText}>{t('All {count} chapters', { count: groups.length })}</Text>
         </Pressable>
       )}
     </View>
@@ -480,6 +501,10 @@ const useStyles = createThemedStyles((colors) => ({
   contentsEyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
   contentsRange: { color: colors.muted, fontFamily: fonts.sans, fontSize: 12 },
   contentsRow: { minHeight: 44, flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  contentsPart: { minHeight: 44, flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingLeft: 40, paddingRight: 4, paddingVertical: 8 },
+  contentsPartName: { minWidth: 44, color: colors.ink, fontSize: 13 },
+  contentsPartText: { flex: 1, color: colors.muted, fontSize: 12.5 },
+  contentsParts: { color: colors.primary, fontSize: 12 },
   contentsRowPressed: { backgroundColor: colors.accentSoft },
   contentsNumber: { width: 24, color: colors.metadata, fontFamily: fonts.sans, fontSize: 11 },
   contentsCopy: { flex: 1, gap: 2 },

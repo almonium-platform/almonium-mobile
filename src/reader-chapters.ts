@@ -172,6 +172,8 @@ export const positionScript = `
 
 export interface ChapterHeader {
   index: number;
+  /** Stands in for the heading of a later part, which the text can only call "Chapter 3". */
+  title?: string;
   meta: string;
   description: string;
 }
@@ -179,7 +181,8 @@ export interface ChapterHeader {
 /** Puts the chapter's mono line and description under its heading. Text only; the source HTML is never re-parsed. */
 export function chapterHeaderScript(headers: ChapterHeader[]) {
   const safe = headers.filter(header => Number.isInteger(header.index) && header.index >= 0 && header.index < 5000)
-    .map(header => ({ index: header.index, meta: String(header.meta).slice(0, 200), description: String(header.description).slice(0, 2000) }));
+    .map(header => ({ index: header.index, meta: String(header.meta).slice(0, 200), description: String(header.description).slice(0, 2000),
+      ...(header.title ? { title: String(header.title).slice(0, 300) } : {}) }));
   return `(function () {
     var headers = ${JSON.stringify(safe)};
     var nodes = window.__almoniumChapters || [];
@@ -187,6 +190,7 @@ export function chapterHeaderScript(headers: ChapterHeader[]) {
     headers.forEach(function (header) {
       var heading = nodes[header.index];
       if (!heading || !heading.parentNode) return;
+      if (header.title) (heading.querySelector('[data-side="primary"]') || heading).textContent = header.title;
       var block = document.createElement('div');
       block.className = 'almonium-chapter-head';
       if (header.meta) { var meta = document.createElement('div'); meta.className = 'almonium-chapter-meta'; meta.textContent = header.meta; block.appendChild(meta); }

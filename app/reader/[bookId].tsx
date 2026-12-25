@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -76,8 +76,9 @@ import { glossScript } from '@/src/reader-gloss';
 import { PASSAGE_HIGHLIGHT, passageLookEndScript, passageLookRefreshScript, passageLookScript, passageOf } from '@/src/reader-passage';
 import {
   chapterDiscoveryScript, chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange,
-  chapterNumber, displayChapterTitle, parseReaderChapters, positionScript, storyStart, type ReaderChapter,
+  chapterNumber, parseReaderChapters, positionScript, storyStart, type ReaderChapter,
 } from '@/src/reader-chapters';
+import { chapterPlace, groupReaderChapters, groupTitle, placeTitle, type ChapterGroup } from '@/src/chapter-outline';
 import {
   excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
@@ -312,6 +313,8 @@ export default function ReaderScreen() {
   const [wordsVisible, setWordsVisible] = useState(false);
   // The Words sheet follows the chapter being read until its arrows move it; null means follow.
   const [wordsChapterIndex, setWordsChapterIndex] = useState<number | null>(null);
+  // Chapters in parts the reader opened or closed in the contents, by number; the rest open only where the reader is.
+  const [toggledChapters, setToggledChapters] = useState<Record<number, boolean>>({});
   const [revealedChapter, setRevealedChapter] = useState<number | null>(null);
   const [currentChapter, setCurrentChapter] = useState(-1);
   const [endChapter, setEndChapter] = useState<number | null>(null);
@@ -636,23 +639,38 @@ export default function ReaderScreen() {
   const editionTitle = params.title || shelfBook?.title || guestTitle || editionQuery.data?.title;
   const bookTitle = editionTitle || t('This book');
   const enrichment = chaptersQuery.data;
+  // The author's chapters; one the Studio cut by size holds several headings of the text.
+  const chapterGroups = useMemo(() => groupReaderChapters(chapters, enrichment), [chapters, enrichment]);
+  const chapterTitle = useCallback((chapter: ReaderChapter) => {
+    const place = chapterPlace(chapterGroups, item => item.index === chapter.index);
+    return place ? placeTitle(place, t) : t('Untitled chapter');
+  }, [chapterGroups, t]);
   const chapterMeta = useCallback((chapter: ReaderChapter) => {
+    const place = chapterPlace(chapterGroups, item => item.index === chapter.index);
     const detail = chapterEnrichment(chapter, enrichment);
-    const count = t('Chapter {number} of {total}', { number: chapterNumber(chapter), total: chapters.length });
-    return detail?.cefrEstimate ? `${count} · ${t('Estimated')} ${detail.cefrEstimate}` : count;
-  }, [chapters.length, enrichment, t]);
+    return [
+      place && t('Chapter {number} of {total}', { number: place.group.number, total: chapterGroups.length }),
+      place && place.group.parts.length > 1 && t('Part {number} of {total}', { number: place.part, total: place.group.parts.length }),
+      detail?.cefrEstimate && `${t('Estimated')} ${detail.cefrEstimate}`,
+    ].filter(Boolean).join(' · ');
+  }, [chapterGroups, enrichment, t]);
 
   // The chapter header: the mono line and the description under each heading that has them.
   useEffect(() => {
     if (!chaptersReady || !enrichment?.length) return;
     const headers = chapters.flatMap(chapter => {
       const detail = chapterEnrichment(chapter, enrichment);
-      if (!detail) return [];
-      return [{ index: chapter.index, meta: chapterMeta(chapter), description: detail.descriptions.join(' ') }];
+      const place = chapterPlace(chapterGroups, item => item.index === chapter.index);
+      const inParts = Boolean(place && place.group.parts.length > 1);
+      if (!detail && !inParts) return [];
+      return [{
+        index: chapter.index, meta: chapterMeta(chapter), description: detail?.descriptions.join(' ') ?? '',
+        ...(place && place.part > 1 ? { title: placeTitle(place, t) } : {}),
+      }];
     });
     // The headers push the text down, so a sentence being looked at is put back in view after them.
     if (headers.length) webView.current?.injectJavaScript(chapterHeaderScript(headers) + passageLookRefreshScript);
-  }, [chapterMeta, chapters, chaptersReady, enrichment]);
+  }, [chapterGroups, chapterMeta, chapters, chaptersReady, enrichment, t]);
 
   // The chapter end for the chapter being read, once its words have answered one way or the other.
   useEffect(() => {
@@ -672,11 +690,11 @@ export default function ReaderScreen() {
       next: following ? {
         index: following.index,
         meta: nextDetail?.cefrEstimate ? `${t('Next')} · ${t('Estimated')} ${nextDetail.cefrEstimate}` : t('Next'),
-        title: displayChapterTitle(following.title) || t('Untitled chapter'),
+        title: chapterTitle(following),
         description: nextDetail?.descriptions.join(' ') ?? '',
       } : null,
     }));
-  }, [chapters, chaptersQuery.isFetching, chaptersReady, enrichment, readingChapter, readingSequence, readingVocabularyQuery.data,
+  }, [chapterTitle, chapters, chaptersQuery.isFetching, chaptersReady, enrichment, readingChapter, readingSequence, readingVocabularyQuery.data,
     readingVocabularyQuery.isError, readingVocabularyQuery.isFetching, readingVocabularyQuery.isPaused, t]);
 
   function update(patch: Partial<ReaderSettings>) {
@@ -743,7 +761,7 @@ export default function ReaderScreen() {
           const data = chapter && primarySlug ? queryClient.getQueryData<ChapterVocabulary>(vocabularyKey(vocabularySequence(chapter))) : undefined;
           const word = data?.words.find(row => row.blockId === payload.blockId && row.lemma === payload.lemma);
           if (!chapter || !data || !word) return;
-          openWord(vocabularyLookup(word, data, primarySlug!, bookTitle, displayChapterTitle(chapter.title)));
+          openWord(vocabularyLookup(word, data, primarySlug!, bookTitle, chapterTitle(chapter)));
           setWordsChapterIndex(chapter.index);
           setWordsVisible(true);
           return;
@@ -813,7 +831,7 @@ export default function ReaderScreen() {
       saveTimer.current = setTimeout(() => {
         void writeGuestProgress(slug, next);
         void writeGuestLastRead({ slug, bookId, title: bookTitle, language: sourceLanguage, percentage: next,
-          chapterTitle: readingChapter ? displayChapterTitle(readingChapter.title) : '' });
+          chapterTitle: readingChapter ? chapterTitle(readingChapter) : '' });
       }, 800);
     }
     if (next >= 99) void markFinished();
@@ -857,6 +875,41 @@ export default function ReaderScreen() {
     contentsScrolled.current = characters;
     contentsScroll.current?.scrollTo({ y: 0, animated: false });
     setShowingCast(characters);
+  }
+
+  function isOpenInContents(group: ChapterGroup<ReaderChapter>) {
+    return toggledChapters[group.number] ?? (chapterGroups.length === 1 || group.parts.some(chapter => chapter.index === currentChapter));
+  }
+
+  function contentsRow(chapter: ReaderChapter, name: string, part: boolean) {
+    const detail = chapterEnrichment(chapter, enrichment);
+    const description = detail?.descriptions.join(' ') ?? '';
+    const current = chapter.index === currentChapter;
+    const open = current || chapter.index === revealedChapter;
+    return (
+      <Pressable
+        key={chapter.index}
+        accessibilityRole="button"
+        accessibilityState={{ selected: current }}
+        accessibilityHint={description && !open ? t('Tap once for the description, twice to go') : undefined}
+        onLayout={current && contentsVisible ? event => {
+          if (contentsScrolled.current) return;
+          contentsScrolled.current = true;
+          const y = contentsListTop.current + event.nativeEvent.layout.y;
+          contentsScroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: false });
+        } : undefined}
+        onPress={() => {
+          if (description && !open) { setRevealedChapter(chapter.index); return; }
+          jumpTo(chapter);
+        }}
+        style={({ pressed }) => [styles.contentsRow, part && styles.contentsRowPart, open && description ? styles.contentsRowOpen : null, current && styles.contentsRowCurrent, pressed && styles.optionSelected]}>
+        <View style={styles.contentsRowHead}>
+          <Text style={[styles.contentsTitle, current && styles.contentsTitleCurrent]}>{name}</Text>
+          {!!detail?.cefrEstimate && <Text style={styles.levelTag}>{detail.cefrEstimate}</Text>}
+        </View>
+        {open && !!description && <Text style={styles.contentsDescription}>{description}</Text>}
+      </Pressable>
+    );
   }
 
   function openContents() {
@@ -1162,7 +1215,7 @@ export default function ReaderScreen() {
                         {bookTitle}
                       </Text>
                       <Text numberOfLines={1} style={styles.readerMeta}>
-                        {readingChapter ? `${displayChapterTitle(readingChapter.title)} · ` : ''}
+                        {readingChapter ? `${chapterTitle(readingChapter)} · ` : ''}
                         {sourceLanguage}
                       </Text>
                     </View>
@@ -1183,7 +1236,7 @@ export default function ReaderScreen() {
                 <Button onPress={() => askAccount({ kind: 'place', book: bookTitle })}>{t('Read free')}</Button>
                 {chapters[endChapter + 1] && (
                   <Pressable accessibilityRole="button" onPress={() => jumpTo(chapters[endChapter + 1])} style={styles.endContinue}>
-                    <Text style={styles.done}>{t('Continue to {chapter}', { chapter: displayChapterTitle(chapters[endChapter + 1].title) || t('the next chapter') })}</Text>
+                    <Text style={styles.done}>{t('Continue to {chapter}', { chapter: chapterTitle(chapters[endChapter + 1]) })}</Text>
                   </Pressable>
                 )}
               </SafeAreaView>
@@ -1221,7 +1274,7 @@ export default function ReaderScreen() {
             <Text style={styles.sheetTitle}>{t('Contents')}</Text>
             {chaptersReady && chapters.length > 0 && !(showingCast && cast) && (
               <Text style={styles.sheetSubtitle}>
-                {t('{count, plural, one {# chapter} other {# chapters}}', { count: chapters.length })}
+                {t('{count, plural, one {# chapter} other {# chapters}}', { count: chapterGroups.length })}
                 {levelRange ? ` · ${levelRange}` : ''}
               </Text>
             )}
@@ -1272,34 +1325,24 @@ export default function ReaderScreen() {
               {chaptersReady && chapters.length === 0 && <Text style={styles.status}>{t('This edition has no chapter headings. You can keep reading normally.')}</Text>}
               {chaptersQuery.isError && <Text style={styles.optionNote}>{t('Chapter estimates are unavailable. Navigation still works.')}</Text>}
               <View style={styles.contentsList} onLayout={event => { contentsListTop.current = event.nativeEvent.layout.y; }}>
-                {chapters.map(chapter => {
-                  const detail = chapterEnrichment(chapter, enrichment);
-                  const description = detail?.descriptions.join(' ') ?? '';
-                  const current = chapter.index === currentChapter;
-                  const open = current || chapter.index === revealedChapter;
+                {chapterGroups.map(group => {
+                  if (group.parts.length === 1) return contentsRow(group.parts[0], groupTitle(group, t), false);
+                  const open = isOpenInContents(group);
                   return (
-                    <Pressable
-                      key={chapter.index}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: current }}
-                      accessibilityHint={description && !open ? t('Tap once for the description, twice to go') : undefined}
-                      onLayout={current && contentsVisible ? event => {
-                        if (contentsScrolled.current) return;
-                        contentsScrolled.current = true;
-                        const y = contentsListTop.current + event.nativeEvent.layout.y;
-                        contentsScroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: false });
-                      } : undefined}
-                      onPress={() => {
-                        if (description && !open) { setRevealedChapter(chapter.index); return; }
-                        jumpTo(chapter);
-                      }}
-                      style={({ pressed }) => [styles.contentsRow, open && description ? styles.contentsRowOpen : null, current && styles.contentsRowCurrent, pressed && styles.optionSelected]}>
-                      <View style={styles.contentsRowHead}>
-                        <Text style={[styles.contentsTitle, current && styles.contentsTitleCurrent]}>{displayChapterTitle(chapter.title) || t('Untitled chapter')}</Text>
-                        {!!detail?.cefrEstimate && <Text style={styles.levelTag}>{detail.cefrEstimate}</Text>}
-                      </View>
-                      {open && !!description && <Text style={styles.contentsDescription}>{description}</Text>}
-                    </Pressable>
+                    <Fragment key={`chapter-${group.number}`}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+                        onPress={() => setToggledChapters(toggled => ({ ...toggled, [group.number]: !open }))}
+                        style={({ pressed }) => [styles.contentsRow, pressed && styles.optionSelected]}>
+                        <View style={styles.contentsRowHead}>
+                          <Text style={styles.contentsTitle}>{groupTitle(group, t)}</Text>
+                          <View style={styles.contentsCount}>
+                            <Text style={styles.levelTag}>{t('{count, plural, one {# part} other {# parts}}', { count: group.parts.length })}</Text>
+                            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.muted} />
+                          </View>
+                        </View>
+                      </Pressable>
+                      {open && group.parts.map((chapter, index) => contentsRow(chapter, t('Part {number}', { number: index + 1 }), true))}
+                    </Fragment>
                   );
                 })}
               </View>
@@ -1330,7 +1373,7 @@ export default function ReaderScreen() {
             {wordsChapter ? (
               <View style={styles.wordsHead}>
                 <View style={styles.sheetHeadingCopy}>
-                  <Text style={styles.wordsChapter}>{displayChapterTitle(wordsChapter.title) || t('Untitled chapter')}</Text>
+                  <Text style={styles.wordsChapter}>{chapterTitle(wordsChapter)}</Text>
                   <Text style={styles.sheetSubtitle}>
                     {wordListState === 'ready' ? t('{count, plural, one {# word} other {# words}}', { count: vocabularyQuery.data?.words.length ?? 0 }) : ''}
                     {wordListState === 'ready' && wordsDetail?.cefrEstimate ? ' · ' : ''}
@@ -1369,7 +1412,7 @@ export default function ReaderScreen() {
                       key={`${word.blockId}:${word.lemma}`}
                       accessibilityRole="button"
                       accessibilityLabel={word.lemma}
-                      onPress={() => openWord(vocabularyLookup(word, vocabularyQuery.data!, primarySlug!, bookTitle, displayChapterTitle(wordsChapter!.title)))}
+                      onPress={() => openWord(vocabularyLookup(word, vocabularyQuery.data!, primarySlug!, bookTitle, chapterTitle(wordsChapter!)))}
                       style={({ pressed }) => [styles.wordRow, first && styles.wordRowFirst, pressed && styles.optionSelected]}>
                       <View style={styles.wordHead}>
                         <Text style={styles.wordLemma}>{word.lemma}</Text>
@@ -1632,6 +1675,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   contentsRow: { minHeight: 44, justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16 },
   contentsRowOpen: { backgroundColor: colors.accentSoft },
   contentsRowCurrent: { backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
+  contentsRowPart: { paddingLeft: 30 },
+  contentsCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   contentsRowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   contentsFrame: { flexShrink: 1 },
   contentsTabs: { alignSelf: 'flex-start', flexDirection: 'row', borderRadius: 30, backgroundColor: colors.track, padding: 3 },
