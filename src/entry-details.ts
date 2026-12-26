@@ -97,7 +97,8 @@ export function senseDetails(sense: Fields): SenseDetails {
   const glossNotes = list(sense['glosses']).map(fields).flatMap(gloss => {
     const other = text(gloss['collidesWith']);
     const exact = gloss['exact'];
-    const note = join([exact === false ? 'approximate' : exact === true ? 'exact' : '', other ? 'also used for ' + other : '']);
+    // when: the line that says which of a sense's translations is the one to use, in the reader's language
+    const note = join([text(gloss['when']), exact === false ? 'approximate' : exact === true ? 'exact' : '', other ? 'also used for ' + other : '']);
     return note ? [join([text(gloss['text']), note])] : [];
   });
   return {
