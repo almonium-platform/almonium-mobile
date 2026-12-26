@@ -19,6 +19,17 @@ export function chooseCompanion(variants: BookEditionVariant[], primaryId: strin
     ?? choices.find(variant => fluentLanguages.includes(variant.language));
 }
 
+/**
+ * The edition in the reader's own language, for the one button under "Start reading": a language they are
+ * fluent in that is not the book's, the phone's first when they are fluent in several. Undefined when the book
+ * has no aligned edition in it; asking for one stays with the chips below.
+ */
+export function ownLanguageCompanion(variants: BookEditionVariant[], primaryId: string, bookLanguage: string, fluentLanguages: string[], phoneLanguages: string[]) {
+  const fluent = fluentLanguages.filter(code => code !== bookLanguage);
+  const own = phoneLanguages.find(code => fluent.includes(code)) ?? fluent[0];
+  return own ? companionEditions(variants, primaryId).find(variant => variant.language === own) : undefined;
+}
+
 export function isOtherEditionTranslation(variant: BookEditionVariant, primary?: BookEditionVariant) {
   return primary?.editionType === 'adaptation'
     && ['machine_translation', 'human_translation'].includes(variant.editionType ?? '')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationSourceId } from './reader-editions';
+import { chooseCompanion, companionEditions, editionLabel, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -23,6 +23,14 @@ describe('edition-addressed reading', () => {
     expect(chooseCompanion([original, adapted, ukrainian], 'two', 'original', ['UK'])).toEqual(ukrainian);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', undefined, ['UK'])).toEqual(ukrainian);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', undefined, [])).toBeUndefined();
+  });
+  it('finds the edition in the reader’s own language: fluent, not the book’s, the phone’s first', () => {
+    const french = { ...ukrainian, id: 'four', editionSlug: 'fr', language: 'FR' };
+    const variants = [original, ukrainian, french];
+    expect(ownLanguageCompanion(variants, 'one', 'EN', ['EN', 'FR', 'UK'], ['UK'])).toEqual(ukrainian);
+    expect(ownLanguageCompanion(variants, 'one', 'EN', ['FR', 'UK'], ['DE'])).toEqual(french);
+    expect(ownLanguageCompanion([original, french], 'one', 'EN', ['UK'], ['UK'])).toBeUndefined();
+    expect(ownLanguageCompanion(variants, 'one', 'EN', ['EN'], ['EN'])).toBeUndefined();
   });
   it('skips an unaligned translation even when it is the remembered choice or the fluent default', () => {
     const human = { ...ukrainian, id: 'human', editionSlug: 'fr-human', language: 'FR', aligned: false };

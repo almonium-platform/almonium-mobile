@@ -27,7 +27,7 @@ import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, editionLabel } from '@/src/reader-editions';
+import { companionEditions, editionLabel, ownLanguageCompanion } from '@/src/reader-editions';
 import type { BookDetails } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
@@ -163,6 +163,9 @@ export default function BookDetailsScreen() {
   // Open to guests too: anyone who sees the book can say its rights are wrong.
   const reportSlug = book.editionSlug ?? slug;
   const readerParams = { bookId: String(book.id), language: language || book.language, title: book.title, ...(book.editionSlug ? { slug: book.editionSlug } : {}) };
+  // The reader's own language, one tap from the top of the page instead of a chip further down.
+  const ownCompanion = guest ? undefined : ownLanguageCompanion(book.languageVariants, book.id, book.language, profile?.fluentLangs ?? [],
+    getLocales().map((locale) => locale.languageCode?.toUpperCase() ?? ''));
 
   return (
     <Screen>
@@ -212,6 +215,11 @@ export default function BookDetailsScreen() {
           ? devicePosition > 0 ? t('Continue reading') : t('Start reading')
           : book.progressPercentage ? t('Continue at {percentage}%', { percentage: book.progressPercentage }) : t('Start reading')}
       </Button>
+      {ownCompanion?.editionSlug && (
+        <Button variant="secondary" onPress={() => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel: ownCompanion.editionSlug! } })}>
+          {t('Read with {language}', { language: languageName(ownCompanion.language) })}
+        </Button>
+      )}
 
       {guest ? null : downloaded ? (
         <View style={styles.downloadRow}>
