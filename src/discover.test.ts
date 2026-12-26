@@ -463,7 +463,7 @@ it('keeps written pronunciation, relation explanations and the structure of a ph
       relations: [{lemma: 'turn off', type: 'confusable', why: 'different particle'},
         {lemma: 'turn', type: 'form_of', partOfSpeech: 'VERB', features: {Number: 'Plur', Person: 3}}]}],
     senses: [{index: 1, headword: 'turn down', partOfSpeech: 'VERB', transcription: null, translations: [],
-      spellings: ['turn down'], cues: [{text: 'An invitation'}], glosses: [{text: 'refuse', exact: false}, {text: 'decline'}, {text: 'reject', when: 'an offer'}],
+      spellings: ['turn down'], cues: [{text: 'An invitation'}], glosses: [{text: 'refuse', exact: false}, {text: 'decline'}, {text: 'reject', when: 'an offer'}], noWord: 'said with the dative',
       patterns: [{frame: 'turn sth down', parts: [{head: 'turn'}, {slot: ['thing']}, {word: 'down'}]}]}],
   });
   expect(lookup.pronunciations[0].reading).toBe('はし');
@@ -473,7 +473,7 @@ it('keeps written pronunciation, relation explanations and the structure of a ph
   expect(lookup.lexemes[0].structure).toEqual(['multiword expression · separable', 'turn (inflects) + down (fixed)']);
   expect(lookup.senses[0].patterns?.['turn sth down']).toBe('turn [something] down');
   // a translation that says when it is the one to use says so under the sense; one with nothing to add is not repeated
-  expect(lookup.senses[0].glossNotes).toEqual(['refuse · approximate', 'reject · an offer']);
+  expect(lookup.senses[0].glossNotes).toEqual(['no word · said with the dative', 'refuse · approximate', 'reject · an offer']);
   expect(lookup.senses[0].hints).toEqual(['An invitation']);
 });
 

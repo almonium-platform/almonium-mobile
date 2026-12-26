@@ -101,6 +101,9 @@ export function senseDetails(sense: Fields): SenseDetails {
     const note = join([text(gloss['when']), exact === false ? 'approximate' : exact === true ? 'exact' : '', other ? 'also used for ' + other : '']);
     return note ? [join([text(gloss['text']), note])] : [];
   });
+  // the reader's language has no word for this sense: what it does instead, in that language
+  const noWord = text(sense['noWord']);
+  if (noWord) glossNotes.unshift(join(['no word', noWord]));
   return {
     ...(senseSpellings.length && {senseSpellings}),
     ...(Object.keys(patterns).length && {patterns}),
