@@ -172,6 +172,8 @@ export interface TranslationOrder {
   status: 'ASKED' | 'READY' | 'DECLINED';
   fulfilledBookId: string | null;
   createdAt: string;
+  /** The reader paid on the web to have this edition made: it is being made now and cannot be withdrawn. */
+  paid?: boolean;
 }
 
 export interface TranslationRequestQuota {

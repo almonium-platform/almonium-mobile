@@ -141,7 +141,7 @@ export default function InboxScreen() {
                     <View style={styles.copy}>
                       <Text style={styles.title}>{order.bookTitle} → {languageName(order.language)}</Text>
                       <Text style={styles.message}>
-                        {order.status === 'READY' ? t('Ready') : t('Asked {date}', { date: new Date(order.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) })}
+                        {order.status === 'READY' ? t('Ready') : order.paid ? t('Paid, being made') : t('Asked {date}', { date: new Date(order.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) })}
                       </Text>
                     </View>
                     {order.status === 'READY' && order.fulfilledBookId ? (
@@ -150,7 +150,7 @@ export default function InboxScreen() {
                         style={styles.acceptAction}>
                         <Text style={styles.acceptText}>{t('Read')}</Text>
                       </Pressable>
-                    ) : (
+                    ) : order.paid ? null : (
                       <Pressable disabled={withdrawMutation.isPending} onPress={() => withdrawMutation.mutate({ bookId: order.bookId, language: order.language })} hitSlop={8}>
                         <Text style={styles.profileLink}>{t('Withdraw')}</Text>
                       </Pressable>
