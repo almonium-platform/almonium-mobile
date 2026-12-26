@@ -29,4 +29,12 @@ describe('guest library', () => {
     expect(defaultGuestLanguage(counts, ['ja-JP'])).toBe('DE');
     expect(defaultGuestLanguage(new Map(), ['en'])).toBeNull();
   });
+
+  it('never opens on a quiet language by itself', async () => {
+    const { defaultGuestLanguage } = await import('./guest');
+    const counts = new Map([['RU', 47], ['UK', 13], ['EN', 4]]);
+    expect(defaultGuestLanguage(counts, ['ru-UA', 'uk-UA'])).toBe('UK');
+    expect(defaultGuestLanguage(counts, ['ru-RU'])).toBe('UK');
+    expect(defaultGuestLanguage(new Map([['RU', 47]]), ['ru-RU'])).toBeNull();
+  });
 });

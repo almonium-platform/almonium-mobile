@@ -75,13 +75,21 @@ export function writeGuestLastRead(value: GuestLastRead) {
 }
 
 /** The library's default chip: the phone's language when the list has it, else the language with most editions. */
+/**
+ * Languages whose books are on the shelf but are not put forward: the guest library never opens on one
+ * by itself. Its chip is there to choose, and a direct link opens the book. The web client keeps the same
+ * list (`quiet-books.ts`).
+ */
+export const QUIET_LANGUAGES: readonly string[] = ['RU'];
+
 export function defaultGuestLanguage(counts: ReadonlyMap<string, number>, deviceLanguages: readonly string[]) {
   const device = deviceLanguages
     .map((tag) => tag.split(/[-_]/)[0].toUpperCase())
-    .find((code) => counts.has(code));
+    .find((code) => counts.has(code) && !QUIET_LANGUAGES.includes(code));
   if (device) return device;
   let best: string | null = null;
   for (const [language, count] of counts) {
+    if (QUIET_LANGUAGES.includes(language)) continue;
     if (best === null || count > (counts.get(best) ?? 0)) best = language;
   }
   return best;
