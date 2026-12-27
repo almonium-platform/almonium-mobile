@@ -51,6 +51,7 @@ import {
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
 import { readingLabel, partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
+import { leadsWithTranscription, saidOnOneLine, transcriptionShown, usePlainLetters } from '@/src/said';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -335,6 +336,7 @@ export default function ReaderScreen() {
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
   const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
   const [senseIndex, setSenseIndex] = useState(0);
+  const [plainLetters] = usePlainLetters();
   const [savingWord, setSavingWord] = useState(false);
   const [wordSaved, setWordSaved] = useState(false);
   const [wordSaveError, setWordSaveError] = useState('');
@@ -991,6 +993,11 @@ export default function ReaderScreen() {
     lookup?.pronunciations ?? [], lookup?.senses ?? [], selectedSense?.index,
   );
   const showReadings = highlighted.length > 0 || senseReadings.some(reading => reading.context);
+  // How the word is said, by what its language leads with: the stressed spelling of a Ukrainian word, nothing for a
+  // Spanish one, else the transcription, in plain letters when the reader chose them on the lookup screen.
+  const saidLine = saidOnOneLine(lookup, selectedSense?.transcription, plainLetters);
+  /** A reading whose stressed spelling or kana already says it, in a language that leads with that. */
+  const readingSaysIt = (reading: { reading?: string }) => !leadsWithTranscription(lookup?.pronunciationGuide) && !!reading.reading;
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
@@ -1017,14 +1024,14 @@ export default function ReaderScreen() {
                 <Text style={styles.sheetEntry}>{selectedSense?.headword || lookup.entry}</Text>
                 <Text style={styles.sheetMeta}>
                   {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
-                  {!showReadings && selectedSense?.transcription ? ` · /${selectedSense.transcription}/` : ''}
+                  {!showReadings && saidLine ? ` · ${saidLine}` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
                 {showReadings && senseReadings.map((reading, index) => {
                   const selected = highlighted.includes(reading);
                   return (
                     <Text key={index} accessibilityState={{ selected }} style={[styles.sheetMeta, selected && styles.matchedReading]}>
-                      {[readingLabel(reading, lookup.lexemes, t), reading.reading, reading.ipa, reading.variety, reading.context].filter(Boolean).join(' · ')}
+                      {[readingLabel(reading, lookup.lexemes, t), reading.reading, readingSaysIt(reading) ? null : transcriptionShown(reading, plainLetters), reading.variety, reading.context].filter(Boolean).join(' · ')}
                     </Text>
                   );
                 })}

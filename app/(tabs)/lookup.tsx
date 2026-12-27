@@ -44,6 +44,7 @@ import {
   type DiscoverLookup,
 } from '@/src/discover';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
+import { leadsWithTranscription, transcriptionShown, usePlainLetters } from '@/src/said';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -107,6 +108,9 @@ export default function LookupScreen() {
     return () => cancelAnimationFrame(frame);
   }, [lookup, focusedGroup]);
   const [senseIndex, setSenseIndex] = useState(0);
+  /** Where the language does not lead with its transcription, the reader opened it on this sheet. */
+  const [transcriptionOpen, setTranscriptionOpen] = useState(false);
+  const [plainLetters, togglePlainLetters] = usePlainLetters();
   const [produce, setProduce] = useState(false);
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
@@ -144,6 +148,10 @@ export default function LookupScreen() {
     [lookup, learnerVariety],
   );
   const { highlighted } = readingSelection(pronunciations, lookup?.senses ?? [], selectedSense?.index);
+  // Where the language does not lead with its transcription (Ukrainian, Spanish), it waits to be asked for.
+  const transcriptionFolds = !leadsWithTranscription(lookup?.pronunciationGuide) && pronunciations.some(item => !!item.ipa);
+  const showsTranscription = leadsWithTranscription(lookup?.pronunciationGuide) || transcriptionOpen;
+  const canRespell = pronunciations.some(item => !!item.respelling);
   const formClip = highlighted.find(item => item.form && item.clipUrl)?.clipUrl;
   const hasClip = pronunciations.some((item) => item.clipUrl);
   // What each sense and each word says besides the meaning, in words, by its index.
@@ -189,6 +197,7 @@ export default function LookupScreen() {
       setSenseIndex(Math.max(0, result.senses.findIndex(sense =>
         variables.senseId ? sense.key === variables.senseId : group !== null && sense.lexeme === group)));
       setPlayingClip(null);
+      setTranscriptionOpen(false);
       setMoreFromBooks([]);
       setSaved(false);
       setProduce(false);
@@ -582,7 +591,7 @@ export default function LookupScreen() {
                         {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
                         {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
                         {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
-                        {!!item.ipa && <Text style={styles.ipa}>/{item.ipa.replace(/^\/|\/$/g, '')}/</Text>}
+                        {showsTranscription && !!transcriptionShown(item, plainLetters) && <Text testID="transcription" style={styles.ipa}>{transcriptionShown(item, plainLetters)}</Text>}
                         {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
                         {item.clipStatus === 'unverified' && (
                           <Text style={styles.unverified}>{t('unverified')}</Text>
@@ -606,6 +615,22 @@ export default function LookupScreen() {
                     </View>
                   );
                 })}
+                {(transcriptionFolds || (showsTranscription && canRespell)) && (
+                  <View style={styles.saidAs}>
+                    {transcriptionFolds && (
+                      <Pressable accessibilityRole="button" accessibilityState={{ expanded: transcriptionOpen }} hitSlop={8}
+                        onPress={() => setTranscriptionOpen(open => !open)}>
+                        <Text style={styles.saidAsChoice}>{transcriptionOpen ? t('Hide transcription') : t('Show transcription')}</Text>
+                      </Pressable>
+                    )}
+                    {showsTranscription && canRespell && (
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={togglePlainLetters}
+                        accessibilityHint={t('Write the transcription out in ordinary letters, like shih-BOO-kuh')}>
+                        <Text style={styles.saidAsChoice}>{plainLetters ? t('Phonetic symbols') : t('Plain letters')}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
               </View>
             )}
 
@@ -993,6 +1018,8 @@ const useStyles = createThemedStyles((colors) => ({
   tokenText: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 18 },
   tokenTextActive: { color: colors.primary },
   hint: { color: colors.metadata, fontSize: 12 },
+  saidAs: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, paddingTop: 2 },
+  saidAsChoice: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
   loading: { minHeight: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   error: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerSoft },
   errorText: { flex: 1, color: colors.danger, fontSize: 13, lineHeight: 19 },

@@ -17,9 +17,17 @@ export interface DiscoverPronunciation extends SoundDetails {
   senses?: number[];
   variety: string | null;
   ipa: string | null;
+  /**
+   * `ipa` written out in the letters of the reader's language, for a reader who does not read the phonetic alphabet
+   * (shih-BOO-kuh); absent where the backend has none.
+   */
+  respelling?: string;
   clipUrl: string | null;
   clipStatus: ClipStatus | null;
 }
+
+export const PRONUNCIATION_GUIDES = ['transcription', 'stress', 'spelling', 'reading'] as const;
+export type PronunciationGuide = typeof PRONUNCIATION_GUIDES[number];
 
 export interface DiscoverExample {
   text: string;
@@ -144,6 +152,13 @@ export interface DiscoverLookup {
   availableLanguages: string[];
   /** True when the word is written in an alphabet the requested language does not use. */
   scriptMismatch: boolean;
+  /**
+   * What tells a learner how a word of `language` is said, as the dictionary names it: the transcription, the word
+   * with its stress marked (a reading's `reading`), the spelling itself, or a reading in the language's own phonetic
+   * script. A sheet leads with what it names and keeps the transcription one tap away. Absent when no lexicon entry
+   * stands behind the sheet, or the backend names a value this build does not know.
+   */
+  pronunciationGuide?: PronunciationGuide;
   /** Set when the dictionary has no entry for the word in the language asked for. */
   miss: DiscoverMiss | null;
   /**
@@ -224,6 +239,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
     variety: text(data.variety),
     ...soundDetails(data.details, text(data.variety) ?? ''),
     ipa: text(data.ipa),
+    ...(text(data.respelling) ? {respelling: text(data.respelling)!} : {}),
     ...(text(data.form) ? {form: text(data.form)!} : {}),
     ...(data.matchesContext === true ? {matchesContext: true} : {}),
     context: text(data.context),
@@ -361,6 +377,9 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     requestedLanguage: text(data.requestedLanguage),
     availableLanguages: strings(data.availableLanguages),
     scriptMismatch: data.scriptMismatch === true,
+    ...((PRONUNCIATION_GUIDES as readonly unknown[]).includes(data.pronunciationGuide)
+      ? {pronunciationGuide: data.pronunciationGuide as PronunciationGuide}
+      : {}),
     miss,
     wanted: miss && MAY_BE_WRITTEN.includes(miss.kind) ? parseWanted(data.wanted) : null,
   };
