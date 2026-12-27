@@ -105,6 +105,7 @@ function ThemedRootLayout() {
                   <Stack.Screen name="onboarding" options={{ headerShown: false }} />
                   <Stack.Screen name="read" options={{ headerShown: false }} />
                   <Stack.Screen name="book/[bookId]" options={{ title: t('Book') }} />
+                  <Stack.Screen name="authors" options={{ title: t('Authors') }} />
                   <Stack.Screen name="library" options={{ title: t('Library') }} />
                   <Stack.Screen name="wanted" options={{ title: t('Wanted') }} />
                   <Stack.Screen

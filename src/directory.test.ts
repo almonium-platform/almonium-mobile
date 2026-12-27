@@ -1,10 +1,21 @@
-import {nextWork, sequence, matchingWorks, startingPoint, preferred} from './directory';
+import {authorShelf, nextWork, sequence, matchingWorks, startingPoint, preferred} from './directory';
 import type {BookSummary as Book} from './types';
 import {describe, it, expect} from 'vitest';
 
 describe('Library connections', () => {
   const original = {language: 'EN', editionType: 'original', cefrLevel: 'C1', wordCount: 100} as Book;
   const adapted = {...original, editionType: 'adaptation', cefrLevel: 'B1', wordCount: 200} as Book;
+
+  it('browses authors by name, alias and book count without changing the directory', () => {
+    const verne = {name: 'Jules Verne', aliases: ['Julio Verne', 'Жюль Верн'], slug: 'verne', works: ['a','b'], description: '', guide: ''};
+    const dumas = {...verne, name: 'Alexandre Dumas', aliases: [], slug: 'dumas', works: ['c']};
+    const authors = [verne, dumas];
+    expect(authorShelf(authors, '', false)).toEqual([dumas, verne]);
+    expect(authorShelf(authors, '', true)).toEqual([verne, dumas]);
+    for (const term of ['VERNE', ' júlio ', 'жюль']) expect(authorShelf(authors, term, false)).toEqual([verne]);
+    expect(authorShelf(authors, 'absent', false)).toEqual([]);
+    expect(authors).toEqual([verne, dumas]);
+  });
 
   it('finds every work by a localized name or series title', () => {
     const index = {authors: [{name: 'Jules Verne', aliases: ['Julio Verne'], slug: 'verne', works: ['a','b'], description: '', guide: ''}], series: []};

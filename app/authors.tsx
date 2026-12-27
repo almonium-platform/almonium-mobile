@@ -1,0 +1,108 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useDirectory } from '@/components/book-connections';
+import { Chip } from '@/components/library-controls';
+import { Button } from '@/components/ui';
+import { config } from '@/src/config';
+import { authorShelf, type Author } from '@/src/directory';
+import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+
+export default function AuthorsScreen() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const directory = useDirectory();
+  const [query, setQuery] = useState('');
+  const [mostBooks, setMostBooks] = useState(false);
+  const list = useRef<FlatList<Author>>(null);
+  const authors = useMemo(() => authorShelf(directory.data?.authors ?? [], query, mostBooks),
+    [directory.data, query, mostBooks]);
+
+  const filter = (text: string, byCount: boolean) => {
+    setQuery(text);
+    setMostBooks(byCount);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
+  return (
+    <SafeAreaView edges={['left', 'bottom', 'right']} style={styles.screen}>
+      {!directory.data ? (
+        <View style={styles.message}>
+          {directory.isError ? <>
+            <Text accessibilityRole="alert" style={styles.note}>{t('We couldn’t load the authors.')}</Text>
+            <Button onPress={() => directory.refetch()}>{t('Try again')}</Button>
+          </> : <ActivityIndicator accessibilityLabel={t('Loading…')} color={colors.primary} />}
+        </View>
+      ) : <>
+        <View style={styles.search}>
+          <Ionicons name="search-outline" size={18} color={colors.muted} />
+          <TextInput accessibilityLabel={t('Search authors')} placeholder={t('Search authors')}
+            placeholderTextColor={colors.muted} style={styles.input} value={query}
+            autoCorrect={false} returnKeyType="search" onChangeText={text => filter(text, mostBooks)} />
+          {!!query && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')}
+              onPress={() => filter('', mostBooks)} style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
+              <Ionicons name="close-circle" color={colors.muted} size={20} />
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.options}>
+          <Chip label={t('By name')} selected={!mostBooks} onPress={() => filter(query, false)} />
+          <Chip label={t('Most books')} selected={mostBooks} onPress={() => filter(query, true)} />
+          <Text accessibilityLiveRegion="polite" style={styles.note}>
+            {t('{count, plural, one {# author} other {# authors}}', { count: authors.length })}
+          </Text>
+        </View>
+        <FlatList ref={list} data={authors} keyExtractor={item => item.slug}
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          renderItem={({ item }) => <AuthorRow author={item} />}
+          ListEmptyComponent={<View style={styles.message}>
+            <Text style={styles.note}>{directory.data.authors.length ? t('No authors found.') : t('No authors are available here yet.')}</Text>
+          </View>} />
+      </>}
+    </SafeAreaView>
+  );
+}
+
+function AuthorRow({ author }: { author: Author }) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [broken, setBroken] = useState(false);
+  return (
+    <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      onPress={() => router.push({ pathname: '/collection', params: { author: author.slug } })}>
+      {author.portrait && !broken
+        ? <Image style={styles.photo} onError={() => setBroken(true)}
+            source={{ uri: config.apiBaseUrl + '/public/library/portraits/' + encodeURIComponent(author.portrait) }} />
+        : <View style={styles.photo}><Text accessible={false} style={styles.name}>{author.name.slice(0, 1)}</Text></View>}
+      <View style={styles.copy}>
+        <Text style={styles.name}>{author.name}</Text>
+        <Text style={styles.note}>{t('{count, plural, one {# book} other {# books}}', { count: author.works.length })}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const useStyles = createThemedStyles(colors => ({
+  screen: { flex: 1, backgroundColor: colors.canvas, paddingHorizontal: 18, paddingTop: 10, gap: 12 },
+  search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, borderRadius: 999,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  input: { flex: 1, color: colors.ink, minHeight: 46, fontSize: 16, paddingVertical: 0 },
+  clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  options: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  row: { flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 12,
+    borderBottomWidth: 1, borderBottomColor: colors.border },
+  photo: { width: 68, height: 85, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, gap: 4 },
+  name: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
+  note: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14 },
+  message: { alignItems: 'center', padding: 28, gap: 16 },
+  pressed: { opacity: 0.6 },
+}));

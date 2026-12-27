@@ -8,7 +8,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from '
 
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { BookCover } from '@/components/book-cover';
-import { useDirectory } from '@/components/book-connections';
+import { LibraryLink, useDirectory } from '@/components/book-connections';
 import { LibraryControls } from '@/components/library-controls';
 import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels } from '@/src/shelf';
 import { GuestHeader } from '@/components/guest-header';
@@ -107,6 +107,7 @@ export default function GuestLibraryScreen() {
                 })}
               </ScrollView>
             )}
+            <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />
             {!!languages.length && <LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} />}
           </View>
         }

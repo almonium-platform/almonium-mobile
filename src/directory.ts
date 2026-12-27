@@ -30,6 +30,14 @@ export interface Directory {
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’.-]/g, '');
 
+/** Search the people themselves, keeping each author once even when several aliases match. */
+export function authorShelf(authors: readonly Author[], term: string, mostBooks: boolean): Author[] {
+  const query = fold(term.trim());
+  return authors.filter(a => !query || [a.name, ...a.aliases].some(name => fold(name).includes(query)))
+    .sort((a, b) => (mostBooks ? b.works.length - a.works.length : 0) ||
+      a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}));
+}
+
 export function matchingWorks(directory: Directory, term: string): Set<string> {
   const query = fold(term.trim());
   if (!query) return new Set();

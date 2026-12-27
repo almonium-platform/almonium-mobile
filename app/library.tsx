@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BookCover } from '@/components/book-cover';
-import { useDirectory } from '@/components/book-connections';
+import { LibraryLink, useDirectory } from '@/components/book-connections';
 import { LibraryControls } from '@/components/library-controls';
 import { CatalogResults } from '@/components/catalog-results';
 import { Button } from '@/components/ui';
@@ -69,6 +69,7 @@ export default function LibraryScreen() {
           <Text style={styles.eyebrow}>{t('LIBRARY · {language}', { language: languageName(language).toUpperCase() })}</Text>
           <Text style={styles.title}>{t('{count, plural, one {# book} other {# books}}', { count: rows.length })}</Text>
         </View>
+        <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />
         <View style={styles.controls}><LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} /></View>
         {query.isLoading && !query.data ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />

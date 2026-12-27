@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
+import { LibraryLink } from '@/components/book-connections';
 import { BookCover } from '@/components/book-cover';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
@@ -215,6 +216,7 @@ export default function BooksScreen() {
               </Pressable>
             )}
           </View>
+          {!offline && <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />}
           {!offline && rail.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
               {rail.map((entry) => (
