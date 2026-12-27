@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DiscoverPronunciation } from './discover';
 import { parseDiscoverLookup } from './discover';
-import { leadsWithTranscription, saidOnOneLine, transcriptionShown } from './said';
+import { leadsWithTranscription, sharedPronunciation, saidOnOneLine, transcriptionShown } from './said';
 
 // the device's storage is the phone's; the hook that reads it is not what these test
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: vi.fn(), setItem: vi.fn() } }));
@@ -11,6 +11,23 @@ const said = (more: Partial<DiscoverPronunciation>): DiscoverPronunciation =>
   ({ variety: 'xx', ipa: null, clipUrl: null, clipStatus: null, senses: [1], ...more });
 
 describe('how a sheet shows the way a word is said', () => {
+  it('keeps boundaries, stress, sense, context and alternative readings distinct', () => {
+    const uk = said({variety: 'en-GB', ipa: '/fə.ˈtɒɡ.ɹə.fi/', syllables: [
+      {text: 'pho'}, {text: 'tog', stress: 'primary'}, {text: 'ra'}, {text: 'phy'},
+    ]});
+    const us = {...uk, variety: 'en-US'};
+    expect(sharedPronunciation([uk, us])?.sound).toBe(uk);
+    expect(sharedPronunciation([uk, {...us, ipa: '/fə.ˈtɑː.ɡɹə.fi/', syllables: [
+      {text: 'pho'}, {text: 'to', stress: 'primary'}, {text: 'gra'}, {text: 'phy'},
+    ]}])).toBeNull();
+    expect(sharedPronunciation([uk, {...us, syllables: us.syllables?.map(s => ({text: s.text}))}])).toBeNull();
+    expect(sharedPronunciation([uk, {...us, senses: [2]}])).toBeNull();
+    expect(sharedPronunciation([uk, {...us, context: 'before vowels'}])).toBeNull();
+    expect(sharedPronunciation([uk, {...us, form: 'photographies'}])).toBeNull();
+    expect(sharedPronunciation([uk, uk, us])).toBeNull();
+    expect(sharedPronunciation([uk, {...us, respelling: 'other'}], true)?.sound).toBeNull();
+  });
+
   it('leads with the transcription where the language needs it or nothing says what it needs', () => {
     expect(leadsWithTranscription('transcription')).toBe(true);
     expect(leadsWithTranscription(undefined)).toBe(true);

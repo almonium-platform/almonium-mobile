@@ -45,7 +45,7 @@ import {
 } from '@/src/discover';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { Syllables } from '@/components/syllables';
-import { leadsWithTranscription, transcriptionShown, usePlainLetters } from '@/src/said';
+import { leadsWithTranscription, readingGroups, transcriptionShown, usePlainLetters } from '@/src/said';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -572,51 +572,65 @@ export default function LookupScreen() {
 
             {pronunciations.length > 0 && (
               <View style={styles.pronunciations}>
-                {pronunciations.map((item, index) => {
-                  // selectedVariety falls back to the language's first variety; only a real match gets its name.
-                  const variety = selectedVariety(lookup.language, item.variety);
-                  const varietyLabel =
-                    variety && variety.tag.toLowerCase() === item.variety?.toLowerCase()
-                      ? t(variety.label)
-                      : item.variety || t('Pronunciation');
-                  const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
-                  const selected = highlighted.includes(item);
-                  const active = uri !== null && playingClip === uri && playback.playing;
-                  return (
-                    <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{ selected }} style={[styles.pronunciation, selected && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
-                      <View style={styles.pronunciationCopy}>
-                        <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
-                        {!!item.senses?.length && item.senses.length < lookup.senses.length && (
-                          <Text style={styles.hint}>{onlyFor(item.senses)}</Text>
-                        )}
-                        {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
-                        {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
-                        {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
-                        {item.syllables && <Syllables parts={item.syllables} />}
-                        {showsTranscription && !!transcriptionShown(item, plainLetters) && <Text testID="transcription" style={styles.ipa}>{transcriptionShown(item, plainLetters)}</Text>}
-                        {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
-                        {item.clipStatus === 'unverified' && (
-                          <Text style={styles.unverified}>{t('unverified')}</Text>
+                {readingGroups(pronunciations, plainLetters).map(({ accents, common }, groupIndex) => (
+                  <View key={groupIndex} style={styles.pronunciations}>
+                    {common && (
+                      <View style={styles.sharedReading}>
+                        {common.syllables && <Syllables parts={common.syllables} />}
+                        {showsTranscription && common.sound && (
+                          <Text testID="transcription" style={styles.ipa}>{transcriptionShown(common.sound, plainLetters)}</Text>
                         )}
                       </View>
-                      {uri && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t('Listen')}
-                          accessibilityState={{ selected: active }}
-                          onPress={() => listen(uri)}
-                          style={[styles.listen, active && styles.listenActive]}>
-                          <Ionicons
-                            name={active ? 'volume-high' : 'volume-medium-outline'}
-                            size={18}
-                            color={colors.primary}
-                          />
-                          <Text style={styles.listenText}>{t('Listen')}</Text>
-                        </Pressable>
-                      )}
+                    )}
+                    <View style={common?.sound && showsTranscription ? styles.sharedReading : styles.pronunciations}>
+                      {accents.map((item, index) => {
+                        // selectedVariety falls back to the language's first variety; only a real match gets its name.
+                        const variety = selectedVariety(lookup.language, item.variety);
+                        const varietyLabel =
+                          variety && variety.tag.toLowerCase() === item.variety?.toLowerCase()
+                            ? t(variety.label)
+                            : item.variety || t('Pronunciation');
+                        const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
+                        const selected = highlighted.includes(item);
+                        const active = uri !== null && playingClip === uri && playback.playing;
+                        return (
+                          <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{ selected }} style={[styles.pronunciation, selected && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
+                            <View style={common?.sound && showsTranscription ? styles.sharedReading : styles.pronunciationCopy}>
+                              <Text style={styles.pronunciationVariety}>{item.form ? readingLabel(item, lookup.lexemes, t) + ' · ' : ''}{varietyLabel}</Text>
+                              {!!item.senses?.length && item.senses.length < lookup.senses.length && (
+                                <Text style={styles.hint}>{onlyFor(item.senses)}</Text>
+                              )}
+                              {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
+                              {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
+                              {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
+                              {!common && item.syllables && <Syllables parts={item.syllables} />}
+                              {!common?.sound && showsTranscription && !!transcriptionShown(item, plainLetters) && <Text testID="transcription" style={styles.ipa}>{transcriptionShown(item, plainLetters)}</Text>}
+                              {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
+                              {item.clipStatus === 'unverified' && (
+                                <Text style={styles.unverified}>{t('unverified')}</Text>
+                              )}
+                            </View>
+                            {uri && (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={varietyLabel + ' · ' + t('Listen')}
+                                accessibilityState={{ selected: active }}
+                                onPress={() => listen(uri)}
+                                style={[styles.listen, active && styles.listenActive]}>
+                                <Ionicons
+                                  name={active ? 'volume-high' : 'volume-medium-outline'}
+                                  size={18}
+                                  color={colors.primary}
+                                />
+                                <Text style={styles.listenText}>{t('Listen')}</Text>
+                              </Pressable>
+                            )}
+                          </View>
+                        );
+                      })}
                     </View>
-                  );
-                })}
+                  </View>
+                ))}
                 {(transcriptionFolds || (showsTranscription && canRespell)) && (
                   <View style={styles.saidAs}>
                     {transcriptionFolds && (
@@ -1041,6 +1055,7 @@ const useStyles = createThemedStyles((colors) => ({
   entryMeta: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
   audioButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
   pronunciations: { gap: 6 },
+  sharedReading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   pronunciation: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pronunciationCopy: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 },
   pronunciationVariety: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13.5 },

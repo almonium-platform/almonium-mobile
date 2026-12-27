@@ -53,7 +53,7 @@ import {
 } from '@/src/discover';
 import { readingLabel, partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
 import { Syllables } from '@/components/syllables';
-import { leadsWithTranscription, saidOnOneLine, syllablesFor, transcriptionShown, usePlainLetters } from '@/src/said';
+import { leadsWithTranscription, readingGroups, saidOnOneLine, syllablesFor, transcriptionShown, usePlainLetters } from '@/src/said';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -1031,12 +1031,17 @@ export default function ReaderScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
                 {!showReadings && syllables && <Syllables parts={syllables} />}
-                {showReadings && senseReadings.map((reading, index) => {
+                {showReadings && readingGroups(senseReadings, plainLetters).map(({ accents, common }, index) => {
+                  const reading = accents[0];
                   const selected = highlighted.includes(reading);
                   return (
                     <Text key={index} accessibilityState={{ selected }} style={[styles.sheetMeta, selected && styles.matchedReading]}>
                       {reading.syllables && <><Syllables parts={reading.syllables} />{'\n'}</>}
-                      {[readingLabel(reading, lookup.lexemes, t), reading.reading, readingSaysIt(reading) ? null : transcriptionShown(reading, plainLetters), reading.variety, reading.context].filter(Boolean).join(' · ')}
+                      {[readingLabel(reading, lookup.lexemes, t), reading.reading,
+                        common && !common.sound
+                          ? accents.map(r => [r.variety, readingSaysIt(r) ? null : transcriptionShown(r, plainLetters)].filter(Boolean).join(' ')).join(' · ')
+                          : [readingSaysIt(reading) ? null : transcriptionShown(reading, plainLetters), accents.map(r => r.variety).join(', ')].filter(Boolean).join(' · '),
+                        reading.context].filter(Boolean).join(' · ')}
                     </Text>
                   );
                 })}

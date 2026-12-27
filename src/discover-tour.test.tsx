@@ -109,6 +109,21 @@ it('keeps the headword intact and puts the dotted spelling alongside the pronunc
   expect(result.readings[0]).toContain('/ˈɹɛk.ɚd/');
 });
 
+it('shares identical pronunciation text and keeps both accent labels', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  const sound = {ipa: '/ˈhæ.pi/', senses: [1], syllables: [{text: 'hap', stress: 'primary'}, {text: 'py'}]};
+  const sheet = {
+    entry: 'happy', language: 'EN', provider: 'lexicon',
+    senses: [{ index: 1, headword: 'happy', definition: 'pleased' }],
+    pronunciations: [{...sound, variety: 'en-GB'}, {...sound, variety: 'en-US'}],
+  };
+  const result = await renderSheet(sheet);
+  expect(result.sheet.split('hap·py')).toHaveLength(2);
+  expect(result.sheet.split('/ˈhæ.pi/')).toHaveLength(2);
+  expect(result.readings).toHaveLength(2);
+});
+
 it('opens on the saved sense and switches the highlighted sound on tap', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   route.recognized = true;

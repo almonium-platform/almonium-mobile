@@ -71,3 +71,45 @@ export function usePlainLetters(): [boolean, () => void] {
   }, []);
   return [chosen, toggle];
 }
+
+function sameGuide(a: DiscoverPronunciation, b: DiscoverPronunciation) {
+  if (!a.syllables || !b.syllables) return a.syllables === b.syllables;
+  const other = b.syllables;
+  return a.syllables.length === other.length && a.syllables.every((part, i) =>
+    part.text === other[i].text && part.stress === other[i].stress);
+}
+
+/** Text common to all accents of one reading. Leave playback and verification on each original voice. */
+export function sharedPronunciation(readings: DiscoverPronunciation[], plainLetters = false) {
+  const first = readings[0];
+  if (readings.length < 2 || new Set(readings.map(r => r.variety)).size !== readings.length) return null;
+  const senses = first.senses ?? [];
+  if (!readings.every(r => r.variety && r.form === first.form && r.context === first.context &&
+    r.matchesContext === first.matchesContext && r.qualifier === first.qualifier && r.spelling === first.spelling &&
+    r.reading === first.reading && (r.senses?.length ?? 0) === senses.length && senses.every(n => r.senses?.includes(n)) &&
+    sameGuide(r, first))) return null;
+  const sound = first.ipa && readings.every(r => r.ipa === first.ipa && (!plainLetters || r.respelling === first.respelling))
+    ? first : null;
+  return first.syllables || sound ? {syllables: first.syllables, sound} : null;
+}
+
+/** Keep the preferred accent first. Bring matching readings together only within the same meanings. */
+export function readingGroups(readings: DiscoverPronunciation[], plainLetters: boolean) {
+  const bySense = new Map<string, DiscoverPronunciation[]>();
+  for (const reading of readings) {
+    const key = JSON.stringify([reading.senses, reading.form, reading.context, reading.matchesContext]);
+    const group = bySense.get(key) ?? [];
+    group.push(reading);
+    bySense.set(key, group);
+  }
+  const shared = new Map<DiscoverPronunciation, { accents: DiscoverPronunciation[]; common: ReturnType<typeof sharedPronunciation> }>();
+  for (const accents of bySense.values()) {
+    const common = sharedPronunciation(accents, plainLetters);
+    if (common) for (const accent of accents) shared.set(accent, { accents, common });
+  }
+  return readings.flatMap(item => {
+    const group = shared.get(item);
+    if (!group) return [{ accents: [item], common: null }];
+    return group.accents[0] === item ? [group] : [];
+  });
+}
