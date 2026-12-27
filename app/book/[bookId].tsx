@@ -1,3 +1,4 @@
+import { Byline, Connections } from '@/components/book-connections';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
@@ -182,7 +183,7 @@ export default function BookDetailsScreen() {
         <View style={styles.heroCopy}>
           <Text style={styles.title}>{book.title}</Text>
           {book.originalTitle && <Text style={styles.meta}>{book.originalTitle}</Text>}
-          <Text style={styles.author}>{book.author}</Text>
+          <Byline book={book} />
           <Text style={styles.meta}>{book.publicationYear}</Text>
           {spelling ? <Text style={styles.meta}>{t(spelling)}</Text> : null}
           {respelled ? <Text style={styles.note}>{t(respelled)}</Text> : null}
@@ -310,6 +311,7 @@ export default function BookDetailsScreen() {
       </Card>
 
       <WordsNeeded book={book} />
+      <Connections id={book.id} />
 
       {book.translator && (
         <Card>

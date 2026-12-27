@@ -1,3 +1,4 @@
+import { Connections } from '@/components/book-connections';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1557,6 +1558,7 @@ export default function ReaderScreen() {
 
       {/* Book finished: one of the two earned events on the phone. The words are the trophy. */}
       <Sheet visible={finished} onClose={() => setFinished(false)}>
+        {finished && <Connections id={bookId} onContinue={() => setFinished(false)} />}
         <View style={styles.certificate}>
           <View style={styles.certificateInner}>
             <BrandMark size={44} />

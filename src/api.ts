@@ -1,3 +1,4 @@
+import type { Directory } from './directory';
 import type { ResolvedPassage } from './discover';
 import { auth } from '@/src/firebase';
 import type { VoiceAvailability } from './voice-availability';
@@ -277,6 +278,7 @@ export const api = {
   learningStats: (language: string) => request<LearningStats>(`/learning/stats/${language}`),
   bookshelf: (language: string) =>
     request<Bookshelf>(`/books/language/${language}?includeTranslations=true`),
+  directory: () => publicRequest<Directory>('/public/library'),
   publicBooks: () =>
     publicRequest<BookSummary[]>('/public/books'),
   book: (bookId: string, language: string) =>

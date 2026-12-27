@@ -8,6 +8,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from '
 
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { BookCover } from '@/components/book-cover';
+import { useDirectory } from '@/components/book-connections';
 import { LibraryControls } from '@/components/library-controls';
 import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels } from '@/src/shelf';
 import { GuestHeader } from '@/components/guest-header';
@@ -28,6 +29,7 @@ export default function GuestLibraryScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
+  const { data: directory } = useDirectory();
   const [filters, setFilters] = useState(allEditions);
   const [language, setLanguage] = useState<string | null>(null);
   const [lastRead, setLastRead] = useState<GuestLastRead | null>(null);
@@ -48,9 +50,9 @@ export default function GuestLibraryScreen() {
   const selected = language && counts.has(language) ? language : defaultGuestLanguage(counts, getLocales().map((locale) => locale.languageTag));
   const editions = useMemo(() => (books.data ?? []).filter(book => book.language === selected), [books.data, selected]);
   const levels = useMemo(() => presentLevels(libraryEntries(editions)), [editions]);
-  const filtering = Boolean(filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
-  const rows = useMemo(() => filterLibrary(editions, filters)
-    .filter(book => filtering || book.editionSlug !== lastRead?.slug), [editions, filters, filtering, lastRead?.slug]);
+  const filtering = Boolean(filters.author || filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
+  const rows = useMemo(() => filterLibrary(editions, filters, directory)
+    .filter(book => filtering || book.editionSlug !== lastRead?.slug), [directory, editions, filters, filtering, lastRead?.slug]);
 
   function open(book: BookSummary) {
     router.push({ pathname: '/book/[bookId]', params: { bookId: String(book.id), language: book.language, ...(book.editionSlug ? { slug: book.editionSlug } : {}) } });
@@ -105,7 +107,7 @@ export default function GuestLibraryScreen() {
                 })}
               </ScrollView>
             )}
-            {!!languages.length && <LibraryControls filters={filters} levels={levels} onChange={setFilters} />}
+            {!!languages.length && <LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} />}
           </View>
         }
         renderItem={({ item }) => {

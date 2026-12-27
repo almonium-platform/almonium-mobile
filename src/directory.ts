@@ -1,0 +1,44 @@
+import type { BookSummary as Book } from './types';
+
+export interface Collection {
+  slug: string;
+  name: string;
+  works: string[];
+}
+export interface Author extends Collection {
+  aliases: string[];
+  description: string;
+  guide: string;
+  portrait?: string;
+  credit?: string;
+}
+export interface Series extends Collection {
+  order: 'ordered' | 'independent' | 'catalog';
+}
+export interface Directory {
+  authors: Author[];
+  series: Series[];
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’.-]/g, '');
+
+export function matchingWorks(directory: Directory, term: string): Set<string> {
+  const query = fold(term.trim());
+  if (!query) return new Set();
+  return new Set([...directory.authors, ...directory.series].flatMap(group =>
+    [group.name, ...('aliases' in group ? group.aliases : [])].some(name => fold(name).includes(query)) ? group.works : []));
+}
+
+export function startingPoint(books: Book[]): Book | undefined {
+  const source = books.filter(b => b.editionType === 'original' || b.editionType === 'adaptation');
+  const choices = new Set(books.map(b => b.language)).size > 1 && source.length ? source : books;
+  return choices.filter(b => !b.levelProvisional && b.cefrLevel && b.wordCount > 0)
+    .sort((a, b) => a.cefrLevel.localeCompare(b.cefrLevel) || a.wordCount - b.wordCount)[0];
+}
+
+export function preferred(books: Book[], current: Book): Book | undefined {
+  const score = (b: Book) => Number(b.language === current.language) * 8
+    + Number(b.editionType === current.editionType) * 4 + Number(b.cefrLevel === current.cefrLevel) * 2
+    + Number(b.editionType === 'original');
+  return [...books].sort((a, b) => score(b) - score(a))[0];
+}

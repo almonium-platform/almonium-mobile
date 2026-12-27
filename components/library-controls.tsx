@@ -2,21 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
+import type { Directory } from '@/src/directory';
 import type { EditionFilter, LengthFilter, LibraryFilters } from '@/src/shelf';
 import { createThemedStyles, fonts, useTheme } from '@/src/theme';
 import type { CefrLevel } from '@/src/types';
 
 interface Props {
+  directory?: Directory;
   filters: LibraryFilters;
   levels: CefrLevel[];
   onChange(filters: LibraryFilters): void;
 }
 
-export function LibraryControls({ filters, levels, onChange }: Props) {
+export function LibraryControls({ directory, filters, levels, onChange }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
   const update = (patch: Partial<LibraryFilters>) => onChange({ ...filters, ...patch });
+  const authors = directory?.authors.filter(a => filters.author === a.slug || (filters.search.trim() && [a.name, ...a.aliases].some(n => n.toLowerCase().includes(filters.search.trim().toLowerCase())))).slice(0, 8);
   const types: [EditionFilter, string][] = [
     ['all', t('All editions')], ['original', t('Originals')], ['adaptation', t('Adaptations')],
     ['translation', t('Translations')], ['machine_translation', t('AI translations')],
@@ -40,6 +43,7 @@ export function LibraryControls({ filters, levels, onChange }: Props) {
         />
       </View>
       <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {authors?.map(a => <Chip key={a.slug} selected={filters.author === a.slug} label={a.name} onPress={() => update({ author: filters.author === a.slug ? undefined : a.slug, search: '' })} />)}
         {types.map(([type, label]) => (
           <Chip key={type} label={label} selected={filters.type === type} onPress={() => update({ type })} />
         ))}
@@ -60,7 +64,7 @@ export function LibraryControls({ filters, levels, onChange }: Props) {
   );
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
+export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
   const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipActive, pressed && styles.pressed]}>

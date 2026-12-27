@@ -1,3 +1,4 @@
+import { matchingWorks, type Directory } from './directory';
 import { bookHook } from './book-pitch';
 import type { Translate } from './i18n';
 import type { BookSummary, CefrLevel } from './types';
@@ -167,6 +168,7 @@ export function matchesLength(wordCount: number, length: LengthFilter | null) {
 export type EditionFilter = 'all' | 'original' | 'adaptation' | 'translation' | 'machine_translation' | 'human_translation';
 
 export interface LibraryFilters {
+  author?: string;
   search: string;
   type: EditionFilter;
   parallel: boolean;
@@ -177,15 +179,18 @@ export interface LibraryFilters {
 export const allEditions: LibraryFilters = { search: '', type: 'all', parallel: false, level: null, length: null };
 
 /** Apply every filter to the same edition before picking the work's cover and destination. */
-export function filterLibrary(books: BookSummary[], { search, type, parallel, level, length }: LibraryFilters) {
+export function filterLibrary(books: BookSummary[], { search, type, parallel, level, length, author }: LibraryFilters, directory?: Directory) {
+  const matches = directory && matchingWorks(directory, search);
+  const writer = directory?.authors.find(a => a.slug === author);
   const needle = search.trim().toLowerCase();
   return books.filter(book => {
+    if (writer && !writer.works.includes(book.workSlug)) return false;
     if (parallel && !book.hasParallelTranslation) return false;
     if (type === 'translation') {
       if (book.editionType !== 'machine_translation' && book.editionType !== 'human_translation') return false;
     } else if (type !== 'all' && book.editionType !== type) return false;
     return (!level || book.cefrLevel === level) && matchesLength(book.wordCount, length)
-      && (!needle || [book.title, book.author, ...(book.otherTitles ?? [])].some(value => value.toLowerCase().includes(needle)));
+      && (!needle || matches?.has(book.workSlug) || [book.title, book.author, ...(book.otherTitles ?? [])].some(value => value.toLowerCase().includes(needle)));
   });
 }
 

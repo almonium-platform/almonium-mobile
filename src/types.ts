@@ -64,6 +64,7 @@ export interface Interest {
 }
 
 export interface BookSummary {
+  levelProvisional?: boolean;
   id: string;
   /** The public edition identity; the guest lane addresses books by it. */
   editionSlug?: string;
