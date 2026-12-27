@@ -1,3 +1,5 @@
+import { AffixGuide } from '@/components/affix-guide';
+import { affixQuery } from '@/src/affixes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,6 +79,7 @@ export default function LookupScreen() {
     [profile?.learners],
   );
   const [language, setLanguage] = useState(activeLanguages[0] ?? 'EN');
+  const [affix, setAffix] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [passage, setPassage] = useState('');
   const resolution = useQuery({
@@ -226,11 +229,19 @@ export default function LookupScreen() {
     mutationFn: ({text, lang}: {text: string; lang: string}) => api.recognizesEntry(text, lang),
   });
 
-  const {mutate: lookupEntry} = lookupMutation;
+  const {mutate: lookupEntry, reset: resetLookup} = lookupMutation;
   const {mutate: recognizeEntry} = recognition;
   const {refetch: refetchPassage} = resolution;
   const routeInput = useCallback((text: string) => {
     const version = ++routeVersion.current;
+    const form = affixQuery(text, language);
+    setAffix(form);
+    if (form) {
+      setPassage('');
+      setLookup(null);
+      resetLookup();
+      return;
+    }
     const multiword = tokenizeSentence(text).length > 1 || /[.!?…。！？]$/u.test(text);
     const showPassage = () => {
       if (passage === text) void refetchPassage();
@@ -248,7 +259,7 @@ export default function LookupScreen() {
         lookupEntry({entry: text, version});
       } else showPassage();
     }});
-  }, [language, passage, refetchPassage, recognizeEntry, lookupEntry]);
+  }, [language, passage, refetchPassage, recognizeEntry, lookupEntry, resetLookup]);
 
   useEffect(() => {
     const sharedText = typeof params.text === 'string' ? params.text.trim().slice(0, 500) : '';
@@ -339,6 +350,7 @@ export default function LookupScreen() {
   function chooseLanguage(next: string) {
     routeVersion.current++;
     setLanguage(next);
+    setAffix(null);
     setLookup(null);
     setPassage('');
     void AsyncStorage.setItem(lookupLanguageKey, next);
@@ -355,6 +367,12 @@ export default function LookupScreen() {
     if (!input) return;
     Keyboard.dismiss();
     routeInput(input);
+  }
+
+  function openPart(value: string) {
+    setSearch(value);
+    routeInput(value);
+    scroll.current?.scrollTo({y: 0, animated: false});
   }
 
   function keepWord() {
@@ -398,6 +416,7 @@ export default function LookupScreen() {
     routeVersion.current++;
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
+    setAffix(null);
     setSearch(entry);
     lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId });
   }
@@ -434,7 +453,7 @@ export default function LookupScreen() {
             style={styles.input}
           />
           {!!search && (
-            <Pressable accessibilityLabel={t('Clear lookup')} hitSlop={10} onPress={() => { routeVersion.current++; setSearch(''); }}>
+            <Pressable accessibilityLabel={t('Clear lookup')} hitSlop={10} onPress={() => { routeVersion.current++; setAffix(null); setSearch(''); }}>
               <Ionicons name="close-circle" size={20} color={colors.metadata} />
             </Pressable>
           )}
@@ -443,6 +462,10 @@ export default function LookupScreen() {
         <Button disabled={!search.trim() || lookupMutation.isPending} onPress={submit}>
           {lookupMutation.isPending ? t('Opening…') : t('Look up')}
         </Button>
+
+        {(affix || (!lookup && !search.trim() && !passage && !lookupMutation.isPending)) && (
+          <AffixGuide key={affix ?? language} language={language} form={affix} open={openPart} />
+        )}
 
         {Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <ActivityIndicator color={colors.primary} />}
         {Boolean(passage) && (resolution.isError || resolution.data?.status === 'failed') && (
@@ -650,6 +673,9 @@ export default function LookupScreen() {
               </View>
             )}
 
+            {lookup.provider === 'lexicon' && lookup.language === language && (
+              <AffixGuide language={lookup.language} word={lookup.entry} open={openPart} />
+            )}
             {!!lookup.homophones?.length && (
               <Text style={styles.wordFact}>
                 {t('Sounds like')}{'  '}

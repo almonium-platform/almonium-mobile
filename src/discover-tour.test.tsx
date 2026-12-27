@@ -37,6 +37,11 @@ vi.mock('@/src/auth-context', () => ({
 vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
 vi.mock('@/src/api', () => ({ api: {
+  affixes: async (language: string) => language === 'EN' ? [{
+    language: 'en', kind: 'suffix', form: '-ness', caution: 'Watch the spelling.',
+    patterns: [{baseClass: 'adjective', resultClass: 'noun', meaning: 'A quality', productivity: 'Works with many adjectives.',
+      examples: [{base: 'happy', word: 'happiness', gloss: 'the state of being happy'}]}],
+  }] : [],
   recognizesEntry: async (text: string, language: string) => {
     expect([text, language]).toEqual([route.text, route.language]);
     return route.recognized;
@@ -107,6 +112,27 @@ it('keeps the headword intact and puts the dotted spelling alongside the pronunc
   expect(result.title).toContain('record');
   expect(result.readings[0]).toContain('rec·ord');
   expect(result.readings[0]).toContain('/ˈɹɛk.ɚd/');
+});
+
+it('opens a marked suffix directly as a guide and shows the changed spelling', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.assign(route, {text: '-ness', language: 'EN'});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>);
+  });
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+    const guide = visible(screen.root.findByProps({testID: 'affix-guide'}));
+    expect(guide).toContain('Works with many adjectives.');
+    expect(guide).toContain('happy');
+    expect(guide).toContain('happiness');
+    expect(screen.root.findAllByProps({testID: 'word-sheet'})).toHaveLength(0);
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
 });
 
 it('shares identical pronunciation text and keeps both accent labels', async () => {

@@ -1,3 +1,4 @@
+import { parseAffixes } from './affixes';
 import type { Directory } from './directory';
 import type { ResolvedPassage } from './discover';
 import { auth } from '@/src/firebase';
@@ -185,6 +186,10 @@ export const api = {
     return auth.currentUser
       ? request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text})})
       : publicPost<ResolvedPassage>(path, {text});
+  },
+  affixes: async (language: string) => {
+    const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes`);
+    return parseAffixes(data, language);
   },
   discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false) => {
     const query = new URLSearchParams({ entry });
