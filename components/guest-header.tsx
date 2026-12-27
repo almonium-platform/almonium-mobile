@@ -63,7 +63,7 @@ const useStyles = createThemedStyles((colors) => ({
   signIn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   signInText: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13.5 },
   signInNight: { color: darkColors.muted },
-  readFree: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 19, backgroundColor: colors.primary },
-  readFreePressed: { backgroundColor: colors.primaryPressed },
+  readFree: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 19, backgroundColor: colors.action },
+  readFreePressed: { backgroundColor: colors.actionPressed },
   readFreeText: { color: colors.onPrimary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
 }));

@@ -68,7 +68,9 @@ export function Button({
       color={
         disabled
           ? colors.disabledText
-          : variant === 'primary' || variant === 'premium' || variant === 'destructive'
+          : variant === 'primary'
+          ? colors.onPrimary
+          : variant === 'premium' || variant === 'destructive'
           ? colors.white
           : variant === 'danger'
             ? colors.danger
@@ -165,8 +167,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonPrimary: { paddingHorizontal: 24, backgroundColor: colors.primary },
-  buttonPrimaryPressed: { backgroundColor: colors.primaryPressed },
+  buttonPrimary: { paddingHorizontal: 24, backgroundColor: colors.action },
+  buttonPrimaryPressed: { backgroundColor: colors.actionPressed },
   buttonSecondary: {
     paddingHorizontal: 20,
     borderWidth: 1,

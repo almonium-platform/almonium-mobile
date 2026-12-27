@@ -195,8 +195,8 @@ export function ProfileTab() {
             disabled={savingHidden}
             value={!hidden}
             onValueChange={(visible) => void toggleHidden(!visible)}
-            trackColor={{ false: colors.line, true: colors.accentBorder }}
-            thumbColor={!hidden ? colors.primary : colors.muted}
+            trackColor={{ false: colors.line, true: colors.actionTrack }}
+            thumbColor={!hidden ? colors.action : colors.muted}
             ios_backgroundColor={colors.line}
           />
         </Row>

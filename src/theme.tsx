@@ -32,14 +32,21 @@ export const colors = {
   primaryLight: '#E0C4EE',
   primaryDark: '#48177D',
   primaryPressed: '#3A1462',
-  raspberry: '#A1264C',
+  // Raspberry is what you press, plum is what you follow or what is already chosen: every main button, filled or
+  // outlined, and a switch that is on take `action`; links, labels, levels, progress and a chosen state take `primary`.
+  action: '#872657',
+  actionPressed: '#561236',
+  /** The track under a switch that is on; its thumb takes `action`. */
+  actionTrack: '#E9C6D6',
   premium: '#8F2356',
   // Chat surfaces, from the social build reference: your own bubble and the Saved Messages
   // emblem share one plum; channel emblems take the deeper, quieter one.
   chatMine: '#872657',
   chatChannel: '#6E2A5E',
-  accentSoft: '#F8EAF3',
-  accentBorder: '#E9CADF',
+  accentSoft: '#F1E6F6',
+  accentBorder: '#D9C3E5',
+  // The mark on a word or a sentence in a text: pink, so it never reads as a chosen control.
+  highlight: '#F7E3EC',
   line: '#EDEBE8',
   border: '#D8CFD6',
   // A segmented control's track and its selected segment: the track is a warm grey a step
@@ -87,12 +94,15 @@ export const darkColors: ThemeColors = {
   primaryLight: '#E0C4EE',
   primaryDark: '#CBA3E0',
   primaryPressed: '#9059BC',
-  raspberry: '#D98BA8',
+  action: '#D98BA8',
+  actionPressed: '#C27491',
+  actionTrack: '#6B3F52',
   premium: '#B24A76',
   chatMine: '#7A2350',
   chatChannel: '#6E2A5E',
   accentSoft: '#30243A',
   accentBorder: '#60456F',
+  highlight: '#3F2C39',
   line: '#332C3C',
   border: '#453D51',
   track: '#272130',

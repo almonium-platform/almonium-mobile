@@ -253,7 +253,7 @@ const useStyles = createThemedStyles((colors) => ({
   caughtUpCopy: { alignItems: 'center', gap: 3 },
   caughtUpTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22 },
   reviewAction: { minHeight: 70, borderRadius: 999, overflow: 'hidden' },
-  reviewActionFill: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, backgroundColor: colors.primary },
+  reviewActionFill: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, backgroundColor: colors.action },
   reviewCount: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   reviewCountText: { color: colors.onPrimary, fontSize: 19, fontWeight: '600' },
   actionCopy: { flex: 1, gap: 2 },

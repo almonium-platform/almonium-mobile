@@ -218,8 +218,8 @@ export function LearningTab() {
                     disabled={busy || (!learner.active && !unlimited && activeCount >= allowance) || (learner.active && activeCount <= 1)}
                     value={learner.active}
                     onValueChange={(active) => void update(learner, { active })}
-                    trackColor={{ false: colors.line, true: colors.accentBorder }}
-                    thumbColor={learner.active ? colors.primary : colors.muted}
+                    trackColor={{ false: colors.line, true: colors.actionTrack }}
+                    thumbColor={learner.active ? colors.action : colors.muted}
                     ios_backgroundColor={colors.line}
                   />
                 ) : (

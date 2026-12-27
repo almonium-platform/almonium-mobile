@@ -170,7 +170,7 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
   const metadata = night ? darkColors.metadata : lightColors.metadata;
   const line = night ? darkColors.border : lightColors.border;
   const surface = night ? darkColors.surface : lightColors.surface;
-  const tint = night ? darkColors.accentSoft : lightColors.accentSoft;
+  const tint = night ? darkColors.highlight : lightColors.highlight;
   const accent = night ? darkColors.primary : lightColors.primary;
   const companion = night ? darkColors.companion : lightColors.companion;
   const sans = faceStacks.plex;
@@ -200,7 +200,7 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         hr::after { content: '* * *'; word-spacing: .9em; }
         /* The author's dotted line, a silence or time that passes: not a scene break. */
         hr.dots::after { content: '. . . . . . . . .'; word-spacing: .35em; }
-        a { color: ${lightColors.raspberry} !important; }
+        a { color: ${lightColors.primary} !important; }
         /* Alignment is invisible until asked for: sentence spans have no paint at rest. */
         .almonium-secondary { display: none !important; }
         .aligned-sentence, .segment, .almonium-companion { background: none; outline: none !important; -webkit-tap-highlight-color: transparent; }
@@ -1712,7 +1712,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   wordSurface: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
   savedMark: { color: colors.metadata, fontSize: 11.5, fontFamily: fonts.sansMedium },
   wordExcerpt: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
-  wordMatch: { backgroundColor: colors.accentSoft, color: colors.ink },
+  wordMatch: { backgroundColor: colors.highlight, color: colors.ink },
   readerHeaderRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   provenanceRow: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingHorizontal: 8 },
   provenance: { flexShrink: 1, color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
@@ -1751,7 +1751,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sheetHeadingCopy: { flex: 1, gap: 4 },
   sheetEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30) },
-  matchedReading: { backgroundColor: colors.accentSoft, color: colors.primary, fontWeight: '700' },
+  matchedReading: { backgroundColor: colors.highlight, color: colors.primary, fontWeight: '700' },
   sheetMeta: { color: colors.metadata, fontSize: 12 },
   sheetAudio: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
   senses: { borderRadius: 20, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
@@ -1762,7 +1762,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   definitionCopy: { flex: 1, gap: 7 },
   definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },
-  senseMarks: { color: colors.raspberry, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
+  senseMarks: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
   sheetIntents: { flexDirection: 'row', gap: 8 },
   sheetIntentActive: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.accentSoft },

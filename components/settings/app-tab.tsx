@@ -186,7 +186,7 @@ export function AppTab() {
     ...uiLocale.options.map((locale) => ({ value: locale.code as UiLocalePreference, label: locale.nativeName })),
   ];
   const switchColors = {
-    trackColor: { false: colors.line, true: colors.accentBorder },
+    trackColor: { false: colors.line, true: colors.actionTrack },
     ios_backgroundColor: colors.line,
   };
 
@@ -227,7 +227,7 @@ export function AppTab() {
             disabled={savingReminder || Platform.OS === 'web'}
             value={reminderEnabled}
             onValueChange={(enabled) => void saveReminder(enabled)}
-            thumbColor={reminderEnabled ? colors.primary : colors.muted}
+            thumbColor={reminderEnabled ? colors.action : colors.muted}
             {...switchColors}
           />
         </Row>
@@ -252,7 +252,7 @@ export function AppTab() {
             disabled={savingSocial}
             value={socialEmails}
             onValueChange={(value) => void saveSocialEmails(value)}
-            thumbColor={socialEmails ? colors.primary : colors.muted}
+            thumbColor={socialEmails ? colors.action : colors.muted}
             {...switchColors}
           />
         </Row>

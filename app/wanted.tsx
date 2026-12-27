@@ -107,7 +107,7 @@ export default function WantedScreen() {
                         hitSlop={6}
                         onPress={() => void read(row)}
                         style={({ pressed }) => [styles.read, pressed && styles.pressed]}>
-                        {opening === row.editionSlug ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={styles.readText}>{t('Read')}</Text>}
+                        {opening === row.editionSlug ? <ActivityIndicator size="small" color={colors.action} /> : <Text style={styles.readText}>{t('Read')}</Text>}
                       </Pressable>
                     </View>
                   ))}
@@ -278,8 +278,8 @@ const useStyles = createThemedStyles((colors) => ({
   dayHeading: { gap: 2, paddingHorizontal: 16, paddingTop: 10 },
   dayTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
   dayCountdown: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
-  read: { minHeight: 36, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface },
-  readText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  read: { minHeight: 36, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.action, backgroundColor: colors.surface },
+  readText: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
   loading: { paddingVertical: 40 },
   empty: { gap: 8, paddingVertical: 32, paddingHorizontal: 24 },
   status: { color: colors.ink, fontSize: 16, fontWeight: '600', textAlign: 'center' },

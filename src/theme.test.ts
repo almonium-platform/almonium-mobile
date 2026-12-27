@@ -14,6 +14,8 @@ describe('Almonium visual system', () => {
     expect(colors.surface).toBe('#FFFFFF');
     expect(colors.ink).toBe('#2C2530');
     expect(colors.primary).toBe('#5A1A74');
+    expect(colors.action).toBe('#872657');
+    expect(darkColors.action).toBe('#D98BA8');
     expect(colors).not.toHaveProperty('reading');
     expect(gradients.premium).toEqual(['#8F2356', '#5A1A74']);
     expect(gradients).not.toHaveProperty('primary');

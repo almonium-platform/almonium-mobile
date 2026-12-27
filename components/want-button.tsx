@@ -56,14 +56,15 @@ export function WantButton({ catalogWorkId, language, wanted, queueLink = false,
       hitSlop={6}
       onPress={() => mutation.mutate(!wanted)}
       style={({ pressed }) => [styles.button, shown && styles.wanted, pressed && styles.pressed]}>
-      <Text style={styles.text}>{shown ? (labels?.wanted ?? t('✓ Wanted')) : (labels?.want ?? t('I want this'))}</Text>
+      <Text style={[styles.text, shown && styles.wantedText]}>{shown ? (labels?.wanted ?? t('✓ Wanted')) : (labels?.want ?? t('I want this'))}</Text>
     </Pressable>
   );
 }
 
 const useStyles = createThemedStyles((colors) => ({
-  button: { minHeight: 36, minWidth: 96, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface },
-  wanted: { borderColor: colors.accentSoft, backgroundColor: colors.accentSoft },
-  text: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  button: { minHeight: 36, minWidth: 96, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: colors.action, backgroundColor: colors.surface },
+  wanted: { backgroundColor: colors.action },
+  wantedText: { color: colors.onPrimary },
+  text: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
   pressed: { opacity: 0.7 },
 }));

@@ -268,7 +268,7 @@ const useStyles = createThemedStyles((colors) => ({
   message: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   action: { color: colors.primary, fontSize: 10, fontWeight: '600', paddingTop: 1 },
   friendActions: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 4 },
-  acceptAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, backgroundColor: colors.primary },
+  acceptAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, backgroundColor: colors.action },
   acceptText: { color: colors.onPrimary, fontSize: 12, fontWeight: '600' },
   declineAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, borderWidth: 1, borderColor: colors.line },
   declineText: { color: colors.ink, fontSize: 12, fontWeight: '600' },

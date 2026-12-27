@@ -21,7 +21,7 @@ const ground = { light: '#ECE5EA', dark: '#2E2736' };
 const freeInk = { light: '#3D3348', dark: '#8E7F95' };
 /** Member ink: the gradient runs through the strokes, never the ground. */
 const memberInk = { light: ['#8F2356', '#5A1A74'], dark: ['#D98BA8', '#B07FD8'] } as const;
-const selectionRing = { light: '#872657', dark: '#CBA3E0' };
+const selectionRing = { light: '#5A1A74', dark: '#CBA3E0' };
 
 export type AvatarRing = 'selection' | 'member';
 

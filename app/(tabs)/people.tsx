@@ -224,7 +224,7 @@ const useStyles = createThemedStyles((colors) => ({
   relationship: { color: colors.muted, fontSize: 11 },
   actions: { flexDirection: 'row', gap: 5 },
   smallAction: { minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 10 },
-  smallActionPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
+  smallActionPrimary: { backgroundColor: colors.action, borderColor: colors.action },
   smallActionText: { color: colors.ink, fontSize: 11, fontWeight: '600' },
   smallActionTextPrimary: { color: colors.onPrimary },
   loader: { marginTop: 50 },

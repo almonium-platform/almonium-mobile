@@ -60,8 +60,9 @@ the host toolchain is available.
   colours. New brand tokens must be justified against the analysis and added
   centrally.
 - Preserve the core identity: `#F9F6F5` paper-warm page ground, pure-white
-  raised surfaces, charcoal text, and plum/aubergine brand accents. Primary
-  actions are solid plum. The plum-to-raspberry gradient is premium-only.
+  raised surfaces, charcoal text, and plum/aubergine brand accents. Buttons
+  and switches that are on are raspberry (`action`); links, labels, levels, progress and chosen
+  states are plum (`primary`). The plum-to-raspberry gradient is premium-only.
   Green is only a semantic success state, never a general accent.
 - Pair serif display/entity titles with sans-serif controls and body copy.
   Prefer medium/semibold weights over heavy black UI typography.
@@ -71,7 +72,7 @@ the host toolchain is available.
 - Use colour to communicate data or state, not as decoration. Pink is danger,
   green is success, and the plum-to-raspberry gradient is premium. Keep
   ordinary screens to one cream ground, one white surface tier, and one solid
-  plum primary action. Do not introduce cyan or off-ramp reading accents.
+  raspberry primary action. Do not introduce cyan or off-ramp reading accents.
 - Adapt desktop compositions to native ergonomics instead of reproducing them
   literally: retain native bottom tabs, safe areas, platform controls, 44px
   minimum touch targets, readable insets, and single-column phone layouts.
