@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { api } from '@/src/api';
-import { preferred } from '@/src/directory';
+import { nextWork, preferred, sequence } from '@/src/directory';
 import { createThemedStyles, fonts } from '@/src/theme';
 import type { BookSummary } from '@/src/types';
 
@@ -32,7 +32,7 @@ export function Byline({ book }: { book: BookSummary }) {
     {authors.length ? authors.map(a => <LibraryLink key={a.slug} label={authors.length === 1 ? book.author || a.name : a.name}
       onPress={() => router.push({ pathname: '/collection', params: { author: a.slug } })} />) : <Text style={styles.text}>{book.author}</Text>}
     {data?.series.filter(s => s.works.includes(book.workSlug)).map(s => <LibraryLink key={s.slug}
-      label={s.order === 'ordered' ? t('{name} · Book {n} of {count}', { name: s.name, n: s.works.indexOf(book.workSlug) + 1, count: s.works.length }) : s.name}
+      label={s.order === 'ordered' ? t('{name} · Book {n} of {count}', { name: s.name, n: sequence(s).findIndex(v => v.workSlug === book.workSlug) + 1, count: sequence(s).length }) : s.name}
       onPress={() => router.push({ pathname: '/collection', params: { series: s.slug } })} />)}
   </View>;
 }
@@ -47,7 +47,8 @@ export function Connections({ id, onContinue }: { id: string; onContinue?: () =>
   const work = book.workSlug;
   const resolve = (slug: string) => preferred(shelf.filter(b => b.workSlug === slug), book);
   const next = data.series.filter(s => s.works.includes(work)).flatMap(s => {
-    const b = resolve(s.works[s.works.indexOf(work) + 1]);
+    const slug = nextWork(s, work);
+    const b = slug && resolve(slug);
     return b ? [b] : [];
   });
   const more = onContinue ? [] : data.authors.filter(a => a.works.includes(work) && a.works.length > 1);

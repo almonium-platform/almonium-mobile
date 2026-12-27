@@ -278,6 +278,9 @@ export const api = {
   learningStats: (language: string) => request<LearningStats>(`/learning/stats/${language}`),
   bookshelf: (language: string) =>
     request<Bookshelf>(`/books/language/${language}?includeTranslations=true`),
+  following: () => request<string[]>('/books/author-follows'),
+  followAuthor: (person: string, follow: boolean) =>
+    request<void>(`/books/author-follows/${encodeURIComponent(person)}`, { method: follow ? 'PUT' : 'DELETE' }),
   directory: () => publicRequest<Directory>('/public/library'),
   publicBooks: () =>
     publicRequest<BookSummary[]>('/public/books'),

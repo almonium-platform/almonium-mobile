@@ -249,6 +249,7 @@ export interface CardDraft {
 }
 
 export type NotificationType =
+  | 'AUTHOR_BOOK_PUBLISHED'
   | 'FRIENDSHIP_REQUESTED'
   | 'FRIENDSHIP_ACCEPTED'
   | 'TRANSLATION_ORDER_COMPLETED'

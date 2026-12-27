@@ -18,6 +18,7 @@ const iconForType: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
   FRIENDSHIP_REQUESTED: 'person-add-outline',
   FRIENDSHIP_ACCEPTED: 'people-outline',
   TRANSLATION_ORDER_COMPLETED: 'book-outline',
+  AUTHOR_BOOK_PUBLISHED: 'book-outline',
   BOOK_IMPORT_READY: 'document-text-outline',
   BOOK_IMPORT_FAILED: 'document-text-outline',
 };
@@ -67,7 +68,12 @@ export default function InboxScreen() {
     ]),
   });
 
-  function toggleRead(notification: AppNotification) {
+  function openNotification(notification: AppNotification) {
+    if (notification.type === 'AUTHOR_BOOK_PUBLISHED' && notification.referenceId) {
+      if (!notification.readAt) readMutation.mutate({ id: notification.id, read: true });
+      router.push({ pathname: '/book/[bookId]', params: { bookId: notification.referenceId } });
+      return;
+    }
     readMutation.mutate({ id: notification.id, read: !notification.readAt });
   }
 
@@ -166,7 +172,7 @@ export default function InboxScreen() {
         }
         renderItem={({ item }) => (
           <Pressable
-            onPress={() => toggleRead(item)}
+            onPress={() => openNotification(item)}
             onLongPress={() => confirmDelete(item)}
             style={({ pressed }) => [
               styles.notification,

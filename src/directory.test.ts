@@ -1,4 +1,4 @@
-import {matchingWorks, startingPoint, preferred} from './directory';
+import {nextWork, sequence, matchingWorks, startingPoint, preferred} from './directory';
 import type {BookSummary as Book} from './types';
 import {describe, it, expect} from 'vitest';
 
@@ -19,4 +19,11 @@ describe('Library connections', () => {
     expect(startingPoint([{...adapted, levelProvisional: true}, original])).toBe(original);
     expect(preferred([adapted, original], original)).toBe(original);
   });
+});
+it('counts missing volumes and never skips one in a sequential story', () => {
+  const series = {name: 'Set', slug: 'set', order: 'ordered' as const, works: ['a', 'c'],
+    volumes: [{workSlug: 'a'}, {catalogWorkId: 'b'}, {workSlug: 'c'}]};
+  expect(sequence(series).length).toBe(3);
+  expect(nextWork(series, 'a')).toBeUndefined();
+  expect(nextWork({...series, order: 'independent'}, 'a')).toBe('c');
 });
