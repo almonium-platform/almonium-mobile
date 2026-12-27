@@ -1,4 +1,4 @@
-import {senseDetails, soundDetails, wordStructure, type SoundDetails, type SenseDetails} from './entry-details';
+import {senseDetails, soundDetails, wordStructure, writtenSyllables, type SoundDetails, type SenseDetails} from './entry-details';
 import type { Translate } from './i18n';
 
 export interface DiscoverFrequency {
@@ -237,6 +237,7 @@ function parsePronunciation(value: unknown): DiscoverPronunciation | null {
   const status = text(data.clipStatus);
   return {
     variety: text(data.variety),
+    ...writtenSyllables(data.syllables),
     ...soundDetails(data.details, text(data.variety) ?? ''),
     ipa: text(data.ipa),
     ...(text(data.respelling) ? {respelling: text(data.respelling)!} : {}),

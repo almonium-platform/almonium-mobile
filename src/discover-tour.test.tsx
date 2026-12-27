@@ -95,6 +95,20 @@ async function renderSheet(response: {entry: string; language: string; senses: u
   }
 }
 
+it('keeps the headword intact and puts the dotted spelling alongside the pronunciation', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  const sheet = {
+    entry: 'record', language: 'EN', provider: 'lexicon',
+    senses: [{ index: 1, headword: 'record', definition: 'an account' }],
+    pronunciations: [{ variety: 'en-US', ipa: '/ˈɹɛk.ɚd/', senses: [1], syllables: [{text: 'rec', stress: 'primary'}, {text: 'ord'}] }],
+  };
+  const result = await renderSheet(sheet);
+  expect(result.title).toContain('record');
+  expect(result.readings[0]).toContain('rec·ord');
+  expect(result.readings[0]).toContain('/ˈɹɛk.ɚd/');
+});
+
 it('opens on the saved sense and switches the highlighted sound on tap', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   route.recognized = true;

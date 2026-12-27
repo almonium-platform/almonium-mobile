@@ -52,7 +52,8 @@ import {
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
 import { readingLabel, partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
-import { leadsWithTranscription, saidOnOneLine, transcriptionShown, usePlainLetters } from '@/src/said';
+import { Syllables } from '@/components/syllables';
+import { leadsWithTranscription, saidOnOneLine, syllablesFor, transcriptionShown, usePlainLetters } from '@/src/said';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -996,6 +997,7 @@ export default function ReaderScreen() {
   const showReadings = highlighted.length > 0 || senseReadings.some(reading => reading.context);
   // How the word is said, by what its language leads with: the stressed spelling of a Ukrainian word, nothing for a
   // Spanish one, else the transcription, in plain letters when the reader chose them on the lookup screen.
+  const syllables = syllablesFor(senseReadings, selectedSense?.transcription);
   const saidLine = saidOnOneLine(lookup, selectedSense?.transcription, plainLetters);
   /** A reading whose stressed spelling or kana already says it, in a language that leads with that. */
   const readingSaysIt = (reading: { reading?: string }) => !leadsWithTranscription(lookup?.pronunciationGuide) && !!reading.reading;
@@ -1028,10 +1030,12 @@ export default function ReaderScreen() {
                   {!showReadings && saidLine ? ` · ${saidLine}` : ''}
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
+                {!showReadings && syllables && <Syllables parts={syllables} />}
                 {showReadings && senseReadings.map((reading, index) => {
                   const selected = highlighted.includes(reading);
                   return (
                     <Text key={index} accessibilityState={{ selected }} style={[styles.sheetMeta, selected && styles.matchedReading]}>
+                      {reading.syllables && <><Syllables parts={reading.syllables} />{'\n'}</>}
                       {[readingLabel(reading, lookup.lexemes, t), reading.reading, readingSaysIt(reading) ? null : transcriptionShown(reading, plainLetters), reading.variety, reading.context].filter(Boolean).join(' · ')}
                     </Text>
                   );

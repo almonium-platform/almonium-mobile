@@ -59,6 +59,16 @@ describe('how a sheet shows the way a word is said', () => {
     });
   });
 
+  it('omits partial syllables and keeps stress on the matching pronunciation', () => {
+    const sheet = {entry: 'record', sourceContext: null, language: 'EN', translationLanguage: 'UK', provider: 'lexicon', frequency: null, senses: []};
+    const voice = {variety: 'en-US', ipa: '/ˈɹɛk.ɚd/', context: null, clipUrl: null, clipStatus: null, segments: null, senses: [1]};
+    const syllables = [{text: 'rec', stress: 'primary'}, {text: 'ord'}];
+    const result = parseDiscoverLookup({...sheet, pronunciations: [
+      {...voice, syllables}, {...voice, syllables: [syllables[0], {}]}, voice,
+    ]});
+    expect(result.pronunciations.map(p => p.syllables)).toEqual([syllables, undefined, undefined]);
+  });
+
   it('reads what the language leads with and each respelling from the backend, and leaves out what it does not know', () => {
     const sheet = { entry: 'рука', language: 'UK', translationLanguage: 'EN', provider: 'lexicon', senses: [] };
     const reading = { variety: 'uk-UA', ipa: '/ru.ˈkɑ/', senses: [1] };

@@ -44,6 +44,7 @@ import {
   type DiscoverLookup,
 } from '@/src/discover';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
+import { Syllables } from '@/components/syllables';
 import { leadsWithTranscription, transcriptionShown, usePlainLetters } from '@/src/said';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
@@ -591,6 +592,7 @@ export default function LookupScreen() {
                         {!!item.spelling && item.spelling !== item.reading && <Text style={styles.wordForm}>{item.spelling}</Text>}
                         {!!item.reading && <Text style={styles.ipa}>{item.reading}</Text>}
                         {!!item.qualifier && <Text style={styles.hint}>{item.qualifier}</Text>}
+                        {item.syllables && <Syllables parts={item.syllables} />}
                         {showsTranscription && !!transcriptionShown(item, plainLetters) && <Text testID="transcription" style={styles.ipa}>{transcriptionShown(item, plainLetters)}</Text>}
                         {!!item.context && <Text style={styles.hint}>{item.context}</Text>}
                         {item.clipStatus === 'unverified' && (

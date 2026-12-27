@@ -23,6 +23,14 @@ export function transcriptionShown(said: Pick<DiscoverPronunciation, 'ipa' | 're
   return said.ipa ? `/${bare(said.ipa)}/` : null;
 }
 
+/** Use only the reading heard for this sense, including when two meanings stress different syllables. */
+export function syllablesFor(
+  readings: DiscoverPronunciation[] | undefined, transcription: string | null | undefined,
+) {
+  if (!transcription) return undefined;
+  return readings?.find(r => !r.form && r.ipa && bare(r.ipa) === bare(transcription))?.syllables;
+}
+
 /**
  * The one line a compact card has for how the word is said: the stressed spelling or the kana where the language
  * leads with that, nothing where its spelling says it, and otherwise the transcription, in plain letters when the

@@ -33,7 +33,26 @@ export function writtenForm(form: string, reading: string | null, notation?: str
   return notation && notation !== 'stress' ? form + ' · ' + reading : reading;
 }
 
+export interface WrittenSyllable {
+  text: string;
+  stress?: 'primary' | 'secondary';
+}
+
+/** A partial breakdown would show a misspelling. Keep the whole reading or omit the extra line. */
+export function writtenSyllables(value: unknown): SoundDetails {
+  const syllables: WrittenSyllable[] = [];
+  for (const item of list(value)) {
+    const part = fields(item);
+    const letters = text(part['text']);
+    const stress = part['stress'];
+    if (!letters || (stress != null && stress !== 'primary' && stress !== 'secondary')) return {};
+    syllables.push(stress ? {text: letters, stress} : {text: letters});
+  }
+  return syllables.length > 1 && syllables.filter(s => s.stress === 'primary').length === 1 ? {syllables} : {};
+}
+
 export interface SoundDetails {
+  syllables?: WrittenSyllable[];
   reading?: string;
   spelling?: string;
   qualifier?: string;
