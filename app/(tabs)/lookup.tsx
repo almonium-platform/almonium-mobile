@@ -12,6 +12,7 @@ import {
   Keyboard,
   Pressable,
   ScrollView,
+  Share,
   Text,
   TextInput,
   View,
@@ -22,7 +23,7 @@ import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
-import { trackFirst } from '@/src/analytics';
+import { analytics, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { bookExampleParts, bookExampleReaderParams, bookExamplesFor, bookSourceLine, type BookExample } from '@/src/book-examples';
 import { createCardDraft } from '@/src/card-utils';
@@ -45,6 +46,7 @@ import {
   WANTED_POLL_LIMIT_MS,
   type DiscoverLookup,
 } from '@/src/discover';
+import { entryShareMessage } from '@/src/entry-share';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { Syllables } from '@/components/syllables';
 import { leadsWithTranscription, readingGroups, transcriptionShown, usePlainLetters } from '@/src/said';
@@ -146,6 +148,7 @@ export default function LookupScreen() {
     profile?.fluentLangs.find((code) => code !== target) ?? (target === 'EN' ? 'UK' : 'EN');
   const sheetLanguage = lookup?.language || language;
   const selectedSense = lookup?.senses[senseIndex];
+  const wordShare = lookup ? entryShareMessage(config.webBaseUrl, lookup.language, selectedSense, false) : null;
   const learnerVariety = profile?.learners.find((learner) => learner.language === sheetLanguage)?.variety;
   const pronunciations = useMemo(
     () => (lookup ? orderedPronunciations(lookup.pronunciations, learnerVariety) : []),
@@ -354,6 +357,18 @@ export default function LookupScreen() {
     setLookup(null);
     setPassage('');
     void AsyncStorage.setItem(lookupLanguageKey, next);
+  }
+
+  /** Sends the word, or one meaning of it, with its public page. Open to guests: the page needs no account. */
+  async function shareEntry(message: string, kind: 'word' | 'sense') {
+    try {
+      const { action } = await Share.share({ message });
+      if (action === Share.sharedAction) analytics.track('share_link_created', { kind, method: 'sent' });
+    } catch (error) {
+      // The browser build reports a sheet that was closed again as an error; nothing went wrong then.
+      if (error instanceof Error && error.name === 'AbortError') return;
+      showNotice({ title: t('Could not share'), message: t('Try again.'), tone: 'error' });
+    }
   }
 
   function switchLanguageKeepSheet(next: string) {
@@ -591,6 +606,12 @@ export default function LookupScreen() {
                   <Ionicons name="volume-medium-outline" size={20} color={colors.primary} />
                 </Pressable>
               )}
+              {wordShare && (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Share this word')}
+                  onPress={() => void shareEntry(wordShare, 'word')} style={styles.audioButton}>
+                  <Ionicons name="share-outline" size={19} color={colors.primary} />
+                </Pressable>
+              )}
             </View>
 
             {pronunciations.length > 0 && (
@@ -708,6 +729,7 @@ export default function LookupScreen() {
                   const collocations = index === senseIndex ? sense.collocations : sense.collocations.slice(0, 3);
                   const fromBooks = bookExamplesFor(bookExamples, sense.key);
                   const allFromBooks = !!sense.key && moreFromBooks.includes(sense.key);
+                  const meaningShare = index === senseIndex ? entryShareMessage(config.webBaseUrl, lookup.language, sense, true) : null;
                   return (
                   <View key={`${sense.index}-${sense.headword}`}>
                   {word && wordFacts && (
@@ -889,11 +911,19 @@ export default function LookupScreen() {
                         </Text>
                       )}
                     </View>
-                    <Ionicons
-                      name={index === senseIndex ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={20}
-                      color={index === senseIndex ? colors.primary : colors.border}
-                    />
+                    <View style={styles.senseSide}>
+                      <Ionicons
+                        name={index === senseIndex ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={20}
+                        color={index === senseIndex ? colors.primary : colors.border}
+                      />
+                      {meaningShare && (
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('Share this meaning')} hitSlop={12}
+                          onPress={() => void shareEntry(meaningShare, 'sense')}>
+                          <Ionicons name="share-outline" size={19} color={colors.primary} />
+                        </Pressable>
+                      )}
+                    </View>
                   </Pressable>
                   </View>
                   );
@@ -1091,6 +1121,7 @@ const useStyles = createThemedStyles((colors) => ({
   listenActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
   listenText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
   senses: { paddingHorizontal: 2 },
+  senseSide: { alignItems: 'center', gap: 16 },
   sense: { minHeight: 66, flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 12 },
   senseDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   senseNumber: { minWidth: 18, paddingTop: 2, color: colors.primary, fontSize: 12 },
