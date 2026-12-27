@@ -21,7 +21,7 @@ vi.mock('expo-router', () => ({
 vi.mock('@/src/notice-context', () => ({ useNotice: () => (notice: unknown) => route.notices.push(notice) }));
 vi.mock('react-native', () => ({
   Text: 'Text', TextInput: 'TextInput', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView',
-  ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} },
+  ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} }, Platform: { OS: 'ios' },
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null } }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));

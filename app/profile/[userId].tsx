@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { AvatarMark } from '@/components/avatar-mark';
+import { ShareIcon } from '@/components/share-icon';
 import { api } from '@/src/api';
 import { channelTypes, privateChannelId } from '@/src/chat';
 import { chatUnavailableCopy, useChat } from '@/src/chat-client';
@@ -117,7 +118,7 @@ export default function UserProfileScreen() {
                 }
               }}
               style={styles.share}>
-              <Ionicons name="share-outline" size={19} color={colors.primary} />
+              <ShareIcon />
               <Text style={styles.shareText}>{t('Share profile')}</Text>
             </Pressable>
           </View>

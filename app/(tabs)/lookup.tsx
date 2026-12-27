@@ -49,6 +49,7 @@ import {
 import { entryShareMessage } from '@/src/entry-share';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { Syllables } from '@/components/syllables';
+import { ShareIcon } from '@/components/share-icon';
 import { leadsWithTranscription, readingGroups, transcriptionShown, usePlainLetters } from '@/src/said';
 import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
@@ -609,7 +610,7 @@ export default function LookupScreen() {
               {wordShare && (
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Share this word')}
                   onPress={() => void shareEntry(wordShare, 'word')} style={styles.audioButton}>
-                  <Ionicons name="share-outline" size={19} color={colors.primary} />
+                  <ShareIcon />
                 </Pressable>
               )}
             </View>
@@ -920,7 +921,7 @@ export default function LookupScreen() {
                       {meaningShare && (
                         <Pressable accessibilityRole="button" accessibilityLabel={t('Share this meaning')} hitSlop={12}
                           onPress={() => void shareEntry(meaningShare, 'sense')}>
-                          <Ionicons name="share-outline" size={19} color={colors.primary} />
+                          <ShareIcon />
                         </Pressable>
                       )}
                     </View>
