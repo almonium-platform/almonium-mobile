@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { affixQuery, formations, parseAffixes } from './affixes';
+import { affixIn, affixQuery, formations, parseAffixes } from './affixes';
 
 it('recognizes affix notation independently of words and other languages', () => {
   expect(affixQuery(' Un‑ ', 'EN')).toBe('un-');
@@ -19,4 +19,10 @@ it('uses the named base for a spelling change and never infers from a matching e
   expect(() => parseAffixes([guide], 'DE')).toThrow();
   expect(() => parseAffixes([{...guide, patterns: []}], 'EN')).toThrow();
   expect(parseAffixes([], 'DE')).toEqual([]);
+});
+
+it('cuts a made word around its affix, or leaves it whole when the spelling does not show it', () => {
+  expect(affixIn({form: 'un-', kind: 'prefix'}, 'unhappy')).toEqual({before: '', affix: 'un', after: 'happy'});
+  expect(affixIn({form: '-ness', kind: 'suffix'}, 'happiness')).toEqual({before: 'happi', affix: 'ness', after: ''});
+  expect(affixIn({form: 'in-', kind: 'prefix'}, 'impossible')).toEqual({before: 'impossible', affix: '', after: ''});
 });

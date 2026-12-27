@@ -48,3 +48,17 @@ export function formations(entries: AffixEntry[], word: string) {
     .filter(pair => pair.word === word)
     .map(pair => ({entry, pair}))));
 }
+
+/** A made word cut around its affix, so the affix can be coloured. A word whose spelling does not show it stays whole. */
+export function affixIn(entry: Pick<AffixEntry, 'form' | 'kind'>, word: string): {before: string; affix: string; after: string} {
+  const letters = entry.form.replace(/-/g, '').toLowerCase();
+  const lower = word.toLowerCase();
+  const rest = word.length - letters.length;
+  if (letters && rest > 0 && entry.kind === 'prefix' && lower.startsWith(letters)) {
+    return {before: '', affix: word.slice(0, letters.length), after: word.slice(letters.length)};
+  }
+  if (letters && rest > 0 && entry.kind === 'suffix' && lower.endsWith(letters)) {
+    return {before: word.slice(0, rest), affix: word.slice(rest), after: ''};
+  }
+  return {before: word, affix: '', after: ''};
+}
