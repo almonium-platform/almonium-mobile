@@ -29,7 +29,7 @@ import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, editionLabel, ownLanguageCompanion } from '@/src/reader-editions';
+import { companionEditions, editionLabel, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
 import type { BookDetails } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
@@ -162,6 +162,7 @@ export default function BookDetailsScreen() {
   const spelling = spellingLabel(book.spelling);
   const respelled = spellingNote(book.spelling, book.spellingUpdated);
   const pitch = bookPitch(book);
+  const credit = translationCredit(t, book);
   // Open to guests too: anyone who sees the book can say its rights are wrong.
   const reportSlug = book.editionSlug ?? slug;
   const readerParams = { bookId: String(book.id), language: language || book.language, title: book.title, ...(book.editionSlug ? { slug: book.editionSlug } : {}) };
@@ -315,10 +316,10 @@ export default function BookDetailsScreen() {
       <Connections id={book.id} />
       <BookDiscovery book={book} />
 
-      {book.translator && (
+      {credit && (
         <Card>
           <Text style={styles.sectionTitle}>{t('Translation')}</Text>
-          <Text style={styles.translator}>{t('Translated by {translator}', { translator: book.translator })}</Text>
+          <Text style={styles.translator}>{credit}</Text>
         </Card>
       )}
 

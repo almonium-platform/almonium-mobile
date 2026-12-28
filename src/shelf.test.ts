@@ -82,7 +82,7 @@ describe('the library', () => {
       book({ id: 'uk', cefrLevel: 'C1', isTranslation: true, editionType: 'machine_translation' }),
     ]);
     const t = (key: string, options?: Record<string, unknown>) => key.replace('{level}', String(options?.level));
-    expect(editions.map((edition) => editionLabel(t, edition))).toEqual(['Original C1', 'Adapted B2', 'AI translation C1']);
+    expect(editions.map((edition) => editionLabel(t, edition))).toEqual(['Original C1', 'Adapted B2', 'Machine translation C1']);
     expect(libraryEntries([book({ id: 'b2', cefrLevel: 'B2', editionType: 'adaptation' }), book({ id: 'c1', cefrLevel: 'C1', editionType: 'original' })])[0].editions)
       .toEqual([{ kind: 'original', level: 'C1' }, { kind: 'adapted', level: 'B2' }]);
   });

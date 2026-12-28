@@ -145,7 +145,7 @@ export function editionLabel(t: Translate, edition: EditionLevel): string {
     case 'original': return t('Original {level}', { level: edition.level });
     case 'adapted': return t('Adapted {level}', { level: edition.level });
     case 'modernised': return t('Lightly modernised {level}', { level: edition.level });
-    case 'ai': return t('AI translation {level}', { level: edition.level });
+    case 'ai': return t('Machine translation {level}', { level: edition.level });
     case 'human': return t('Human translation {level}', { level: edition.level });
     case 'translation': return t('Translation {level}', { level: edition.level });
     default: return t('{level} edition', { level: edition.level });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationSourceId } from './reader-editions';
+import { chooseCompanion, companionEditions, editionLabel, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationCredit, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -8,6 +8,14 @@ const adapted: BookEditionVariant = {id: 'two', editionSlug: 'b2', language: 'EN
 const ukrainian: BookEditionVariant = {id: 'three', aligned: true, editionSlug: 'uk', language: 'UK', cefrLevel: 'C1', editionType: 'machine_translation'};
 
 describe('edition-addressed reading', () => {
+  it('names human translators and labels machine editions regardless of their translator metadata', () => {
+    const t = (key: string, values?: Record<string, string | number>) => key.replace('{translator}', String(values?.translator));
+    expect(translationCredit(t, { editionType: 'machine_translation', translator: 'AI (neutral)' })).toBe('Machine translation');
+    expect(translationCredit(t, { editionType: 'machine_translation' })).toBe('Machine translation');
+    expect(translationCredit(t, { editionType: 'human_translation', translator: 'Jane Doe' })).toBe('Translated by Jane Doe');
+    expect(translationCredit(t, { editionType: 'human_translation' })).toBeNull();
+  });
+
   it('distinguishes original-derived translations from ones made for the adaptation', () => {
     const inherited = {...ukrainian, sourceEditionSlug: 'original'};
     const direct = {...ukrainian, sourceEditionSlug: 'b2'};

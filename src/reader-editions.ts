@@ -1,3 +1,4 @@
+import type { Translate } from './i18n';
 import type { BookDetails, BookEditionVariant } from './types';
 
 /**
@@ -34,6 +35,12 @@ export function isOtherEditionTranslation(variant: BookEditionVariant, primary?:
   return primary?.editionType === 'adaptation'
     && ['machine_translation', 'human_translation'].includes(variant.editionType ?? '')
     && Boolean(variant.sourceEditionSlug) && variant.sourceEditionSlug !== primary.editionSlug;
+}
+
+export function translationCredit(t: Translate, book: Pick<BookDetails, 'editionType' | 'translator'>) {
+  if (book.editionType === 'machine_translation') return t('Machine translation');
+  return book.editionType === 'human_translation' && book.translator
+    ? t('Translated by {translator}', { translator: book.translator }) : null;
 }
 
 export function editionLabel(variant: BookEditionVariant, primary?: BookEditionVariant) {

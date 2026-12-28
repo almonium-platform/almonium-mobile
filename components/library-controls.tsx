@@ -22,7 +22,7 @@ export function LibraryControls({ directory, filters, levels, onChange }: Props)
   const authors = directory?.authors.filter(a => filters.author === a.slug || (filters.search.trim() && [a.name, ...a.aliases].some(n => n.toLowerCase().includes(filters.search.trim().toLowerCase())))).slice(0, 8);
   const types: [EditionFilter, string][] = [
     ['all', t('All editions')], ['original', t('Originals')], ['adaptation', t('Adaptations')],
-    ['translation', t('Translations')], ['machine_translation', t('AI translations')],
+    ['translation', t('Translations')], ['machine_translation', t('Machine translations')],
     ['human_translation', t('Human translations')],
   ];
   const lengths: [LengthFilter, string][] = [['SHORT', t('Short')], ['MEDIUM', t('Medium')], ['LONG', t('Long')]];
