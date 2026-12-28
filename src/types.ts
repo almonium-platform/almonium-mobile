@@ -69,6 +69,7 @@ export interface BookSummary {
   /** The public edition identity; the guest lane addresses books by it. */
   editionSlug?: string;
   workSlug: string;
+  subjects?: string[];
   title: string;
   otherTitles?: string[];
   author: string;

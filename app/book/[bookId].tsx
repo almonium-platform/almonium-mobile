@@ -1,3 +1,4 @@
+import { BookDiscovery } from '@/components/book-discovery';
 import { Byline, Connections } from '@/components/book-connections';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -312,6 +313,7 @@ export default function BookDetailsScreen() {
 
       <WordsNeeded book={book} />
       <Connections id={book.id} />
+      <BookDiscovery book={book} />
 
       {book.translator && (
         <Card>

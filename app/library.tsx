@@ -1,3 +1,4 @@
+import { Collections, useCollections } from '@/components/book-discovery';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -26,7 +27,7 @@ export default function LibraryScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { firebaseUser, profile } = useAuth();
-  const params = useLocalSearchParams<{ language?: string }>();
+  const params = useLocalSearchParams<{ language?: string; subject?: string }>();
   const language = params.language || profile?.learners.find((learner) => learner.active)?.language || '';
   const { data: directory } = useDirectory();
   const [filters, setFilters] = useState(allEditions);
@@ -42,7 +43,8 @@ export default function LibraryScreen() {
   const shelfIds = useMemo(() => new Set(shelfRows(query.data?.continueReading ?? [], downloads.data ?? [], language)
     .map(row => row.book.id)), [downloads.data, language, query.data]);
   const levels = useMemo(() => presentLevels(libraryEntries(books)), [books]);
-  const rows = useMemo(() => libraryEntries(filterLibrary(books, filters, directory), shelfIds), [directory, books, filters, shelfIds]);
+  const shelf = useCollections(books, params.subject);
+  const rows = useMemo(() => libraryEntries(filterLibrary(shelf.selected, filters, directory), shelfIds), [directory, shelf.selected, filters, shelfIds]);
 
   function open(entry: LibraryEntry) {
     const { book } = entry;
@@ -71,6 +73,7 @@ export default function LibraryScreen() {
         </View>
         <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />
         <View style={styles.controls}><LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} /></View>
+        <View style={styles.controls}><Collections shelf={shelf} /></View>
         {query.isLoading && !query.data ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
         ) : query.isError && !query.data ? (
@@ -101,7 +104,7 @@ export default function LibraryScreen() {
         ) : (
           <View style={styles.empty}>
             <Text style={styles.status}>{books.length ? t('No matching books') : t('No books here yet')}</Text>
-            {!!books.length && <Button variant="secondary" onPress={() => setFilters(allEditions)}>{t('Clear filters')}</Button>}
+            {!!books.length && <Button variant="secondary" onPress={() => { shelf.select(undefined); setFilters(allEditions); }}>{t('Clear filters')}</Button>}
           </View>
         )}
         {/* Every notable book the library does not have, as rows under it (W1, W2). */}

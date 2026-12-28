@@ -1,7 +1,8 @@
+import { Collections, useCollections } from '@/components/book-discovery';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
-import { Stack, router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,8 +14,8 @@ import { LibraryControls } from '@/components/library-controls';
 import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels } from '@/src/shelf';
 import { GuestHeader } from '@/components/guest-header';
 import { Button } from '@/components/ui';
-import { api } from '@/src/api';
 import { bookHook } from '@/src/book-pitch';
+import { api } from '@/src/api';
 import { defaultGuestLanguage, readGuestLastRead, type GuestLastRead } from '@/src/guest';
 import { languageName } from '@/src/languages';
 import { createThemedStyles, darkColors, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
@@ -31,7 +32,8 @@ export default function GuestLibraryScreen() {
   const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
   const { data: directory } = useDirectory();
   const [filters, setFilters] = useState(allEditions);
-  const [language, setLanguage] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ language?: string; subject?: string }>();
+  const [language, setLanguage] = useState<string | null>(params.language ?? null);
   const [lastRead, setLastRead] = useState<GuestLastRead | null>(null);
   const [auth, setAuth] = useState<AuthReason | null>(null);
 
@@ -50,9 +52,13 @@ export default function GuestLibraryScreen() {
   const selected = language && counts.has(language) ? language : defaultGuestLanguage(counts, getLocales().map((locale) => locale.languageTag));
   const editions = useMemo(() => (books.data ?? []).filter(book => book.language === selected), [books.data, selected]);
   const levels = useMemo(() => presentLevels(libraryEntries(editions)), [editions]);
-  const filtering = Boolean(filters.author || filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
-  const rows = useMemo(() => filterLibrary(editions, filters, directory)
-    .filter(book => filtering || book.editionSlug !== lastRead?.slug), [directory, editions, filters, filtering, lastRead?.slug]);
+  const shelf = useCollections(editions, params.subject);
+  const filtering = Boolean(shelf.active || filters.author || filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
+  const rows = useMemo(() => {
+    const matches = filterLibrary(shelf.selected, filters, directory).filter(book => filtering || book.editionSlug !== lastRead?.slug);
+    // Collections count works. Keep all matching levels together under one cover.
+    return shelf.active ? libraryEntries(matches) : matches.map(book => ({ book, editions: editionLevels([book]) }));
+  }, [directory, shelf.active, shelf.selected, filters, filtering, lastRead?.slug]);
 
   function open(book: BookSummary) {
     router.push({ pathname: '/book/[bookId]', params: { bookId: String(book.id), language: book.language, ...(book.editionSlug ? { slug: book.editionSlug } : {}) } });
@@ -66,7 +72,7 @@ export default function GuestLibraryScreen() {
         data={rows}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        keyExtractor={(book) => book.id}
+        keyExtractor={(row) => row.book.id}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.top}>
@@ -99,7 +105,7 @@ export default function GuestLibraryScreen() {
                 {languages.map((code) => {
                   const active = code === selected;
                   return (
-                    <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setLanguage(code); setFilters({ ...filters, level: null }); }}
+                    <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { shelf.select(undefined); setLanguage(code); setFilters({ ...filters, level: null }); }}
                       style={[styles.chip, active && styles.chipActive]}>
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>{languageName(code)}</Text>
                     </Pressable>
@@ -109,9 +115,10 @@ export default function GuestLibraryScreen() {
             )}
             <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />
             {!!languages.length && <LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} />}
+            <Collections shelf={shelf} />
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item: { book: item, editions: variants } }) => {
           const hook = bookHook(item);
           return (
             <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
@@ -121,7 +128,7 @@ export default function GuestLibraryScreen() {
                 <Text style={styles.rowAuthor} numberOfLines={1}>{item.author}</Text>
                 {!!hook && <Text style={styles.rowHook} numberOfLines={2}>{hook}</Text>}
                 <View style={styles.rowMeta}>
-                  {editionLevels([item]).map(edition => <Text key={edition.kind} style={styles.rowNote}>{editionLabel(t, edition)}</Text>)}
+                  {variants.map(edition => <Text key={edition.kind + edition.level} style={styles.rowNote}>{editionLabel(t, edition)}</Text>)}
                   {item.hasParallelTranslation && <Text style={styles.rowNote}>{t('Parallel text')}</Text>}
                 </View>
               </View>
@@ -139,7 +146,7 @@ export default function GuestLibraryScreen() {
           ) : filtering ? (
             <View style={styles.empty}>
               <Text style={styles.status}>{t('No matching books')}</Text>
-              <Button variant="secondary" onPress={() => setFilters(allEditions)}>{t('Clear filters')}</Button>
+              <Button variant="secondary" onPress={() => { shelf.select(undefined); setFilters(allEditions); }}>{t('Clear filters')}</Button>
             </View>
           ) : lastRead && editions.length ? null : (
             <Text style={styles.status}>{t('No published books yet.')}</Text>
