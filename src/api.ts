@@ -188,7 +188,7 @@ export const api = {
       : publicPost<ResolvedPassage>(path, {text});
   },
   affixes: async (language: string) => {
-    const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes`);
+    const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes?v=2`);
     return parseAffixes(data, language);
   },
   discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false) => {

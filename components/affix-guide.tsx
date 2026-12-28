@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { affixIn, formations } from '@/src/affixes';
+import { affixIn, formations, matchingGuides } from '@/src/affixes';
 import { api } from '@/src/api';
 import { createThemedStyles, fonts, serifLineHeight, shadows } from '@/src/theme';
 
@@ -26,7 +26,8 @@ export function AffixGuide({ language, form, word, open }: Props) {
     retry: false,
   });
 
-  function link(text: string) {
+  function link(text: string, available = true) {
+    if (!available) return <Text style={styles.baseText}>{text}</Text>;
     return (
       <Pressable accessibilityRole="link" hitSlop={8} onPress={() => open(text)} style={styles.part}>
         <Text style={styles.partText}>{text}</Text>
@@ -43,31 +44,41 @@ export function AffixGuide({ language, form, word, open }: Props) {
     ) : <ActivityIndicator />;
   }
   if (word) {
-    return <>{formations(catalogue.data, word).map(({ entry, pair }) => (
-      <View key={entry.form} style={styles.formation}>
+    return <>{formations(catalogue.data, word).map(({ entry, pair }, index) => (
+      <View key={index} style={styles.formation}>
         <Text style={styles.label}>{t('Word formation')}</Text>
-        {link(entry.kind === 'prefix' ? entry.form : pair.base)}
+        {entry.kind === 'prefix' ? link(entry.form) : link(pair.base, pair.baseAvailable)}
         <Text style={styles.label}>+</Text>
-        {link(entry.kind === 'prefix' ? pair.base : entry.form)}
+        {entry.kind === 'prefix' ? link(pair.base, pair.baseAvailable) : link(entry.form)}
       </View>
     ))}</>;
   }
   if (!catalogue.data.length && !form) return null;
-  const entry = catalogue.data.find(item => item.form === form);
+  const selected = matchingGuides(catalogue.data, form ?? null);
   // Under a guide the others lie open; on the empty screen they are folded into one line.
   const showList = !!form || expanded;
   const groups = [
     { title: t('Prefixes'), entries: catalogue.data.filter(item => item.kind === 'prefix') },
     { title: t('Suffixes'), entries: catalogue.data.filter(item => item.kind === 'suffix') },
+    { title: t('Circumfixes'), entries: catalogue.data.filter(item => item.kind === 'circumfix') },
   ].filter(group => group.entries.length > 0);
   return (
     <View style={styles.group}>
-      {entry ? (
-        <View testID="affix-guide" style={styles.card}>
+      {selected.length ? selected.map(entry => (
+        <View key={entry.form} testID="affix-guide" style={styles.card}>
           <View style={styles.heading}>
             <Text accessibilityRole="header" style={styles.title}>{entry.form}</Text>
-            <Text style={styles.kind}>{entry.kind === 'prefix' ? t('prefix') : t('suffix')}</Text>
+            <Text style={styles.kind}>{entry.kind === 'prefix' ? t('prefix') : entry.kind === 'suffix' ? t('suffix') : t('circumfix')}</Text>
           </View>
+          {entry.variants.length > 0 && (
+            <View style={styles.variants}>
+              {entry.variants.map(variant => (
+                <Text key={variant.form} style={styles.copy}>
+                  <Text style={styles.partText}>{variant.form}  </Text>{variant.when}
+                </Text>
+              ))}
+            </View>
+          )}
           {entry.patterns.map((pattern, index) => (
             <View style={styles.pattern} key={index}>
               {entry.patterns.length > 1 && <Text style={styles.number}>{index + 1}</Text>}
@@ -76,21 +87,36 @@ export function AffixGuide({ language, form, word, open }: Props) {
                   {pattern.baseClass === pattern.resultClass ? pattern.baseClass : `${pattern.baseClass} → ${pattern.resultClass}`}
                 </Text>
                 <Text style={styles.meaning}>{pattern.meaning}</Text>
-                <Text style={styles.copy}>{pattern.productivity}</Text>
+                <Text style={styles.copy}>
+                  {pattern.level && <Text style={styles.level}>
+                    {pattern.level === 'productive' ? t('Productive') :
+                      pattern.level === 'restricted' ? t('Limited use') : t('For recognition')}{'  '}
+                  </Text>}
+                  {pattern.productivity}
+                </Text>
                 <View style={styles.examples}>
                   {pattern.examples.map(pair => {
                     // The affix itself is in plum inside every made word, so it can be seen at work.
                     const made = affixIn(entry, pair.word);
+                    const result = (
+                      <Text style={[styles.madeText, pair.wordAvailable && styles.link]}>
+                        <Text style={styles.affix}>{made.prefix}</Text>{made.stem}<Text style={styles.affix}>{made.suffix}</Text>
+                      </Text>
+                    );
                     return (
                       <View key={pair.word} style={styles.example}>
                         <View style={styles.pair}>
-                          <Pressable accessibilityRole="link" onPress={() => open(pair.base)} style={styles.base}>
-                            <Text style={styles.baseText}>{pair.base}</Text>
-                          </Pressable>
+                          {pair.baseAvailable ? (
+                            <Pressable accessibilityRole="link" onPress={() => open(pair.base)} style={styles.base}>
+                              <Text style={[styles.baseText, styles.link]}>{pair.base}</Text>
+                            </Pressable>
+                          ) : <View style={styles.base}><Text style={styles.baseText}>{pair.base}</Text></View>}
                           <Text style={styles.label}>→</Text>
-                          <Pressable accessibilityRole="link" onPress={() => open(pair.word)} style={styles.made}>
-                            <Text style={styles.madeText}>{made.before}<Text style={styles.affix}>{made.affix}</Text>{made.after}</Text>
-                          </Pressable>
+                          {pair.wordAvailable ? (
+                            <Pressable accessibilityRole="link" onPress={() => open(pair.word)} style={styles.made}>
+                              {result}
+                            </Pressable>
+                          ) : <View style={styles.made}>{result}</View>}
                         </View>
                         <Text style={[styles.copy, styles.gloss]}>{pair.gloss}</Text>
                       </View>
@@ -105,10 +131,10 @@ export function AffixGuide({ language, form, word, open }: Props) {
             <Text style={styles.copy}>{entry.caution}</Text>
           </View>
         </View>
-      ) : form ? <Text style={styles.copy}>{t('There’s no guide for “{form}” yet.', {form})}</Text> : null}
+      )) : form ? <Text style={styles.copy}>{t('There’s no guide for “{form}” yet.', {form})}</Text> : null}
       {!form && (
         <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)} style={styles.fold}>
-          <Text style={styles.foldText}>{t('Prefixes and suffixes')}</Text>
+          <Text style={styles.foldText}>{t('Word parts')}</Text>
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} style={styles.foldText} />
         </Pressable>
       )}
@@ -116,7 +142,7 @@ export function AffixGuide({ language, form, word, open }: Props) {
         <View key={group.title}>
           <Text style={styles.label}>{group.title}</Text>
           <View style={styles.others}>{group.entries.map(item => {
-            const here = item.form === form;
+            const here = selected.includes(item);
             return (
               <Pressable key={item.form} accessibilityRole="link" accessibilityState={{selected: here}}
                 style={[styles.other, here && styles.otherHere]} onPress={() => open(item.form)}>
@@ -148,7 +174,10 @@ const useStyles = createThemedStyles(colors => ({
   examples: { marginTop: 10 },
   example: { paddingBottom: 10, borderTopWidth: 1, borderTopColor: colors.line },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  base: { minHeight: 44, minWidth: 64, justifyContent: 'center' },
+  variants: { gap: 6 },
+  level: { color: colors.primary, fontFamily: fonts.sansSemibold },
+  link: { textDecorationLine: 'underline', textDecorationColor: colors.line },
+  base: { minHeight: 44, minWidth: 44, flexShrink: 1, justifyContent: 'center' },
   baseText: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 16.5, lineHeight: serifLineHeight(16.5) },
   made: { minHeight: 44, flexShrink: 1, justifyContent: 'center' },
   madeText: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },

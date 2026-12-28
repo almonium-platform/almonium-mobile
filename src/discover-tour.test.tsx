@@ -38,9 +38,9 @@ vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
 vi.mock('@/src/api', () => ({ api: {
   affixes: async (language: string) => language === 'EN' ? [{
-    language: 'en', kind: 'suffix', form: '-ness', caution: 'Watch the spelling.',
+    language: 'en', kind: 'suffix', form: '-ness', variants: [], caution: 'Watch the spelling.',
     patterns: [{baseClass: 'adjective', resultClass: 'noun', meaning: 'A quality', productivity: 'Works with many adjectives.',
-      examples: [{base: 'happy', word: 'happiness', gloss: 'the state of being happy'}]}],
+      examples: [{base: 'happy', word: 'happiness', baseAvailable: true, wordAvailable: false, gloss: 'the state of being happy'}]}],
   }] : [],
   recognizesEntry: async (text: string, language: string) => {
     expect([text, language]).toEqual([route.text, route.language]);
@@ -128,6 +128,8 @@ it('opens a marked suffix directly as a guide and shows the changed spelling', a
     expect(guide).toContain('Works with many adjectives.');
     expect(guide).toContain('happy');
     expect(guide).toContain('happiness');
+    const links = screen.root.findByProps({testID: 'affix-guide'}).findAllByProps({accessibilityRole: 'link'});
+    expect(links.map(visible)).toEqual(['happy']);
     expect(screen.root.findAllByProps({testID: 'word-sheet'})).toHaveLength(0);
   } finally {
     await act(async () => screen.unmount());
