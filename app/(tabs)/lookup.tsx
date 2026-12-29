@@ -22,6 +22,7 @@ import { AppHeader } from '@/components/app-header';
 import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Button } from '@/components/ui';
+import { WordContextAction } from '@/components/word-context-action';
 import { api } from '@/src/api';
 import { analytics, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
@@ -190,9 +191,8 @@ export default function LookupScreen() {
 
   const routeVersion = useRef(0);
   const lookupMutation = useMutation({
-    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, resolveWord }: { resolveWord?: boolean; entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
+    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
-      if (resolveWord && sourceContext) await api.requestResolution(asked, sourceContext, entry);
       return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved);
     },
     onSuccess: (result, variables) => {
@@ -579,10 +579,16 @@ export default function LookupScreen() {
               <Text style={styles.hint}>{t('Contextual meaning shown first')}</Text>
             ) : lookup.resolutionStatus === 'unmatched' ? (
               <Text style={styles.hint}>{t('No exact meaning found in this context.')}</Text>
-            ) : profile?.premium && wordTarget ? (
-              <Button onPress={() => lookupMutation.mutate({...wordTarget, resolveWord: true})}>
-                {t('Find meaning in context')}
-              </Button>
+            ) : profile && wordTarget?.sourceContext ? (
+              <WordContextAction
+                target={wordTarget}
+                premium={!!profile.premium}
+                onPremium={() => setPaywallContext('word-context')}
+                onResolve={async () => {
+                  await api.requestResolution(wordTarget.targetLanguage ?? language, wordTarget.sourceContext!, wordTarget.entry);
+                  if (wordTarget.version === routeVersion.current) lookupEntry(wordTarget);
+                }}
+              />
             ) : null}
             <View style={styles.entryHeading}>
               <View style={styles.entryCopy}>

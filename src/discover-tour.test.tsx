@@ -11,7 +11,8 @@ import { parseDiscoverLookup } from './discover';
 // Keep the screen, query lifecycle, translations and response parser real. The native host
 // primitives and device services have no implementation in the Node test environment.
 const route = vi.hoisted(() => ({
-  text: '', language: '', response: {}, recognized: false,
+  text: '', language: '', response: {}, recognized: false, premium: false,
+  allowance: vi.fn(), resolveWord: vi.fn(),
   // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
   examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
 }));
@@ -28,15 +29,18 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('expo-audio', () => ({ useAudioPlayer: () => ({}), useAudioPlayerStatus: () => ({}), setAudioModeAsync: async () => {} }));
 vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/entry-draft', () => ({ EntryDraft: () => null }));
-vi.mock('@/components/paywall-modal', () => ({ PaywallModal: () => null }));
-vi.mock('@/components/ui', () => ({ Button: () => null }));
+vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
+vi.mock('@/components/ui', () => ({ Button: 'Button' }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
 vi.mock('@/src/auth-context', () => ({
-  useAuth: () => ({ profile: { learners: [{ language: route.language, active: true }], fluentLangs: [] } }),
+  useAuth: () => ({ profile: { premium: route.premium, learners: [{ language: route.language, active: true }], fluentLangs: [] } }),
 }));
 vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
-vi.mock('@/src/api', () => ({ api: {
+vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
+  resolvePassage: async () => ({status: 'unresolved'}),
+  contextAllowance: route.allowance,
+  requestResolution: route.resolveWord,
   affixes: async (language: string) => language === 'EN' ? [{
     language: 'en', kind: 'suffix', form: '-ness', variants: [], caution: 'Watch the spelling.',
     patterns: [{baseClass: 'adjective', resultClass: 'noun', meaning: 'A quality', productivity: 'Works with many adjectives.',
@@ -46,8 +50,9 @@ vi.mock('@/src/api', () => ({ api: {
     expect([text, language]).toEqual([route.text, route.language]);
     return route.recognized;
   },
-  discover: async (word: string, language: string) => {
-    expect([word, language]).toEqual([route.text, route.language]);
+  discover: async (word: string, language: string, _translation: string, context?: string) => {
+    if (context) expect(context).toBe(route.text);
+    else expect([word, language]).toEqual([route.text, route.language]);
     return parseDiscoverLookup(route.response);
   },
   bookExamples: async (entry: string, language: string) => {
@@ -98,6 +103,59 @@ async function renderSheet(response: {entry: string; language: string; senses: u
     await act(async () => screen.unmount());
     client.clear();
   }
+}
+
+for (const plan of ['Free', 'exhausted', 'Premium']) {
+  it('asks for the tapped word in context on ' + plan, async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const passage = 'I read a book.';
+    const response = {entry: 'read', language: 'EN', senses: [{index: 1, headword: 'read', definition: 'to follow written words'}]};
+    Object.assign(route, {text: passage, language: 'EN', response, recognized: false, premium: plan === 'Premium'});
+    route.allowance.mockReset().mockResolvedValue({premium: false, remaining: plan === 'Free' ? 2 : 0});
+    route.resolveWord.mockReset().mockImplementation(async () => {
+      route.response = {...response, resolutionStatus: 'matched'};
+    });
+    const client = new QueryClient();
+    let screen!: ReactTestRenderer;
+    const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    try {
+      await act(async () => {
+        screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>);
+      });
+      await settle();
+      await settle();
+      const token = screen.root.find(node => String(node.type) === 'Pressable' && visible(node) === 'read');
+      await act(async () => token.props.onPress());
+      await settle();
+      const sheet = () => screen.root.findByProps({testID: 'word-sheet'});
+      const request = async () => {
+        const action = sheet().find(node => String(node.type) === 'Button' && /attempt|meaning in context/.test(visible(node)));
+        await act(async () => action.props.onPress());
+        await settle();
+      };
+      expect(route.allowance).not.toHaveBeenCalled();
+      expect(route.resolveWord).not.toHaveBeenCalled();
+      await request();
+      if (plan === 'Premium') expect(route.allowance).not.toHaveBeenCalled();
+      else {
+        expect(route.allowance).toHaveBeenCalledOnce();
+        expect(route.resolveWord).not.toHaveBeenCalled();
+        if (plan === 'exhausted') {
+          const link = sheet().find(node => node.props.accessibilityRole === 'link' && visible(node) === 'See Premium');
+          await act(async () => link.props.onPress());
+          expect(screen.root.findByProps({context: 'word-context'}).props.visible).toBe(true);
+          return;
+        }
+        await request();
+      }
+      expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read');
+      expect(visible(sheet())).toContain('Contextual meaning shown first');
+    } finally {
+      route.premium = false;
+      await act(async () => screen.unmount());
+      client.clear();
+    }
+  });
 }
 
 it('keeps the headword intact and puts the dotted spelling alongside the pronunciation', async () => {
