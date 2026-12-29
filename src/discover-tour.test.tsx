@@ -109,7 +109,9 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
   it('asks for the tapped word in context on ' + plan, async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const passage = 'I read a book.';
-    const response = {entry: 'read', language: 'EN', senses: [{index: 1, headword: 'read', definition: 'to follow written words'}]};
+    const sense = {index: 1, headword: 'read', translations: ['read'], definition: 'to follow written words'};
+    const senses = plan === 'exhausted' ? [] : plan === 'Free' ? [sense] : [sense, {...sense, index: 2, definition: 'to understand'}];
+    const response = {entry: 'read', language: 'EN', senses};
     Object.assign(route, {text: passage, language: 'EN', response, recognized: false, premium: plan === 'Premium'});
     route.allowance.mockReset().mockResolvedValue({premium: false, remaining: plan === 'Free' ? 2 : 0});
     route.resolveWord.mockReset().mockImplementation(async () => {
@@ -129,13 +131,27 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
       await settle();
       const sheet = () => screen.root.findByProps({testID: 'word-sheet'});
       const request = async () => {
-        const action = sheet().find(node => String(node.type) === 'Button' && /attempt|meaning in context/.test(visible(node)));
+        const action = sheet().find(node => String(node.type) === 'Button' && /attempt|meaning in (context|this sentence)/.test(visible(node)));
         await act(async () => action.props.onPress());
         await settle();
       };
       expect(route.allowance).not.toHaveBeenCalled();
       expect(route.resolveWord).not.toHaveBeenCalled();
-      await request();
+      const openMenu = async () => {
+        await act(async () => sheet().findByProps({accessibilityLabel: 'More word actions'}).props.onPress());
+        return sheet().find(node => String(node.type) === 'Pressable' && visible(node) === 'Check meaning in context');
+      };
+      if (plan === 'Free') {
+        expect(visible(sheet())).not.toContain('Find meaning in context');
+        expect(visible(sheet())).not.toContain('Find the meaning in this sentence');
+        const check = await openMenu();
+        expect(route.allowance).not.toHaveBeenCalled();
+        await act(async () => check.props.onPress());
+        await settle();
+      } else {
+        expect(visible(sheet())).toContain(plan === 'Premium' ? 'Find the meaning in this sentence' : 'Find meaning in context');
+        await request();
+      }
       if (plan === 'Premium') expect(route.allowance).not.toHaveBeenCalled();
       else {
         expect(route.allowance).toHaveBeenCalledOnce();
@@ -150,6 +166,10 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
       }
       expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read');
       expect(visible(sheet())).toContain('Contextual meaning shown first');
+      const check = await openMenu();
+      await act(async () => check.props.onPress());
+      expect(visible(sheet())).toContain('to follow written words');
+      expect(route.resolveWord).toHaveBeenCalledOnce();
     } finally {
       route.premium = false;
       await act(async () => screen.unmount());

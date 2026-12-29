@@ -1064,15 +1064,13 @@ export default function ReaderScreen() {
                 <Ionicons name="volume-medium-outline" size={21} color={colors.primary} />
               </Pressable>}
             </View>
-            {lookup.resolutionStatus === 'matched' ? (
-              <Text style={styles.status}>{t('Contextual meaning shown first')}</Text>
-            ) : lookup.resolutionStatus === 'unmatched' ? (
-              <Text style={styles.status}>{t('No exact meaning found in this context.')}</Text>
-            ) : !authLoading && selection?.context && !selection.senseId && !wordSaved &&
+            {!authLoading && selection?.context && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
-              guest ? <Button onPress={() => askAccount({ kind: 'signin' })}>{t('Sign in to find the meaning in context')}</Button> :
               <WordContextAction
                 target={selection}
+                lookup={lookup}
+                senseId={selection.senseId}
+                onSignIn={guest ? () => askAccount({ kind: 'signin' }) : undefined}
                 premium={!!profile?.premium}
                 onPremium={() => { closeWords(); setPaywallContext('word-context'); }}
                 onResolve={async () => {

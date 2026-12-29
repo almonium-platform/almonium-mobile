@@ -213,7 +213,7 @@ export default function LookupScreen() {
     },
   });
 
-  const wordTarget = lookupMutation.isSuccess && !lookupMutation.variables.resolved
+  const wordTarget = lookupMutation.isSuccess
     && lookupMutation.variables.sourceContext && lookupMutation.variables.version === routeVersion.current
     && lookupMutation.variables.sourceContext.trim().toLowerCase() !== lookupMutation.variables.entry.toLowerCase()
     ? lookupMutation.variables : null;
@@ -565,13 +565,12 @@ export default function LookupScreen() {
 
         {lookup && !lookupMutation.isPending && (
           <View testID="word-sheet" style={styles.wordSheet}>
-            {lookup.resolutionStatus === 'matched' ? (
-              <Text style={styles.hint}>{t('Contextual meaning shown first')}</Text>
-            ) : lookup.resolutionStatus === 'unmatched' ? (
-              <Text style={styles.hint}>{t('No exact meaning found in this context.')}</Text>
-            ) : profile && wordTarget?.sourceContext ? (
+            {profile && wordTarget?.sourceContext ? (
               <WordContextAction
                 target={wordTarget}
+                lookup={lookup}
+                senseId={wordTarget.senseId}
+                resolved={wordTarget.resolved}
                 premium={!!profile.premium}
                 onPremium={() => setPaywallContext('word-context')}
                 onResolve={async () => {
