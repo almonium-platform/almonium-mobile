@@ -31,11 +31,16 @@ export function RestAsk({ bookId, sample, level, night, onSignUp, onOriginal }: 
       if (answer.asked) analytics.track('book_rest_asked', { book_id: bookId });
     },
   });
-  const chapters = t('{count, plural, one {That was chapter 1 of {of}.} other {Those were the first # chapters of {of}.}}', { count: sample.chapters, of: sample.of });
+  const chapters = sample.oneStory
+    ? t('{count, plural, one {That was one story from this book.} other {Those were # stories from this book.}}', { count: sample.chapters })
+    : t('{count, plural, one {That was chapter 1 of {of}.} other {Those were the first # chapters of {of}.}}', { count: sample.chapters, of: sample.of });
+  const missing = !level ? t('The rest is not here yet: we write it when readers ask for it.')
+    : sample.oneStory ? t('The rest of its stories is not at {level} yet: we write it when readers ask for it.', { level })
+      : t('The rest is not at {level} yet: we write it when readers ask for it.', { level });
   const copy = asked
-    ? t('You asked for the rest. We’ll let you know when the whole book is here, and it will open where this chapter ends.')
+    ? sample.oneStory ? t('You asked for the other stories. We’ll let you know when the whole book is here.') : t('You asked for the rest. We’ll let you know when the whole book is here, and it will open where this chapter ends.')
     : [
-      level ? t('The rest is not at {level} yet: we write it when readers ask for it.', { level }) : t('The rest is not here yet: we write it when readers ask for it.'),
+      missing,
       firebaseUser ? t('Ask, and we’ll let you know when it’s ready.') : t('Create a free account to ask for it, and we’ll email you when it’s ready.'),
     ].join(' ');
   return (

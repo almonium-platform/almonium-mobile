@@ -284,6 +284,8 @@ editions say "first chapter". The website is the reference
   for them. A member asks in one tap and can take it back
   (`PUT` / `DELETE /books/{id}/rest`).
 - Both can read on in the original at `next`.
+- Of a collection (`sample.oneStory`) the chapter is a story complete in itself, not
+  always the first: it says "one story" and counts no chapters.
 
 Checked by `book-sample.test.ts` and `rest-ask.test.tsx`. Not run on a device or
 simulator.

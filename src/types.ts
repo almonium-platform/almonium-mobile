@@ -70,6 +70,8 @@ export interface BookSample {
   of: number;
   /** The piece of the original where the story goes on. */
   next: number | null;
+  /** A collection: what is here is a story complete in itself, and not always the book's first. */
+  oneStory?: boolean;
 }
 
 export interface BookSummary {

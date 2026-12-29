@@ -199,7 +199,9 @@ export default function BookDetailsScreen() {
           <Byline book={book} />
           <View style={styles.facts}>
             <LevelChip>{book.cefrLevel}</LevelChip>
-            {!!book.sample && <Text style={styles.meta}>{t('{count, plural, one {First chapter of {of}} other {First # chapters of {of}}}', { count: book.sample.chapters, of: book.sample.of })}</Text>}
+            {!!book.sample && <Text style={styles.meta}>{book.sample.oneStory
+              ? t('{count, plural, one {One story from this book} other {# stories from this book}}', { count: book.sample.chapters })
+              : t('{count, plural, one {First chapter of {of}} other {First # chapters of {of}}}', { count: book.sample.chapters, of: book.sample.of })}</Text>}
             <Text style={styles.meta}>{[languageName(book.language), t('{count} pages', { count: pagesOf(book.wordCount) }), book.publicationYear || null].filter(Boolean).join(' · ')}</Text>
           </View>
           {credit ? <Text style={styles.meta}>{credit}</Text> : null}

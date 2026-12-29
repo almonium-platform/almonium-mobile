@@ -29,14 +29,14 @@ function visible(node: ReactTestInstance | string): string {
   return typeof node === 'string' ? node : node.children.map(visible).join(' ');
 }
 
-async function render() {
+async function render(oneStory = false) {
   const signUp = vi.fn();
   const original = vi.fn();
   let screen!: ReactTestRenderer;
   await act(async () => {
     screen = create(
       <QueryClientProvider client={new QueryClient()}>
-        <RestAsk bookId="b1" sample={{ chapters: 1, of: 21, next: 3 }} level="B1" night={false} onSignUp={signUp} onOriginal={original} />
+        <RestAsk bookId="b1" sample={{ chapters: 1, of: 21, next: 3, oneStory }} level="B1" night={false} onSignUp={signUp} onOriginal={original} />
       </QueryClientProvider>,
     );
   });
@@ -82,4 +82,11 @@ it('leads on to the original', async () => {
   const ask = await render();
   await ask.press('Read on in the original');
   expect(ask.original).toHaveBeenCalledOnce();
+});
+
+it('calls a story out of a collection one, and counts no chapters', async () => {
+  const ask = await render(true);
+  expect(ask.text()).toContain('That was one story from this book.');
+  expect(ask.text()).toContain('The rest of its stories is not at B1 yet');
+  expect(ask.text()).not.toContain('chapter 1');
 });

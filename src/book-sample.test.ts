@@ -14,6 +14,7 @@ describe('a level published as its first chapter', () => {
   it('is named so, and a whole book is not', () => {
     expect(sampleLabel(t, first)).toBe('first chapter');
     expect(sampleLabel(t, { sample: { chapters: 2, of: 21, next: 4 } })).toBe('first 2 chapters');
+    expect(sampleLabel(t, { sample: { chapters: 1, of: 8, next: 4, oneStory: true } })).toBe('one story');
     expect(sampleLabel(t, original)).toBeNull();
     expect(sampleLabel(t, { sample: null })).toBeNull();
   });

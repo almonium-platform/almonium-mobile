@@ -1,10 +1,11 @@
 import type { Translate } from './i18n';
 import type { BookEditionVariant, BookSample } from './types';
 
-/** "first chapter", beside a level that holds nothing more yet; null for a whole book. */
+/** "first chapter", or "one story" of a collection, beside a level that holds nothing more yet; null for a whole book. */
 export function sampleLabel(t: Translate, edition: { sample?: BookSample | null }): string | null {
   const sample = edition.sample;
   if (!sample) return null;
+  if (sample.oneStory) return t('{count, plural, one {one story} other {# stories}}', { count: sample.chapters });
   return t('{count, plural, one {first chapter} other {first # chapters}}', { count: sample.chapters });
 }
 
