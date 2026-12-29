@@ -12,7 +12,6 @@ import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/them
 export type PaywallContext =
   | 'second-language'
   | 'item-cap'
-  | 'audio'
   | 'private-import'
   | 'alignment-request'
   | 'word-context'
@@ -28,11 +27,6 @@ const wallCopy: Record<PaywallContext, { eyebrow: string; title: string; body: s
     eyebrow: msg('100 WORDS KEPT'),
     title: msg('Free covers a hundred words at a time.'),
     body: msg('Nothing you saved will disappear. Premium removes the cap so the next word joins the same review schedule as the rest.'),
-  },
-  audio: {
-    eyebrow: msg('Hear it read'),
-    title: msg('Narrated books are part of Premium.'),
-    body: msg('Audio costs something every time it plays, so it belongs to the plan that covers it. Reading, lookups and the words you have already kept stay as they are.'),
   },
   'private-import': {
     eyebrow: msg('Your own book'),
@@ -60,7 +54,6 @@ const wallCopy: Record<PaywallContext, { eyebrow: string; title: string; body: s
 export const premiumLines = [
   msg('Unlimited saved words, and three languages at once'),
   msg('Unlimited new entries in all 328 languages'),
-  msg('Audio in every variety, from Canadian to Indian English'),
   msg('Every book at your level — B1, B2 and C1 editions'),
   msg('Narrated audiobooks, coming soon'),
   msg('Your book requests go first, ready within a day'),

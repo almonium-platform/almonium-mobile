@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { ReaderWordHeading } from '@/components/reader-word-heading';
 import { BrandMark } from '@/components/brand-mark';
 import { EntryDraft } from '@/components/entry-draft';
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
@@ -43,7 +44,6 @@ import {
   entryPhase,
   missCopy,
   normalizedLookupEntry,
-  readingSelection,
   senseMeanings,
   wantedLater,
   wantedNext,
@@ -54,9 +54,8 @@ import {
   type DiscoverWantedStatus,
   WANTED_POLL_LIMIT_MS,
 } from '@/src/discover';
-import { readingLabel, partOfSpeechLabel, senseMarks } from '@/src/entry-shape';
-import { Syllables } from '@/components/syllables';
-import { leadsWithTranscription, readingGroups, saidOnOneLine, syllablesFor, transcriptionShown, usePlainLetters } from '@/src/said';
+import { senseMarks } from '@/src/entry-shape';
+import { usePlainLetters } from '@/src/said';
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -999,16 +998,7 @@ export default function ReaderScreen() {
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
-  const { applicable: senseReadings, highlighted } = readingSelection(
-    lookup?.pronunciations ?? [], lookup?.senses ?? [], selectedSense?.index,
-  );
-  const showReadings = highlighted.length > 0 || senseReadings.some(reading => reading.context);
-  // How the word is said, by what its language leads with: the stressed spelling of a Ukrainian word, nothing for a
-  // Spanish one, else the transcription, in plain letters when the reader chose them on the lookup screen.
-  const syllables = syllablesFor(senseReadings, selectedSense?.transcription);
-  const saidLine = saidOnOneLine(lookup, selectedSense?.transcription, plainLetters);
-  /** A reading whose stressed spelling or kana already says it, in a language that leads with that. */
-  const readingSaysIt = (reading: { reading?: string }) => !leadsWithTranscription(lookup?.pronunciationGuide) && !!reading.reading;
+  const learnerVariety = profile?.learners.find(learner => learner.language === lookup?.language)?.variety;
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
@@ -1030,40 +1020,7 @@ export default function ReaderScreen() {
           </View>
         ) : lookup ? (
           <>
-            <View style={styles.sheetHeading}>
-              <View style={styles.sheetHeadingCopy}>
-                <Text style={styles.sheetEntry}>{selectedSense?.headword || lookup.entry}</Text>
-                <Text style={styles.sheetMeta}>
-                  {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
-                  {!showReadings && saidLine ? ` · ${saidLine}` : ''}
-                  {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
-                </Text>
-                {!showReadings && syllables && <Syllables parts={syllables} />}
-                {showReadings && readingGroups(senseReadings, plainLetters).map(({ accents, common }, index) => {
-                  const reading = accents[0];
-                  const selected = highlighted.includes(reading);
-                  return (
-                    <Text key={index} accessibilityState={{ selected }} style={[styles.sheetMeta, selected && styles.matchedReading]}>
-                      {reading.syllables && <><Syllables parts={reading.syllables} />{'\n'}</>}
-                      {[readingLabel(reading, lookup.lexemes, t), reading.reading,
-                        common && !common.sound
-                          ? accents.map(r => [r.variety, readingSaysIt(r) ? null : transcriptionShown(r, plainLetters)].filter(Boolean).join(' ')).join(' · ')
-                          : [readingSaysIt(reading) ? null : transcriptionShown(reading, plainLetters), accents.map(r => r.variety).join(', ')].filter(Boolean).join(' · '),
-                        reading.context].filter(Boolean).join(' · ')}
-                    </Text>
-                  );
-                })}
-              </View>
-              {!guest && <Pressable
-                accessibilityLabel={t('Learn about narrated audio')}
-                onPress={() => {
-                  closeWords();
-                  setPaywallContext('audio');
-                }}
-                style={styles.sheetAudio}>
-                <Ionicons name="volume-medium-outline" size={21} color={colors.primary} />
-              </Pressable>}
-            </View>
+            <ReaderWordHeading lookup={lookup} sense={selectedSense} preferred={learnerVariety} plainLetters={plainLetters} />
             {!authLoading && selection?.context && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
               <WordContextAction
@@ -1760,12 +1717,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   largeA: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17 },
   nightText: { color: colors.white },
   sheetLoading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sheetHeadingCopy: { flex: 1, gap: 4 },
-  sheetEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
-  matchedReading: { backgroundColor: colors.highlight, color: colors.primary, fontWeight: '700' },
-  sheetMeta: { color: colors.metadata, fontSize: 12 },
-  sheetAudio: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
   senses: { borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   sense: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
   senseDivider: { borderTopWidth: 1, borderTopColor: colors.line },

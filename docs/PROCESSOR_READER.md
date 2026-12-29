@@ -155,8 +155,10 @@ end. Never on arrival, never as a modal.
 - **Reader.** Text, companions, chapters and vocabulary come from the public
   slug endpoints without a token. The top chrome is the public navbar with a
   back chevron: wordmark, Sign in, Read free, with the 3px position bar under
-  it. The word card keeps every sense; the intents and audio go, and the save
-  slot becomes "Save to review — free account" (or "Write a meaning — free
+  it. Every sense and pronunciation is available to guests. As in Lookup, each
+  speaker plays the public clip or asks the device to read the form or headword
+  in that accent. Device voices can give alternative readings the same stress.
+  The save slot becomes "Save to review — free account" (or "Write a meaning — free
   account" without a sense) with "Keep 100 words, no card required. Sign in"
   under it. The chapter end reports its visibility from the WebView; while it
   is on screen the bottom row becomes the pinned panel: "Your place is kept on

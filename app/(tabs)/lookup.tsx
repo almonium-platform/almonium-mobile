@@ -3,7 +3,8 @@ import { affixQuery } from '@/src/affixes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { PronunciationButton, accentName } from '@/components/pronunciation-button';
+import { usePronunciation } from '@/src/use-pronunciation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,6 @@ import { bookExampleParts, bookExampleReaderParams, bookExamplesFor, bookSourceL
 import { createCardDraft } from '@/src/card-utils';
 import { config } from '@/src/config';
 import {
-  clipUri,
   entryPhase,
   missCopy,
   normalizedLookupEntry,
@@ -52,7 +52,6 @@ import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } 
 import { Syllables } from '@/components/syllables';
 import { ShareIcon } from '@/components/share-icon';
 import { leadsWithTranscription, readingGroups, transcriptionShown, usePlainLetters } from '@/src/said';
-import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { useNotice } from '@/src/notice-context';
@@ -122,7 +121,6 @@ export default function LookupScreen() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
-  const [playingClip, setPlayingClip] = useState<string | null>(null);
   /** The senses whose book sentences after the first have been opened, by sense key. */
   const [moreFromBooks, setMoreFromBooks] = useState<string[]>([]);
   /** The book sentence whose reader is being opened. */
@@ -131,14 +129,6 @@ export default function LookupScreen() {
   // Since when the sheet has been waiting for an entry that is being written, how long it pauses before it asks
   // again, and whether it has looked the word up again.
   const waiting = useRef<{ since: number; pause: number; lookedUpAgain: boolean } | null>(null);
-  const player = useAudioPlayer();
-  const playback = useAudioPlayerStatus(player);
-
-  useEffect(() => {
-    // A dictionary is tapped to be heard; the silent switch should not swallow the word.
-    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
-  }, []);
-
   useEffect(() => {
     void AsyncStorage.getItem(lookupLanguageKey).then((stored) => {
       if (stored && activeLanguages.includes(stored)) setLanguage(stored);
@@ -155,13 +145,13 @@ export default function LookupScreen() {
     () => (lookup ? orderedPronunciations(lookup.pronunciations, learnerVariety) : []),
     [lookup, learnerVariety],
   );
-  const { highlighted } = readingSelection(pronunciations, lookup?.senses ?? [], selectedSense?.index);
+  const { applicable, highlighted } = readingSelection(pronunciations, lookup?.senses ?? [], selectedSense?.index);
   // Where the language does not lead with its transcription (Ukrainian, Spanish), it waits to be asked for.
   const transcriptionFolds = !leadsWithTranscription(lookup?.pronunciationGuide) && pronunciations.some(item => !!item.ipa);
   const showsTranscription = leadsWithTranscription(lookup?.pronunciationGuide) || transcriptionOpen;
   const canRespell = pronunciations.some(item => !!item.respelling);
-  const formClip = highlighted.find(item => item.form && item.clipUrl)?.clipUrl;
-  const hasClip = pronunciations.some((item) => item.clipUrl);
+  const player = usePronunciation(selectedSense?.headword || lookup?.entry || '', learnerVariety || sheetLanguage.toLowerCase(), lookup);
+  const primary = highlighted.find(item => item.form) ?? highlighted[0] ?? applicable[0];
   // What each sense and each word says besides the meaning, in words, by its index.
   const facts = useMemo(
     () => ({
@@ -203,7 +193,6 @@ export default function LookupScreen() {
       setFocusedGroup(group);
       setSenseIndex(Math.max(0, result.senses.findIndex(sense =>
         variables.senseId ? sense.key === variables.senseId : group !== null && sense.lexeme === group)));
-      setPlayingClip(null);
       setTranscriptionOpen(false);
       setMoreFromBooks([]);
       setSaved(false);
@@ -396,16 +385,6 @@ export default function LookupScreen() {
     saveMutation.mutate();
   }
 
-  function listen(uri: string) {
-    if (playingClip === uri && playback.playing) {
-      player.pause();
-      return;
-    }
-    setPlayingClip(uri);
-    player.replace({ uri });
-    player.play();
-  }
-
   /** Opens the reader at a book sentence. The reader is addressed by the book's id, which the edition's public page gives. */
   async function openBookExample(example: BookExample) {
     if (openingExample) return;
@@ -588,20 +567,7 @@ export default function LookupScreen() {
                   {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
                 </Text>
               </View>
-              {formClip && (
-                <Pressable accessibilityRole="button" accessibilityLabel={t('Listen')}
-                  onPress={() => listen(clipUri(config.apiBaseUrl, formClip))} style={styles.audioButton}>
-                  <Ionicons name="volume-high" size={20} color={colors.primary} />
-                </Pressable>
-              )}
-              {!hasClip && (
-                <Pressable
-                  accessibilityLabel={t('Learn about premium audio')}
-                  onPress={() => setPaywallContext('audio')}
-                  style={styles.audioButton}>
-                  <Ionicons name="volume-medium-outline" size={20} color={colors.primary} />
-                </Pressable>
-              )}
+              <PronunciationButton player={player} reading={primary} compact />
               {wordShare && (
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Share this word')}
                   onPress={() => void shareEntry(wordShare, 'word')} style={styles.audioButton}>
@@ -610,6 +576,7 @@ export default function LookupScreen() {
               )}
             </View>
 
+            {player.failed && <Text accessibilityRole="alert" style={styles.hint}>{t('The clip could not be played. Please try again.')}</Text>}
             {pronunciations.length > 0 && (
               <View style={styles.pronunciations}>
                 {readingGroups(pronunciations, plainLetters).map(({ accents, common }, groupIndex) => (
@@ -624,15 +591,8 @@ export default function LookupScreen() {
                     )}
                     <View style={common?.sound && showsTranscription ? styles.sharedReading : styles.pronunciations}>
                       {accents.map((item, index) => {
-                        // selectedVariety falls back to the language's first variety; only a real match gets its name.
-                        const variety = selectedVariety(lookup.language, item.variety);
-                        const varietyLabel =
-                          variety && variety.tag.toLowerCase() === item.variety?.toLowerCase()
-                            ? t(variety.label)
-                            : item.variety || t('Pronunciation');
-                        const uri = item.clipUrl ? clipUri(config.apiBaseUrl, item.clipUrl) : null;
+                        const varietyLabel = accentName(lookup.language, item.variety, t);
                         const selected = highlighted.includes(item);
-                        const active = uri !== null && playingClip === uri && playback.playing;
                         return (
                           <View testID="reading" key={`${item.variety ?? 'variety'}-${index}`} accessibilityState={{ selected }} style={[styles.pronunciation, selected && {backgroundColor: colors.accentSoft, borderLeftWidth: 3, borderColor: colors.primary}]}>
                             <View style={common?.sound && showsTranscription ? styles.sharedReading : styles.pronunciationCopy}>
@@ -650,21 +610,7 @@ export default function LookupScreen() {
                                 <Text style={styles.unverified}>{t('unverified')}</Text>
                               )}
                             </View>
-                            {uri && (
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={varietyLabel + ' · ' + t('Listen')}
-                                accessibilityState={{ selected: active }}
-                                onPress={() => listen(uri)}
-                                style={[styles.listen, active && styles.listenActive]}>
-                                <Ionicons
-                                  name={active ? 'volume-high' : 'volume-medium-outline'}
-                                  size={18}
-                                  color={colors.primary}
-                                />
-                                <Text style={styles.listenText}>{t('Listen')}</Text>
-                              </Pressable>
-                            )}
+                            <PronunciationButton player={player} reading={item} label={varietyLabel} />
                           </View>
                         );
                       })}
@@ -1090,7 +1036,7 @@ const useStyles = createThemedStyles((colors) => ({
   entryCopy: { flex: 1, gap: 4 },
   entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
   entryMeta: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
-  audioButton: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  audioButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pronunciations: { gap: 6 },
   sharedReading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   pronunciation: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -1098,9 +1044,6 @@ const useStyles = createThemedStyles((colors) => ({
   pronunciationVariety: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 14 },
   ipa: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14 },
   unverified: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12, fontStyle: 'italic' },
-  listen: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
-  listenActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  listenText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
   senses: { marginHorizontal: -8 },
   senseSide: { width: 22, alignItems: 'center' },
   sense: { minHeight: 52, flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 12, paddingHorizontal: 8 },

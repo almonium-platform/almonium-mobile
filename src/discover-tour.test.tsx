@@ -1,9 +1,11 @@
+import { Platform } from 'react-native';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 
+import { ReaderWordHeading } from '@/components/reader-word-heading';
 import LookupScreen from '../app/(tabs)/lookup';
 import { parseBookExamples } from './book-examples';
 import { parseDiscoverLookup } from './discover';
@@ -22,11 +24,15 @@ vi.mock('expo-router', () => ({
 vi.mock('@/src/notice-context', () => ({ useNotice: () => (notice: unknown) => route.notices.push(notice) }));
 vi.mock('react-native', () => ({
   Text: 'Text', TextInput: 'TextInput', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView',
-  ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} }, Platform: { OS: 'ios' },
+  ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} }, Platform: { get OS() { return 'ios'; } },
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null } }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-vi.mock('expo-audio', () => ({ useAudioPlayer: () => ({}), useAudioPlayerStatus: () => ({}), setAudioModeAsync: async () => {} }));
+const audio = vi.hoisted(() => ({ create: vi.fn(), speak: vi.fn(), stop: vi.fn(async () => {}) }));
+vi.mock('expo-audio', () => ({ createAudioPlayer: audio.create, setAudioModeAsync: async () => {} }));
+vi.mock('expo-speech', () => ({ speak: audio.speak, stop: audio.stop, getAvailableVoicesAsync: async () => [
+  { language: 'en-US', identifier: 'us' }, { language: 'en-GB', identifier: 'gb' },
+] }));
 vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/entry-draft', () => ({ EntryDraft: () => null }));
 vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
@@ -213,6 +219,100 @@ it('opens a marked suffix directly as a guide and shows the changed spelling', a
     await act(async () => screen.unmount());
     client.clear();
   }
+});
+
+it('plays an unrecorded second stress in a Free lookup without opening Premium', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  audio.speak.mockClear();
+  const platform = vi.spyOn(Platform, 'OS', 'get').mockReturnValue('android');
+  const response = {
+    entry: 'research', language: 'EN', provider: 'lexicon',
+    senses: [{ index: 1, headword: 'research', definition: 'a study' }],
+    pronunciations: ['/ɹɪ.ˈsɜːtʃ/', '/ˈɹiː.sɜːtʃ/'].map(ipa => ({variety: 'en-GB', ipa, senses: [1]})),
+  };
+  Object.assign(route, {text: response.entry, language: 'EN', response, premium: false, recognized: true});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    const rows = screen.root.findAllByProps({ testID: 'reading' });
+    expect(rows).toHaveLength(2);
+    const press = (index: number) => rows[index].findByProps({accessibilityRole: 'button'}).props.onPress();
+    await act(async () => press(0));
+    await act(async () => press(1));
+    expect(audio.speak).toHaveBeenCalledTimes(2);
+    expect(audio.speak).toHaveBeenLastCalledWith('research', expect.objectContaining({language: 'en-GB', voice: 'gb'}));
+    expect(screen.root.findAllByProps({visible: true})).toHaveLength(0);
+  } finally {
+    platform.mockRestore();
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
+it('keeps clips first in the guest reader, speaks the matched form and ignores stale clip failures', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  audio.speak.mockClear();
+  const lookup = parseDiscoverLookup({
+    entry: 'run', language: 'EN', senses: [{index: 1, headword: 'run', definition: 'move fast'}],
+    pronunciations: ['en-US', 'en-GB'].map(variety => ({
+      variety, ipa: '/ɹæn/', form: 'ran', matchesContext: true, senses: [1], clipUrl: '/clips/' + variety,
+    })),
+  });
+  const play = vi.fn();
+  const remove = vi.fn();
+  const events: ((status: {playbackState: string}) => void)[] = [];
+  audio.create.mockImplementation(() => ({
+    play, remove, addListener: (_event: string, listener: typeof events[number]) => { events.push(listener); return { remove: vi.fn() }; },
+  }));
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<ReaderWordHeading lookup={lookup} sense={lookup.senses[0]} preferred="en-GB" plainLetters={false} />);
+  });
+  try {
+    const buttons = screen.root.findAllByProps({accessibilityRole: 'button'});
+    expect(buttons.map(button => visible(button).trim())).toEqual(['British', 'American']);
+    await act(async () => buttons[0].props.onPress());
+    expect(audio.create).toHaveBeenCalledWith({uri: 'http://localhost/clips/en-GB'});
+    expect(play).toHaveBeenCalledOnce();
+    await act(async () => buttons[1].props.onPress());
+    expect(remove).toHaveBeenCalledOnce();
+    await act(async () => events[0]({playbackState: 'failed'}));
+    expect(audio.speak).not.toHaveBeenCalled();
+    await act(async () => events[1]({playbackState: 'failed'}));
+    expect(audio.speak).toHaveBeenCalledWith('ran', expect.objectContaining({language: 'en-US'}));
+    await act(async () => audio.speak.mock.calls[0][1].onError());
+    expect(visible(screen.root)).toContain('The clip could not be played');
+  } finally {
+    await act(async () => screen.unmount());
+  }
+});
+
+it('uses device speech when a clip stalls and stops when the reader closes', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const lookup = parseDiscoverLookup({
+    entry: 'maison', language: 'FR', senses: [{index: 1, headword: 'maison', definition: 'house'}],
+    pronunciations: [{variety: 'fr-FR', ipa: '/mɛ.zɔ̃/', clipUrl: '/slow'}],
+  });
+  const remove = vi.fn();
+  audio.speak.mockClear();
+  audio.stop.mockClear();
+  audio.create.mockReturnValue({play: vi.fn(), remove, addListener: () => ({remove: vi.fn()})});
+  let screen!: ReactTestRenderer;
+  vi.useFakeTimers();
+  try {
+    await act(async () => { screen = create(<ReaderWordHeading lookup={lookup} sense={lookup.senses[0]} plainLetters={false} />); });
+    await act(async () => screen.root.findByProps({accessibilityRole: 'button'}).props.onPress());
+    expect(audio.speak).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    expect(remove).toHaveBeenCalledOnce();
+    expect(audio.speak).toHaveBeenCalledWith('maison', expect.objectContaining({language: 'fr-FR'}));
+  } finally {
+    await act(async () => screen.unmount());
+    vi.useRealTimers();
+  }
+  expect(audio.stop).toHaveBeenCalledOnce();
 });
 
 it('shares identical pronunciation text and keeps both accent labels', async () => {
