@@ -38,6 +38,7 @@ import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { restInOriginal } from '@/src/book-sample';
 import { isUnavailableInCountry } from '@/src/http-errors';
+import { ReadingVisit } from '@/src/reading-visit';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
 import {
@@ -98,8 +99,8 @@ const baseProgressScript = `
     function report() {
       const root = document.documentElement;
       const max = Math.max(1, root.scrollHeight - window.innerHeight);
-      const percentage = Math.max(0, Math.min(100, Math.round((window.scrollY / max) * 100)));
-      if (Math.abs(percentage - last) >= 1) {
+      const percentage = Math.max(0, Math.min(100, window.scrollY >= max - 1 && max > 1 ? 100 : Math.min(99.99, (window.scrollY / max) * 100)));
+      if (Math.abs(percentage - last) >= 0.01 || (percentage === 100 && last !== 100)) {
         last = percentage;
         window.ReactNativeWebView.postMessage(String(percentage));
       }
@@ -164,10 +165,23 @@ const selectionScript = `
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, offset, companion, wider,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
+    // A tapped piece of an expression other words come between ("turned the job down") lights every piece.
+    // The page numbers such pieces within their paragraph; the sense alone cannot pair them.
+    window.__almoniumLightExpression = function (mark) {
+      document.querySelectorAll('.almonium-piece').forEach(function (piece) { piece.classList.remove('almonium-piece'); });
+      const unit = mark && mark.dataset.senseUnit;
+      const block = unit ? mark.closest('p, h2, h3, li, blockquote') : null;
+      if (!block) return;
+      const pieces = Array.from(block.querySelectorAll('[data-sense-unit]')).filter(function (piece) {
+        return piece.dataset.senseUnit === unit && piece.dataset.senseId === mark.dataset.senseId;
+      });
+      if (pieces.length > 1) pieces.forEach(function (piece) { piece.classList.add('almonium-piece'); });
+    };
     document.addEventListener('click', function (event) {
       const mark = event.target.closest?.('[data-sense-id]');
       const target = event.target;
       if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
+      window.__almoniumLightExpression(mark);
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
         const tapped = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
@@ -223,7 +237,7 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         /* Alignment is invisible until asked for: sentence spans have no paint at rest. */
         .almonium-secondary { display: none !important; }
         .aligned-sentence, .segment, .almonium-companion { background: none; outline: none !important; -webkit-tap-highlight-color: transparent; }
-        .almonium-lit { background: ${tint}; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; padding: 1px 0; }
+        .almonium-lit, .almonium-piece { background: ${tint}; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; padding: 1px 0; }
         .almonium-selected { border-bottom: 2px solid ${accent}; }
         /* The sentence a visit came to look at: the lit tint, painted over a range so the markup is left alone. */
         ::highlight(${PASSAGE_HIGHLIGHT}) { background-color: ${tint}; color: inherit; }
@@ -326,6 +340,17 @@ export default function ReaderScreen() {
   );
   const [progress, setProgress] = useState<number | null>(null);
   const progressRef = useRef(0);
+  const visit = useMemo(() => new ReadingVisit(), [sync]);
+  const opened = useRef<ReadingVisit | null>(null);
+  function openReader() {
+    if (!sync || opened.current === visit) return;
+    opened.current = visit;
+    visit.advance(progressRef.current);
+    void api.openReader(bookId).then(seconds => {
+      visit.seconds = seconds;
+      void queryClient.invalidateQueries({ queryKey: ['bookshelf', firebaseUser?.uid] });
+    }).catch(() => { if (opened.current === visit) opened.current = null; });
+  }
   const [settings, setSettings] = useState<ReaderSettings>(defaultReaderSettings);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [fontCss, setFontCss] = useState('');
@@ -565,6 +590,11 @@ export default function ReaderScreen() {
     webView.current?.injectJavaScript(parallelModeScript(settings.parallel));
   }, [settings.parallel]);
 
+  // The pieces of a tapped expression stay lit while its sheet is open.
+  useEffect(() => {
+    if (!selection) webView.current?.injectJavaScript('window.__almoniumLightExpression && window.__almoniumLightExpression(null); true;');
+  }, [selection]);
+
   useEffect(() => {
     let active = true;
     void readerFaceCss(settings.face).then((css) => {
@@ -618,6 +648,7 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
+      visit.pause();
       if (state !== 'active') void flush();
     });
     return () => {
@@ -625,7 +656,7 @@ export default function ReaderScreen() {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       void flush();
     };
-  }, [flush]);
+  }, [flush, visit]);
 
   useEffect(() => {
     if (!settingsLoaded) return;
@@ -835,7 +866,11 @@ export default function ReaderScreen() {
   /** The page's place becomes the reader's: shown, kept on the phone and, for an account, sent to the server. */
   function keepPlace(percentage: number) {
     if (!Number.isFinite(percentage) || (!sync && !guest)) return;
-    const next = Math.max(0, Math.min(100, Math.round(percentage)));
+    if (sync && AppState.currentState === 'active' && visit.advance(percentage)) {
+      void api.changeShelf(bookId, 'QUALIFY').then(() =>
+        queryClient.invalidateQueries({ queryKey: ['bookshelf', firebaseUser?.uid] })).catch(() => visit.retry());
+    }
+    const next = Math.max(0, Math.min(percentage < 100 ? 99 : 100, Math.round(percentage)));
     trackBookProgress(String(bookId), progressRef.current, next);
     progressRef.current = next;
     setProgress(next);
@@ -851,7 +886,7 @@ export default function ReaderScreen() {
           chapterTitle: readingChapter ? chapterTitle(readingChapter) : '' });
       }, 800);
     }
-    if (next >= 99 && !sample) void markFinished();
+    if (next === 100 && !sample) void markFinished();
   }
 
   function openWord(next: ReaderLookupSelection) {
@@ -1157,6 +1192,7 @@ export default function ReaderScreen() {
             ref={webView}
             source={{ html: readerHtml(content) }}
             injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : ''}${chapterDiscoveryScript}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
+            onLoad={openReader}
             onLoadStart={() => { setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
             onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom))}
             onMessage={onMessage}
