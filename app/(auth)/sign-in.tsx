@@ -1,3 +1,4 @@
+import { passwordMessage, usePasswordWait } from '@/src/use-password-wait';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Link, router, useLocalSearchParams } from 'expo-router';
@@ -20,6 +21,8 @@ export default function SignInScreen() {
   const { signIn, signInWithGoogle, signInWithApple } = useAuth();
   const showNotice = useNotice();
   const [email, setEmail] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const seconds = usePasswordWait(email);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -33,12 +36,14 @@ export default function SignInScreen() {
   }, []);
 
   async function submit() {
+    if (loading || seconds) return;
+    setPasswordError('');
     setLoading(true);
     try {
       await signIn(email, password);
       home();
     } catch (error) {
-      showNotice({ title: t('Could not sign in'), message: error instanceof Error ? error.message : t('Please try again.'), tone: 'error' });
+      setPasswordError(passwordMessage(error) || (error instanceof Error ? error.message : t('Please try again.')));
     } finally {
       setLoading(false);
     }
@@ -98,7 +103,7 @@ export default function SignInScreen() {
         <Card>
           <Field
             value={email}
-            onChangeText={setEmail}
+            onChangeText={value => { setEmail(value); setPasswordError(''); }}
             placeholder={t('Email')}
             keyboardType="email-address"
             autoComplete="email"
@@ -112,10 +117,12 @@ export default function SignInScreen() {
           />
           <Button
             loading={loading}
-            disabled={!email.trim() || password.length < 8}
+            disabled={!email.trim() || password.length < 8 || seconds > 0}
             onPress={submit}>
             {t('Sign in')}
           </Button>
+          {!!passwordError && <Text accessibilityRole="alert" style={styles.error}>{passwordError}</Text>}
+          {seconds > 0 && <Text style={styles.hint}>{t('Try again in {seconds}s.', { seconds })}</Text>}
           <View style={styles.divider}>
             <View style={styles.dividerRule} />
             <Text style={styles.dividerText}>{t('or')}</Text>
@@ -137,7 +144,7 @@ export default function SignInScreen() {
             </Button>
           )}
           {isExpoGo && (
-            <Text style={styles.expoGoHint}>
+            <Text style={styles.hint}>
               {t('Google sign-in is available in the development build. Use email and password in Expo Go.')}
             </Text>
           )}
@@ -175,7 +182,8 @@ const useStyles = createThemedStyles((colors) => ({
   links: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 2 },
   link: { color: colors.primary, fontWeight: '600' },
   browse: { color: colors.muted, fontWeight: '600', textAlign: 'center', paddingVertical: 6 },
-  expoGoHint: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   appleButton: { height: 54, width: '100%' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dividerRule: { flex: 1, height: 1, backgroundColor: colors.line },

@@ -1,3 +1,4 @@
+import { passwordAttempts } from './use-password-wait';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
@@ -179,7 +180,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       profileError,
       loading,
       async signIn(email, password) {
-        const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+        const credential = await passwordAttempts.check(email, () =>
+          signInWithEmailAndPassword(auth, email.trim(), password),
+        );
         if (!credential.user.emailVerified) {
           try {
             await api.requestEmailVerification();
@@ -213,9 +216,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       async reauthenticateWithPassword(password) {
         const user = auth.currentUser;
         if (!user?.email) throw new Error(t('This account does not have an email address.'));
-        await reauthenticateWithCredential(
-          user,
-          EmailAuthProvider.credential(user.email, password),
+        const email = user.email;
+        await passwordAttempts.check(email, () =>
+          reauthenticateWithCredential(user, EmailAuthProvider.credential(email, password)),
         );
         await user.getIdToken(true);
       },

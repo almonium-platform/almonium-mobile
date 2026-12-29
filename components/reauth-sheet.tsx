@@ -1,3 +1,4 @@
+import { passwordMessage, usePasswordWait } from '@/src/use-password-wait';
 import { Platform, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +56,7 @@ export function ReauthSheet({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const usesPassword = firebaseUser?.providerData.some((provider) => provider.providerId === 'password');
+  const seconds = usePasswordWait(visible && usesPassword ? firebaseUser?.email : null);
   const usesGoogle = firebaseUser?.providerData.some((provider) => provider.providerId === 'google.com');
   const usesApple = firebaseUser?.providerData.some((provider) => provider.providerId === 'apple.com');
 
@@ -67,6 +69,7 @@ export function ReauthSheet({
   }, [consequences, typedGate, visible]);
 
   async function confirm() {
+    if (busy || seconds) return;
     setBusy(true);
     setError('');
     try {
@@ -77,7 +80,8 @@ export function ReauthSheet({
       onClose();
     } catch (cause) {
       // Wrong password is an inline field error, not a toast: the typed name and the pending action survive.
-      setError(cause instanceof Error ? cause.message : t('That did not go through. Try again.'));
+      const message = usesPassword ? passwordMessage(cause) : '';
+      setError(message || (cause instanceof Error ? cause.message : t('That did not go through. Try again.')));
     } finally {
       setBusy(false);
     }
@@ -151,10 +155,11 @@ export function ReauthSheet({
             <Button
               variant={destructive ? 'destructive' : 'primary'}
               loading={busy}
-              disabled={!method || (method === 'password' && !password)}
+              disabled={!method || (method === 'password' && (!password || seconds > 0))}
               onPress={() => void confirm()}>
               {actionLabel}
             </Button>
+            {seconds > 0 && <Text style={styles.copy}>{t('Try again in {seconds}s.', { seconds })}</Text>}
             <Button variant="text" disabled={busy} onPress={onClose}>{safeWord}</Button>
           </View>
         </>
