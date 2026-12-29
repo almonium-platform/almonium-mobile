@@ -1,7 +1,7 @@
 import { Connections } from '@/components/book-connections';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +29,8 @@ import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
-import { api, ApiError } from '@/src/api';
+import { WordContextAction } from '@/components/word-context-action';
+import { api } from '@/src/api';
 import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
@@ -453,20 +454,6 @@ export default function ReaderScreen() {
     },
     enabled: Boolean(selection && lookupLanguage),
   });
-  const resolveWord = useMutation({
-    mutationFn: async (word: NonNullable<typeof selection>) => {
-      await api.requestResolution(lookupLanguage, word.context, word.entry);
-      await queryClient.invalidateQueries({queryKey: ['discover', word.entry]});
-    },
-  });
-  const resolvingSelection = resolveWord.variables === selection;
-  const allowance = useMutation({
-    mutationFn: async (word: ReaderLookupSelection) => ({word, ...await api.contextAllowance()}),
-  });
-  const checkingSelection = allowance.variables === selection;
-  const offer = allowance.data?.word === selection ? allowance.data : undefined;
-  const exhausted = !profile?.premium && ((offer && !offer.premium && offer.remaining === 0)
-    || (resolvingSelection && resolveWord.error instanceof ApiError && resolveWord.error.status === 403));
   const wordAwaited = wantedPolls(selectionQuery.data);
   useEffect(() => {
     setWordWaitOver(false);
@@ -1070,29 +1057,17 @@ export default function ReaderScreen() {
             ) : !authLoading && selection?.context && !selection.senseId && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
               guest ? <Button onPress={() => askAccount({ kind: 'signin' })}>{t('Sign in to find the meaning in context')}</Button> :
-              (checkingSelection && allowance.isPending) || (resolvingSelection && resolveWord.isPending) ?
-                <ActivityIndicator color={colors.primary} /> :
-              exhausted ? (
-                <Text style={styles.capLine}>
-                  {t('You’ve used your free attempts.')}{' '}
-                  <Text style={styles.capLink} onPress={() => { closeWords(); setPaywallContext('word-context'); }}>{t('See Premium')}</Text>
-                </Text>
-              ) : (
-                <Button onPress={() => {
-                  if (!profile?.premium && !offer) {
-                    allowance.mutate(selection);
-                    return;
-                  }
+              <WordContextAction
+                target={selection}
+                premium={!!profile?.premium}
+                onPremium={() => { closeWords(); setPaywallContext('word-context'); }}
+                onResolve={async () => {
                   setSenseIndex(0);
-                  resolveWord.mutate(selection);
-                }}>{!profile?.premium && offer && !offer.premium
-                    ? t('Use one free attempt ({remaining} left)', {remaining: offer.remaining})
-                    : t('Find meaning in context')}</Button>
-              )
+                  await api.requestResolution(lookupLanguage, selection.context, selection.entry);
+                  await queryClient.invalidateQueries({queryKey: ['discover', selection.entry]});
+                }}
+              />
             ) : null}
-            {!exhausted && ((resolvingSelection && resolveWord.isError) || (checkingSelection && allowance.isError)) && (
-              <Text style={styles.status}>{t('Could not find meanings in context. Try again.')}</Text>
-            )}
             <View style={styles.senses}>
               {lookup.senses.length ? (
                 lookup.senses.map((sense, index) => {
