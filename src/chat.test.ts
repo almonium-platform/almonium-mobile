@@ -12,6 +12,8 @@ import {
   channelPreview,
   interlocutor,
   isChannelType,
+  linkTarget,
+  messageLink,
   privateChannelCid,
   privateChannelId,
   seenByOthers,
@@ -212,6 +214,27 @@ describe('transcript', () => {
     expect(
       seenByOthers({ [friend]: { last_read: day('2026-08-31T11:00:00Z') } }, me, createdAt),
     ).toBe(true);
+  });
+});
+
+describe('the button on a channel post', () => {
+  it('is the one the post was published with, ahead of any link it holds', () => {
+    const post = { text: 'New: https://almonium.com/books/x', ctaLabel: ' Read it ', ctaUrl: '/books/the-time-machine' };
+    expect(messageLink(post)).toEqual({ label: 'Read it', url: '/books/the-time-machine' });
+  });
+
+  it('falls back to the first link when the button is incomplete or not a web address', () => {
+    const text = 'New: https://almonium.com/books/x';
+    const link = { label: 'Open book', url: 'https://almonium.com/books/x' };
+    expect(messageLink({ text, ctaLabel: 'Read it' })).toEqual(link);
+    expect(messageLink({ text, ctaLabel: 'Read it', ctaUrl: 'javascript:alert(1)' })).toEqual(link);
+    expect(messageLink({ text, ctaLabel: 'Read it', ctaUrl: '//elsewhere.example' })).toEqual(link);
+    expect(messageLink({ text: 'No link here' })).toBeUndefined();
+  });
+
+  it('opens a path on the site and leaves a full address alone', () => {
+    expect(linkTarget('/books/x', 'https://almonium.com')).toBe('https://almonium.com/books/x');
+    expect(linkTarget('https://example.org/a', 'https://almonium.com')).toBe('https://example.org/a');
   });
 });
 

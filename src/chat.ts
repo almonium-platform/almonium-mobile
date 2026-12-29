@@ -44,6 +44,9 @@ interface MessageLike {
   user?: UserLike | null;
   quoted_message?: { id: string; text?: string; user?: UserLike | null } | null;
   attachments?: { title?: string; title_link?: string; og_scrape_url?: string; asset_url?: string }[];
+  /** The button a channel post was published with. The backend writes both or neither. */
+  ctaLabel?: unknown;
+  ctaUrl?: unknown;
 }
 
 export function isChannelType(value: string): value is ChannelType {
@@ -151,7 +154,7 @@ export interface ChatMessage {
   deleted: boolean;
   /** Quotes are the "Reply" action, on for `private`. Threads are a different feature, and off. */
   quoted?: { id: string; text: string; authorName?: string };
-  /** A channel post carries the thing it announces as a footer action: the first link it holds. */
+  /** A channel post carries the thing it announces as a footer action: its own button, else the first link it holds. */
   link?: { label: string; url: string };
 }
 
@@ -176,8 +179,12 @@ export function toChatMessage(message: MessageLike, currentUserId: string): Chat
   };
 }
 
-/** The first link a post carries, from its attachments or the text itself. */
-export function messageLink(message: Pick<MessageLike, 'text' | 'attachments'>): ChatMessage['link'] {
+/** The button a post was published with; without one, the first link in its attachments or its text. */
+export function messageLink(message: Pick<MessageLike, 'text' | 'attachments' | 'ctaLabel' | 'ctaUrl'>): ChatMessage['link'] {
+  const { ctaLabel, ctaUrl } = message;
+  if (typeof ctaLabel === 'string' && ctaLabel.trim() && typeof ctaUrl === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(ctaUrl)) {
+    return { label: ctaLabel.trim(), url: ctaUrl };
+  }
   const attachment = message.attachments?.find((entry) => entry.title_link || entry.og_scrape_url || entry.asset_url);
   if (attachment) {
     const url = attachment.title_link || attachment.og_scrape_url || attachment.asset_url!;
@@ -185,6 +192,11 @@ export function messageLink(message: Pick<MessageLike, 'text' | 'attachments'>):
   }
   const url = message.text?.match(/https?:\/\/[^\s)]+/)?.[0];
   return url ? { label: linkLabel(url), url } : undefined;
+}
+
+/** A post's button may name a page of the site by its path alone, as the web client expects. */
+export function linkTarget(url: string, webBaseUrl: string) {
+  return url.startsWith('/') ? `${webBaseUrl}${url}` : url;
 }
 
 function linkLabel(url: string) {

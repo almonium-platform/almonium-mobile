@@ -127,6 +127,11 @@ Publishing goes through the backend: `POST /ops/chat/announcements` with
 `{"language": "DE", "text": "..."}`, admin-only, sent server-side as the app's
 own Stream user.
 
+A post may carry a button: `ctaLabel` and `ctaUrl` in the request arrive as two
+extra fields on the message. Draw it under the text. `ctaUrl` is a full address
+or a path on the website (`/books/...`), which the phone opens there. A post
+without a button offers the first link it holds.
+
 Everything else on a broadcast channel is normal: reading, reactions, muting,
 and leaving all work for members.
 

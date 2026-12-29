@@ -34,12 +34,14 @@ import {
   firstUnreadMessageId,
   interlocutor,
   isChannelType,
+  linkTarget,
   seenByOthers,
   toChatMessage,
   transcriptRows,
   type ChatMessage,
   type ChatRow,
 } from '@/src/chat';
+import { config } from '@/src/config';
 import { languageName } from '@/src/languages';
 import { reportMessage } from '@/src/moderation';
 import { useNotice } from '@/src/notice-context';
@@ -466,7 +468,7 @@ function TranscriptRow({
         <View style={styles.postFoot}>
           <Text style={styles.postTime}>{clockTime(message.createdAt)}</Text>
           {!!message.link && (
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(message.link!.url)} style={styles.postAction}>
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(linkTarget(message.link!.url, config.webBaseUrl))} style={styles.postAction}>
               <Text style={styles.postActionText}>{message.link.label}</Text>
             </Pressable>
           )}
