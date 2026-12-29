@@ -16,6 +16,7 @@ export interface ChapterVocabulary {
 }
 
 export interface ReaderLookupSelection {
+  wordStart?: number;
   senseId?: string;
   entry: string;
   context: string;
@@ -92,4 +93,12 @@ export function isSavedWord(word: ChapterWord, saved: Set<string>) {
 export function wordsAvailable(chapters: ReaderChapter[], editionSlug: string | undefined, current: ChapterVocabulary | undefined) {
   if (!editionSlug || !chapters.some(chapter => vocabularySequence(chapter))) return false;
   return current?.status !== 'unavailable';
+}
+
+/** WebView ranges use UTF-16. The API counts code points, including for an expanded abbreviation. */
+export function selectedWordStart(context: string, entry: string, offset?: number): number | undefined {
+  if (offset === undefined || !Number.isInteger(offset) || offset < 0 || offset >= context.length) return undefined;
+  const index = context.lastIndexOf(entry, offset);
+  if (index < 0 || index + entry.length <= offset) return undefined;
+  return Array.from(context.slice(0, index)).length;
 }

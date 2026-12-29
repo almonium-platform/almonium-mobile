@@ -86,7 +86,7 @@ import {
 } from '@/src/reader-chapters';
 import { chapterPlace, groupReaderChapters, groupTitle, placeTitle, type ChapterGroup } from '@/src/chapter-outline';
 import {
-  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
 
@@ -124,29 +124,42 @@ const selectionScript = `
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word.segment.length);
         if (Array.from(range.getClientRects()).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) {
-          return {word: word.segment, wider: abbreviationsAround(node.data, word.index, word.index + word.segment.length)};
+          return {word: word.segment, range, wider: abbreviationsAround(node.data, word.index, word.index + word.segment.length)};
         }
       }
     }
     ${abbreviationsAroundScript}
-    function reportSelection(tapped, word, wider) {
+    function reportSelection(tapped, word, wider, tappedRange) {
       const selection = window.getSelection();
       const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
       if (!text || text.length > 80) return;
-      let node = tapped || selection.anchorNode;
+      const range = tappedRange || (tapped ? document.createRange() : selection.getRangeAt(0));
+      if (tapped && !tappedRange) range.selectNodeContents(tapped);
+      let node = tapped || range.startContainer;
       if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
       // A word in companion text is looked up in the companion's language; the context is one edition's text only.
       const companion = Boolean(node && node.closest && node.closest('.almonium-companion, .almonium-companion-paragraph, .almonium-demand'));
-      const paragraph = node && node.closest ? node.closest(companion ? '.almonium-companion, .almonium-companion-paragraph, .almonium-demand' : 'p, h3, blockquote') : null;
+      const paragraph = node && node.closest ? node.closest(companion ? '.almonium-companion, .almonium-companion-paragraph, .almonium-demand' : 'p, h2, h3, li, blockquote') : null;
       let context = text;
-      if (paragraph) {
-        const copy = paragraph.cloneNode(true);
-        copy.querySelectorAll('.almonium-secondary, .almonium-companion, .almonium-demand').forEach(function (part) { part.remove(); });
-        context = copy.textContent.replace(/\\s+/g, ' ').trim().slice(0, 500) || text;
+      let offset;
+      if (paragraph && paragraph.contains(range.startContainer)) {
+        function normalized(copy) {
+          copy.querySelectorAll('.almonium-secondary, .almonium-companion, .almonium-demand').forEach(function (part) { part.remove(); });
+          return copy.textContent.replace(/\\s+/g, ' ').trimStart();
+        }
+        const prefix = document.createRange();
+        prefix.selectNodeContents(paragraph);
+        prefix.setEnd(range.startContainer, range.startOffset);
+        const full = normalized(paragraph.cloneNode(true)).trimEnd();
+        const at = normalized(prefix.cloneContents()).length;
+        let start = Math.max(0, Math.min(at - 200, full.length - 500));
+        if (/[\\uDC00-\\uDFFF]/.test(full[start])) start++;
+        context = full.slice(start, start + 500).replace(/[\\uD800-\\uDBFF]$/, '') || text;
+        offset = at - start + context.slice(at - start).search(/[\\p{L}\\p{M}]/u);
       }
       const mark = node?.closest('[data-sense-id]');
       const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, companion, wider,
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, offset, companion, wider,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
     document.addEventListener('click', function (event) {
@@ -156,7 +169,7 @@ const selectionScript = `
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
         const tapped = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
-        if (tapped) reportSelection(target, tapped.word, tapped.wider);
+        if (tapped) reportSelection(target, tapped.word, tapped.wider, tapped.range);
       }
     });
     document.addEventListener('selectionchange', function () {
@@ -447,13 +460,13 @@ export default function ReaderScreen() {
   // True once the sheet has waited five minutes for an entry that is being written: it stops asking then.
   const [wordWaitOver, setWordWaitOver] = useState(false);
   const wordQueryKey = useMemo(
-    () => ['discover', selection?.entry, selection?.senseId, lookupLanguage, translationLanguage, selection?.context],
+    () => ['discover', selection?.entry, selection?.senseId, lookupLanguage, translationLanguage, selection?.context, selection?.wordStart],
     [selection, lookupLanguage, translationLanguage],
   );
   const selectionQuery = useQuery({
     queryKey: wordQueryKey,
     queryFn: async () => {
-      const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context, true, selection!.senseId);
+      const result = await api.discover(selection!.entry, lookupLanguage, translationLanguage, selection!.context, true, selection!.senseId, false, selection!.wordStart);
       void trackFirst('first_lookup', profile?.id);
       return {...result, senses: passageSenseFirst(result.senses, selection?.senseId)};
     },
@@ -718,7 +731,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
@@ -777,7 +790,8 @@ export default function ReaderScreen() {
               setWordSaved(false);
               setWordSaveError('');
               setSenseIndex(0);
-              setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
+              const context = payload.context || entry;
+              setSelection({ entry, senseId: payload.senseId, context, wordStart: selectedWordStart(context, entry, payload.offset), ...(language ? { language } : {}) });
             };
             // A tap on one part of "z. B.", of "и т. д." or on the n of "n°": the whole abbreviation when the
             // dictionary knows it, the widest it knows, and the word alone when it knows none ("No. Yes." looks the
@@ -1032,7 +1046,7 @@ export default function ReaderScreen() {
                 onPremium={() => { closeWords(); setPaywallContext('word-context'); }}
                 onResolve={async () => {
                   setSenseIndex(0);
-                  await api.requestResolution(lookupLanguage, selection.context, selection.entry);
+                  await api.requestResolution(lookupLanguage, selection.context, selection.entry, selection.wordStart);
                   await queryClient.invalidateQueries({queryKey: ['discover', selection.entry]});
                 }}
               />

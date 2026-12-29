@@ -173,10 +173,10 @@ export const api = {
   requestEntry: (entry: string, language: string) =>
     request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
   contextAllowance: () => request<{premium: boolean; remaining: number}>('/discover/context-allowance'),
-  requestResolution: async (language: string, text: string, entry?: string) => {
+  requestResolution: async (language: string, text: string, entry?: string, wordStart?: number) => {
     const path = `/discover/resolve/${encodeURIComponent(language)}`;
     for (let attempt = 0; attempt < 60; attempt++) {
-      const result = await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text, entry})});
+      const result = await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text, entry, wordStart})});
       if (result.status === 'completed') return result;
       if (result.status !== 'pending') break;
       await new Promise(resolve => setTimeout(resolve, 2000));
@@ -193,10 +193,11 @@ export const api = {
     const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes?v=2`);
     return parseAffixes(data, language);
   },
-  discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false) => {
+  discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false, wordStart?: number) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);
     if (senseId) query.set('senseId', senseId);
+    if (wordStart !== undefined) query.set('wordStart', String(wordStart));
     if (contextResolved) query.set('contextResolved', 'true');
     if (!requestEntry) query.set('requestEntry', 'false');
     const path = `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`;

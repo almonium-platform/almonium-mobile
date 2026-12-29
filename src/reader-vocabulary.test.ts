@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, savedLemmas, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable,
 } from './reader-vocabulary';
 
@@ -85,4 +85,12 @@ it('selects the saved sense and falls back when a key is absent or retired', () 
   expect(passageSenseFirst(senses, 'second')).toEqual([senses[1], senses[0]]);
   expect(passageSenseFirst(senses, 'retired')).toBe(senses);
   expect(passageSenseFirst(senses)).toBe(senses);
+});
+
+it('converts the tapped occurrence from WebView offsets and keeps wider abbreviations anchored', () => {
+  const context = '🙂 Bank und Bank.';
+  expect(selectedWordStart(context, 'Bank', context.lastIndexOf('Bank'))).toBe(11);
+  expect(selectedWordStart(context, 'Bank', 9)).toBeUndefined();
+  expect(selectedWordStart('z. B. oder z. B.', 'z. B.', 14)).toBe(11);
+  expect(selectedWordStart('Bank und Bank', 'Bank', 0)).toBe(0);
 });

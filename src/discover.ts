@@ -564,8 +564,18 @@ export function clipUri(apiBaseUrl: string, clipUrl: string) {
   return /^https?:\/\//.test(clipUrl) ? clipUrl : `${apiBaseUrl}${clipUrl.startsWith('/') ? '' : '/'}${clipUrl}`;
 }
 
+export function sentenceWords(value: string) {
+  let position = 0;
+  let last = 0;
+  return Array.from(value.matchAll(/[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu), match => {
+    position += Array.from(value.slice(last, match.index)).length;
+    last = match.index;
+    return {word: match[0], wordStart: position};
+  });
+}
+
 export function tokenizeSentence(value: string) {
-  return value.match(/[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu) ?? [];
+  return sentenceWords(value).map(token => token.word);
 }
 
 export function normalizedLookupEntry(value: string) {
@@ -582,6 +592,7 @@ export function passageTokens(passage?: ResolvedPassage) {
   return (passage?.sentences ?? []).flatMap(sentence => {
     const points = Array.from(sentence.text);
     return sentence.units.map(unit => ({
+      wordStart: unit.parts.length === 1 ? unit.parts[0][0] : undefined,
       word: unit.parts.length === 1 ? points.slice(...unit.parts[0]).join('') : unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
       label: unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' … '),
     }));

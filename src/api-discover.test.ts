@@ -29,10 +29,10 @@ it('looks a word up anonymously and shapes a response that lacks the lexicon fie
   );
   vi.stubGlobal('fetch', fetchMock);
 
-  const lookup = await api.discover('Haus', 'DE', 'EN', 'Das Haus ist alt.');
+  const lookup = await api.discover('Haus', 'DE', 'EN', 'Das Haus ist alt.', true, undefined, false, 4);
 
   expect(fetchMock).toHaveBeenLastCalledWith(
-    'https://api.example.test/v1/public/discover/lookup/DE/EN?entry=Haus&context=Das+Haus+ist+alt.',
+    'https://api.example.test/v1/public/discover/lookup/DE/EN?entry=Haus&context=Das+Haus+ist+alt.&wordStart=4',
     expect.objectContaining({ headers: { Accept: 'application/json' } }),
   );
   expect(lookup.pronunciations).toEqual([]);
@@ -145,9 +145,9 @@ it('reads shared passages publicly and sends explicit requests with the member t
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({text: 'Turn it down.'});
   const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
   try {
-    await api.requestResolution('EN', 'Turn it down.', 'down');
+    await api.requestResolution('EN', 'Turn it down.', 'down', 8);
     expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/discover/resolve/EN');
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({text: 'Turn it down.', entry: 'down'});
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({text: 'Turn it down.', entry: 'down', wordStart: 8});
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
   } finally {
     member.mockRestore();

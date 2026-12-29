@@ -114,7 +114,7 @@ async function renderSheet(response: {entry: string; language: string; senses: u
 for (const plan of ['Free', 'exhausted', 'Premium']) {
   it('asks for the tapped word in context on ' + plan, async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    const passage = 'I read a book.';
+    const passage = '🙂 I read and read.';
     const sense = {index: 1, headword: 'read', translations: ['read'], definition: 'to follow written words'};
     const senses = plan === 'exhausted' ? [] : plan === 'Free' ? [sense] : [sense, {...sense, index: 2, definition: 'to understand'}];
     const response = {entry: 'read', language: 'EN', senses};
@@ -132,7 +132,7 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
       });
       await settle();
       await settle();
-      const token = screen.root.find(node => String(node.type) === 'Pressable' && visible(node) === 'read');
+      const token = screen.root.findAll(node => String(node.type) === 'Pressable' && visible(node) === 'read')[1];
       await act(async () => token.props.onPress());
       await settle();
       const sheet = () => screen.root.findByProps({testID: 'word-sheet'});
@@ -170,7 +170,7 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
         }
         await request();
       }
-      expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read');
+      expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read', 13);
       expect(visible(sheet())).toContain('Contextual meaning shown first');
       const check = await openMenu();
       await act(async () => check.props.onPress());

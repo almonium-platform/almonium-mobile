@@ -38,6 +38,7 @@ import {
   passageTokens,
   readingSelection,
   senseMeanings,
+  sentenceWords,
   tokenizeSentence,
   wantedLater,
   wantedNext,
@@ -99,7 +100,7 @@ export default function LookupScreen() {
   const resolvingHere = resolve.variables?.passage === passage && resolve.variables.language === language;
   const unresolved = resolution.data?.status === 'unresolved';
   const tokens = unresolved
-    ? tokenizeSentence(passage).map(word => ({word, label: word, context: passage, senseId: undefined}))
+    ? sentenceWords(passage).map(({word, wordStart}) => ({word, wordStart, label: word, context: passage, senseId: undefined}))
     : passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const scroll = useRef<ScrollView>(null);
@@ -180,9 +181,9 @@ export default function LookupScreen() {
 
   const routeVersion = useRef(0);
   const lookupMutation = useMutation({
-    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId }: { entry: string; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
+    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart }: { entry: string; wordStart?: number; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
-      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved);
+      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved, wordStart);
     },
     onSuccess: (result, variables) => {
       if (variables.version !== routeVersion.current) return;
@@ -286,7 +287,7 @@ export default function LookupScreen() {
           const asked = Date.now();
           const after = wantedObservation(awaited.wanted);
           const answer = written
-            ? api.discover(awaited.entry, awaited.language, awaited.translationLanguage, awaited.sourceContext ?? undefined)
+            ? api.discover(awaited.entry, awaited.language, awaited.translationLanguage, wordTarget?.sourceContext ?? awaited.sourceContext ?? undefined, true, wordTarget?.senseId, wordTarget?.resolved, wordTarget?.wordStart)
             : api.discoverWanted(awaited.entry, awaited.language, request.signal, after).then((status) => {
                 const next = wantedObservation(status);
                 if (active) progress.pause = next && next !== after ? 0 : wantedPauseMs(status, Date.now() - asked);
@@ -309,7 +310,7 @@ export default function LookupScreen() {
         clearTimeout(timer);
         request.abort();
       };
-    }, [awaited]),
+    }, [awaited, wordTarget]),
   );
 
   const saveMutation = useMutation({
@@ -404,13 +405,13 @@ export default function LookupScreen() {
     }
   }
 
-  function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false, targetLexemeId?: string) {
+  function openWord(value: string, sourceContext?: string, targetLanguage?: string, senseId?: string, resolved = false, targetLexemeId?: string, wordStart?: number, tokenIndex?: number) {
     routeVersion.current++;
     const entry = normalizedLookupEntry(value);
     if (!entry) return;
     setAffix(null);
     setSearch(entry);
-    lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId });
+    lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId, wordStart, tokenIndex });
   }
 
   return (
@@ -462,11 +463,11 @@ export default function LookupScreen() {
             <Text style={styles.subhead}>{passage}</Text>
             <View style={styles.tokens}>
               {tokens.map((token, index) => {
-                const active = lookup?.entry.toLocaleLowerCase() === token.word.toLocaleLowerCase();
+                const active = wordTarget?.tokenIndex === index && wordTarget.sourceContext === token.context;
                 return (
                   <Pressable
                     key={`${token.word}-${index}`}
-                    onPress={() => openWord(token.word, token.context, language, token.senseId, !unresolved)}
+                    onPress={() => openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index)}
                     style={[styles.token, active && styles.tokenActive]}>
                     <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
                   </Pressable>
@@ -553,7 +554,7 @@ export default function LookupScreen() {
                 premium={!!profile.premium}
                 onPremium={() => setPaywallContext('word-context')}
                 onResolve={async () => {
-                  await api.requestResolution(wordTarget.targetLanguage ?? language, wordTarget.sourceContext!, wordTarget.entry);
+                  await api.requestResolution(wordTarget.targetLanguage ?? language, wordTarget.sourceContext!, wordTarget.entry, wordTarget.wordStart);
                   if (wordTarget.version === routeVersion.current) lookupEntry(wordTarget);
                 }}
               />
