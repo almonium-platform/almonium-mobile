@@ -3,7 +3,7 @@ import {
   IBMPlexSans_500Medium,
   IBMPlexSans_600SemiBold,
 } from '@expo-google-fonts/ibm-plex-sans';
-import { Literata_400Regular, Literata_600SemiBold } from '@expo-google-fonts/literata';
+import { Literata_400Regular, Literata_400Regular_Italic, Literata_600SemiBold } from '@expo-google-fonts/literata';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
@@ -23,7 +23,7 @@ import { CrestProvider } from '@/src/crest-context';
 import { UiLocaleProvider, useUiLocale } from '@/src/i18n-context';
 import { persistOptions, queryClient } from '@/src/query-client';
 import { NoticeProvider } from '@/src/notice-context';
-import { ThemeProvider, useTheme } from '@/src/theme';
+import { ThemeProvider, useTheme, fonts } from '@/src/theme';
 
 void SplashScreen.preventAutoHideAsync();
 if (Platform.OS !== 'web') {
@@ -66,6 +66,7 @@ function ThemedRootLayout() {
     IBMPlexSans_500Medium,
     IBMPlexSans_600SemiBold,
     Literata_400Regular,
+    Literata_400Regular_Italic,
     Literata_600SemiBold,
   });
 
@@ -97,6 +98,8 @@ function ThemedRootLayout() {
                     headerStyle: { backgroundColor: colors.canvas },
                     headerShadowVisible: false,
                     headerTintColor: colors.ink,
+                    headerTitleStyle: { fontFamily: fonts.serif, fontSize: 17 },
+                    headerBackButtonDisplayMode: 'minimal',
                     contentStyle: { backgroundColor: colors.canvas },
                   }}>
                   <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -112,10 +115,10 @@ function ThemedRootLayout() {
                     name="reader/[bookId]"
                     options={{ title: t('Reader'), headerBackTitle: t('Library') }}
                   />
-                  <Stack.Screen name="item/new" options={{ title: t('New learning item') }} />
-                  <Stack.Screen name="item/[itemId]" options={{ title: t('Learning item') }} />
-                  <Stack.Screen name="card/new" options={{ title: t('New learning item') }} />
-                  <Stack.Screen name="card/[cardId]" options={{ title: t('Learning item') }} />
+                  <Stack.Screen name="item/new" options={{ title: t('Add a word') }} />
+                  <Stack.Screen name="item/[itemId]" options={{ title: '' }} />
+                  <Stack.Screen name="card/new" options={{ title: t('Add a word') }} />
+                  <Stack.Screen name="card/[cardId]" options={{ title: '' }} />
                   <Stack.Screen name="review" options={{ headerShown: false }} />
                   <Stack.Screen name="profile/[userId]" options={{ headerShown: false }} />
                   <Stack.Screen name="language/[code]" options={{ headerShown: false }} />

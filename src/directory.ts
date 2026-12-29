@@ -67,3 +67,35 @@ export function nextWork(series: Series, current: string): string | undefined {
   const order = series.order === 'ordered' ? sequence(series).map(v => v.workSlug) : series.works;
   return order[order.indexOf(current) + 1] ?? undefined;
 }
+
+/** "British writer (1859–1930)" as its two parts, so the years can stand on their own. */
+export function lifeOf(description: string): {role: string; years: string} {
+  const years = /\s*\((\d{4})\s*[–-]\s*(\d{4})\)/.exec(description);
+  return years ? {role: description.replace(years[0], '').trim(), years: years[1] + '–' + years[2]} : {role: description, years: ''};
+}
+
+/** The languages a collection can be read in and how many of its works each one has: the fullest shelf first. */
+export function shelfLanguages(books: readonly Book[]): {language: string; count: number}[] {
+  const works = new Map<string, Set<string>>();
+  for (const book of books) works.set(book.language, (works.get(book.language) ?? new Set()).add(book.workSlug));
+  const written = new Set(books.filter(b => b.editionType === 'original').map(b => b.language));
+  return [...works].map(([language, slugs]) => ({language, count: slugs.size}))
+    .sort((a, b) => b.count - a.count || Number(written.has(b.language)) - Number(written.has(a.language)) || a.language.localeCompare(b.language));
+}
+
+/** The shelf a reader starts at: a language they learn, else the one most of the works were written in. */
+export function openingLanguage(books: readonly Book[], asked: readonly (string | null | undefined)[]): string {
+  const wish = asked.find(language => books.some(b => b.language === language));
+  const written = shelfLanguages(books.filter(b => b.editionType === 'original'));
+  return wish ?? (written.length ? written : shelfLanguages(books))[0]?.language ?? '';
+}
+
+/** One work of a collection in the chosen language. `editions` is empty when the work is only in others. */
+export function shelfRow(work: string, books: readonly Book[], language: string): {book: Book; editions: Book[]} | null {
+  const easiest = (a: Book, b: Book) => a.cefrLevel.localeCompare(b.cefrLevel);
+  const originalFirst = (a: Book, b: Book) => Number(b.editionType === 'original') - Number(a.editionType === 'original');
+  const all = books.filter(b => b.workSlug === work);
+  if (!all.length) return null;
+  const editions = all.filter(b => b.language === language).sort((a, b) => easiest(a, b) || originalFirst(b, a));
+  return {book: [...(editions.length ? editions : all)].sort((a, b) => originalFirst(a, b) || easiest(a, b))[0], editions};
+}

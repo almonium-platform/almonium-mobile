@@ -6,7 +6,7 @@ import { Sheet } from '@/components/sheet';
 import { api } from '@/src/api';
 import { countryName, groupUnlocksByYear } from '@/src/catalog';
 import { unlockGroupLabel } from '@/src/public-domain';
-import { createThemedStyles, fonts, serifLineHeight } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 
 /**
  * Where it's free (W7), the phone's form: the same data the web client draws as a map, as a list
@@ -59,12 +59,12 @@ export function UnlockSheet({ catalogWorkId, title, visible, onClose }: {
 
 const useStyles = createThemedStyles((colors) => ({
   head: { gap: 2, paddingHorizontal: 20, paddingBottom: 10 },
-  eyebrow: { color: colors.metadata, fontSize: 12.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
+  eyebrow: { color: colors.metadata, fontSize: 13 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   spinner: { paddingVertical: 24 },
   group: { gap: 3, paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
-  year: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  year: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14 },
   countries: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   home: { color: colors.primary, fontFamily: fonts.sansSemibold },
-  note: { paddingHorizontal: 20, paddingVertical: 12, color: colors.metadata, fontSize: 12.5, lineHeight: 18 },
+  note: { paddingHorizontal: 20, paddingVertical: 12, color: colors.metadata, fontSize: 13, lineHeight: 18 },
 }));

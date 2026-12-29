@@ -20,7 +20,7 @@ import {
   reporterRoles,
   reportThanks,
 } from '@/src/rights-report';
-import { createThemedStyles, fonts, serifLineHeight } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 
 /**
  * "Report a problem with this book's rights": a sheet open to guests and members alike. A guest
@@ -177,10 +177,10 @@ function CountryChip({ label, selected, onPress }: { label: string; selected: bo
 }
 
 const useStyles = createThemedStyles((colors) => ({
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: serifLineHeight(22) },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   copy: { color: colors.muted, fontSize: 14.5, lineHeight: 21 },
   group: { gap: 8 },
-  label: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  label: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14 },
   optional: { color: colors.muted, fontFamily: fonts.sans, fontStyle: 'italic' },
   radio: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   radioSelected: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
@@ -191,9 +191,9 @@ const useStyles = createThemedStyles((colors) => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipSelected: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  chipText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  chipText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13 },
   chipTextSelected: { color: colors.primary },
   pressed: { opacity: 0.7 },
-  error: { color: colors.danger, fontSize: 13.5, lineHeight: 20 },
-  hint: { color: colors.muted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
 }));

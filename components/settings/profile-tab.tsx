@@ -4,13 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AvatarPicker } from '@/components/avatar-picker';
 import { RecordStrip } from '@/components/record-strip';
 import { ActionPill, Row, Section } from '@/components/settings/shared';
 import { Sheet } from '@/components/sheet';
-import { Button, Field } from '@/components/ui';
+import { Button, Field, Toggle } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { useCrest } from '@/src/crest-context';
@@ -18,7 +18,7 @@ import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { useNotice } from '@/src/notice-context';
 import { cadenceLabel, hasRecord, isEmptyRecord, paceFraction } from '@/src/rhythm';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import { rhythmFor, useLearningStats, useRhythm } from '@/src/use-rhythm';
 
 /**
@@ -111,7 +111,7 @@ export function ProfileTab() {
     <View style={styles.tab}>
       <AvatarPicker />
 
-      <Section eyebrow={t('USERNAME')}>
+      <Section eyebrow={t('Username')}>
         {editingName ? (
           <View style={styles.nameEditor}>
             <Field value={username} onChangeText={setUsername} placeholder={t('Username')} autoCapitalize="none" autoFocus maxLength={20} />
@@ -132,7 +132,7 @@ export function ProfileTab() {
         )}
       </Section>
 
-      <Section eyebrow={t('YOUR RECORD')} title={active ? languageName(active.language) : undefined}>
+      <Section eyebrow={t('Your record')} title={active ? languageName(active.language) : undefined}>
         <View style={styles.block}>
           {recorded ? (
             <>
@@ -155,7 +155,7 @@ export function ProfileTab() {
       </Section>
 
       {others.length > 0 && (
-        <Section eyebrow={t('ALSO LEARNING')}>
+        <Section eyebrow={t('Also learning')}>
           {others.map((learner) => {
             const record = rhythmFor(rhythm.data, learner.language);
             const pace = record ? paceFraction(record) : null;
@@ -175,7 +175,7 @@ export function ProfileTab() {
         </Section>
       )}
 
-      <Section eyebrow={t('INTERESTS')}>
+      <Section eyebrow={t('Interests')}>
         <View style={styles.chips}>
           {profile?.interests.map((interest) => (
             <View key={interest.id} style={styles.chip}>
@@ -189,20 +189,17 @@ export function ProfileTab() {
         <Text style={styles.note}>{t('Used to pick which books get suggested.')}</Text>
       </Section>
 
-      <Section eyebrow={t('VISIBILITY')}>
+      <Section eyebrow={t('Visibility')}>
         <Row label={t('Profile is visible')} detail={t('Others can find you and send connection requests.')}>
-          <Switch
+          <Toggle
             disabled={savingHidden}
             value={!hidden}
             onValueChange={(visible) => void toggleHidden(!visible)}
-            trackColor={{ false: colors.line, true: colors.actionTrack }}
-            thumbColor={!hidden ? colors.action : colors.muted}
-            ios_backgroundColor={colors.line}
           />
         </Row>
       </Section>
 
-      <Section eyebrow={t('PLAN')}>
+      <Section eyebrow={t('Plan')}>
         <Row
           label={premium ? (profile?.subscription.founder ? t('Founding member') : t('Premium')) : t('Free')}
           detail={premium ? planDetail(t, activeLimit, requestLimit) : freeDetail(t)}>
@@ -275,5 +272,5 @@ const useStyles = createThemedStyles((colors) => ({
   chipTextSelected: { color: colors.primary },
   addChip: { minHeight: 36, justifyContent: 'center', borderRadius: 999, paddingHorizontal: 13, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
   addChipText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
 }));

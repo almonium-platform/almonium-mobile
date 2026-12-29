@@ -1,10 +1,10 @@
 import MaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 
-import { createThemedStyles, fonts, gradients, radii, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, gradients, radii, shadows, titleLineHeight, useTheme } from '@/src/theme';
 
 export function Title({ children }: PropsWithChildren) {
   const styles = useStyles();
@@ -14,6 +14,28 @@ export function Title({ children }: PropsWithChildren) {
 export function Body({ children, muted = false }: PropsWithChildren<{ muted?: boolean }>) {
   const styles = useStyles();
   return <Text style={[styles.body, muted && styles.muted]}>{children}</Text>;
+}
+
+/** The name of a block, in sentence case and quiet, above its heading or its rows. */
+export function SectionLabel({ children }: PropsWithChildren) {
+  const styles = useStyles();
+  return <Text style={styles.sectionLabel}>{children}</Text>;
+}
+
+/** A switch that is on is raspberry, like every other thing you press. */
+export function Toggle({ value, onValueChange, ...props }: Pick<ComponentProps<typeof Switch>, 'value' | 'onValueChange' | 'disabled' | 'accessibilityLabel'>) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      {...props}
+      value={value}
+      onValueChange={onValueChange}
+      trackColor={{ false: colors.track, true: colors.actionTrack }}
+      thumbColor={value ? colors.action : Platform.OS === 'ios' ? colors.white : colors.metadata}
+      ios_backgroundColor={colors.track}
+      {...(Platform.OS === 'web' ? { activeThumbColor: colors.action } : {})}
+    />
+  );
 }
 
 export function Card({ children }: PropsWithChildren) {
@@ -123,37 +145,37 @@ export function Button({
 const useStyles = createThemedStyles((colors, isDark) => ({
   title: {
     fontFamily: fonts.serif,
-    fontSize: 32,
-    lineHeight: serifLineHeight(32),
+    fontSize: 26,
+    lineHeight: titleLineHeight(26),
     color: colors.ink,
   },
-  body: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 23, color: colors.ink },
+  sectionLabel: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 18 },
+  body: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.ink },
   muted: { color: colors.muted },
   card: {
     borderRadius: radii.card,
-    padding: 20,
-    gap: 16,
+    padding: 16,
+    gap: 12,
     backgroundColor: colors.surface,
     ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card),
   },
   field: {
-    minHeight: 54,
+    minHeight: 48,
     borderRadius: radii.control,
     paddingHorizontal: 18,
     fontSize: 16,
     fontFamily: fonts.sans,
     color: colors.ink,
-    borderWidth: isDark ? 1 : 0,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: isDark ? colors.nested : colors.white,
-    ...(isDark ? {} : shadows.field),
   },
   // A pill is a one-line shape; a field tall enough for several lines takes the panel's corners.
   fieldTall: {
     borderRadius: radii.panel,
   },
   button: {
-    minHeight: 54,
+    minHeight: 46,
     borderRadius: radii.control,
     overflow: 'hidden',
     alignItems: 'center',
@@ -161,7 +183,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   },
   gradientSizer: { opacity: 0 },
   buttonFill: {
-    minHeight: 54,
+    minHeight: 46,
     width: '100%',
     paddingHorizontal: 24,
     alignItems: 'center',
@@ -173,7 +195,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: colors.ink,
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
   },
   // The only filled red in the product: the commit button of an irreversible loss.
   buttonDestructive: { paddingHorizontal: 24, backgroundColor: colors.dangerFill },
@@ -181,11 +203,11 @@ const useStyles = createThemedStyles((colors, isDark) => ({
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: colors.danger,
-    backgroundColor: colors.surface,
+    backgroundColor: 'transparent',
   },
   // The safe way out under one primary action: ink, no fill, no border. Never the only button.
-  buttonPlain: { minHeight: 46, paddingHorizontal: 20, backgroundColor: 'transparent' },
-  buttonText: { color: colors.onPrimary, fontFamily: fonts.sansSemibold, fontSize: 16 },
+  buttonPlain: { minHeight: 44, paddingHorizontal: 20, backgroundColor: 'transparent' },
+  buttonText: { color: colors.onPrimary, fontFamily: fonts.sansSemibold, fontSize: 15 },
   buttonTextSecondary: { color: colors.ink },
   buttonTextPlain: { color: colors.ink, fontSize: 15 },
   buttonTextDanger: { color: colors.danger },

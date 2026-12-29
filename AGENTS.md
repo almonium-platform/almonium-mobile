@@ -64,11 +64,19 @@ the host toolchain is available.
   and switches that are on are raspberry (`action`); links, labels, levels, progress and chosen
   states are plum (`primary`). The plum-to-raspberry gradient is premium-only.
   Green is only a semantic success state, never a general accent.
-- Pair serif display/entity titles with sans-serif controls and body copy.
-  Prefer medium/semibold weights over heavy black UI typography.
-- Use very round geometry: pill buttons and inputs, 20px content panels, and
-  roughly 24-35px raised cards. A raised surface uses shadow without a border;
-  a flat interactive surface may use a 1px warm-grey or semantic border.
+- The website is the reference for how a page is built; `../almonium-fe/docs/DESIGN_SYNC.md` lists the rules
+  both clients follow. A screen that shows the same thing on both says it in the same words.
+- Pair serif titles (Literata) with IBM Plex Sans for controls and body copy. `createThemedStyles` gives a
+  text style without a face the sans one, so no text falls back to the phone's own font. Titles take
+  `titleLineHeight`, running text `serifLineHeight`. A page title is 26px, a block heading 20px.
+- A block is named in sentence case with `SectionLabel`, never in capitals. A page has one title: a native
+  header title and a heading in the page are not both shown.
+- Corners: 16px on cards, 24px on top of a sheet, full pills for buttons, fields and chips, and 4px on book
+  covers only. Buttons are 46px tall, one filled raspberry button to a screen.
+- A card is for one object to act on. Lists stand on the page ground with a hairline between the rows and at
+  most one quiet action each. A sentence explaining how to use a control belongs in its accessibility hint.
+- Books are shown by their cover: two a row in a library, beside the text in a list. Filters sit behind one
+  button in a sheet. The kept word is not asked what it is being learned for.
 - Use colour to communicate data or state, not as decoration. Pink is danger,
   green is success, and the plum-to-raspberry gradient is premium. Keep
   ordinary screens to one cream ground, one white surface tier, and one solid

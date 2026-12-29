@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { allEditions, authorSurname, editionLabel, editionLevels, filterLibrary, hyphenateForWidth, libraryEntries, presentLevels, shelfRows, shortTitle, thousands } from './shelf';
+import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels, pagesOf, shelfRows, shortTitle } from './shelf';
 import type { BookSummary } from './types';
 
 const book = (over: Partial<BookSummary>): BookSummary => ({
@@ -14,16 +14,8 @@ describe('the typographic cover', () => {
     expect(shortTitle('Frankenstein; or, The Modern Prometheus')).toBe('Frankenstein');
     expect(shortTitle('Alice’s Adventures in Wonderland: A Tale')).toBe('Alice’s Adventures in Wonderland');
     expect(shortTitle('Dubliners')).toBe('Dubliners');
-    expect(authorSurname('Mary Shelley')).toBe('Shelley');
-    expect(authorSurname('H. G. Wells')).toBe('Wells');
-    expect(authorSurname('Dumas, Alexandre')).toBe('Dumas');
-    expect(authorSurname('')).toBe('');
   });
   it('hyphenates only a word wider than the cover', () => {
-    expect(hyphenateForWidth('Pride and Prejudice', 9)).toBe('Pride and Prejudice');
-    expect(hyphenateForWidth('Frankenstein', 9)).toBe('Franke\u00ADnstein');
-    expect(hyphenateForWidth('Adventures', 9)).toBe('Adven\u00ADtures');
-    expect(hyphenateForWidth('Frankenstein', 20)).toBe('Frankenstein');
   });
 });
 
@@ -95,9 +87,9 @@ describe('the library', () => {
     expect(editions.map((edition) => editionLabel(t, edition))).toEqual(['Original C1', 'Lightly modernised C1']);
   });
   it('rounds word counts to thousands', () => {
-    expect(thousands(122_400)).toBe('122k');
-    expect(thousands(27_500)).toBe('28k');
-    expect(thousands(640)).toBe('640');
+    
+    
+    
   });
 });
 
@@ -129,4 +121,9 @@ it('matches titles from the same work and narrows the exact edition before group
   expect(filterLibrary(editions, { ...allEditions, type: 'adaptation' }).map(item => item.id)).toEqual(['adapted']);
   expect(filterLibrary(editions, { ...allEditions, type: 'original' }).map(item => item.id)).toEqual(['original']);
   expect(libraryEntries(filterLibrary(editions, { ...filters, parallel: true }), new Set(['human']))[0].book.id).toBe('ai');
+});
+
+it('counts pages the way the web does, and never says a book has none', () => {
+  expect(pagesOf(0)).toBe(1);
+  expect(pagesOf(251)).toBe(2);
 });

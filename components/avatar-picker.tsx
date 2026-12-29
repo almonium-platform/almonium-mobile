@@ -8,20 +8,16 @@ import { useAuth } from '@/src/auth-context';
 import { animalFromUrl, animalLabels, animals, avatarUrlFor } from '@/src/avatars';
 import { config } from '@/src/config';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles } from '@/src/theme';
+import { createThemedStyles, fonts } from '@/src/theme';
 
 /**
- * The one picker. Settings and the onboarding profile step draw the same grid, because the
- * picker is the one place where the avatar is the subject rather than incidental: the engraving
- * above, the schematic ghost under it, one tap selects both, and no preview circle, since the
- * engraving is the preview. Six choices sit in a 3×2 grid, so no drawing is ever orphaned on a
- * row of its own. Selection is a ring on the disc and on its glyph separately (F11), never one
- * capsule around the pair; there is no caption and no check mark.
+ * The one picker, shared by Settings and onboarding: six choices in one row, one tap selects. Selection is a
+ * ring on the disc; there is no caption and no check mark.
  *
  * The ring moves on tap, not on the server's answer: choosing a drawing is cheap and reversible,
  * so the request runs behind the choice and only a failure puts the old ring back.
  */
-export function AvatarPicker({ tileSize = 64 }: { tileSize?: number }) {
+export function AvatarPicker({ tileSize = 44 }: { tileSize?: number }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const { profile, patchProfile, refreshProfile } = useAuth();
@@ -52,7 +48,7 @@ export function AvatarPicker({ tileSize = 64 }: { tileSize?: number }) {
 
   return (
     <View style={styles.picker}>
-      <Text style={styles.eyebrow}>{t('HOW YOU APPEAR')}</Text>
+      <Text style={styles.eyebrow}>{t('How you appear')}</Text>
       <View accessibilityRole="radiogroup" style={styles.grid}>
         {choices.map((choice) => {
           const selected = choice.url ? current === animalFromUrl(choice.url) : !current && !profile?.avatarUrl;
@@ -66,28 +62,23 @@ export function AvatarPicker({ tileSize = 64 }: { tileSize?: number }) {
               disabled={selected}
               onPress={() => void choose(choice.url)}
               style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-              {/* Both marks keep their ringed footprint, so the grid does not shift when the ring moves. */}
+              {/* The mark keeps its ringed footprint, so the row does not shift when the ring moves. */}
               <View style={[styles.slot, { width: tileSize + 10, height: tileSize + 10 }]}>
                 <AvatarMark avatarUrl={choice.url} username={profile?.username} premium={profile?.premium} size={tileSize} ring={ring} ringGap={3} ringOffset="transparent" />
-              </View>
-              <View style={[styles.slot, { width: 32, height: 32 }]}>
-                <AvatarMark avatarUrl={choice.url} username={profile?.username} premium={profile?.premium} size={24} ring={ring} ringGap={2} ringOffset="transparent" />
               </View>
             </Pressable>
           );
         })}
       </View>
-      <Text style={styles.helper}>{t('Your letter, or one of five drawings. The small one is how you appear in chats.')}</Text>
     </View>
   );
 }
 
 const useStyles = createThemedStyles((colors) => ({
   picker: { gap: 14 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
-  tile: { width: '33.333%', alignItems: 'center', gap: 6 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  grid: { flexDirection: 'row', justifyContent: 'space-between' },
+  tile: { alignItems: 'center' },
   slot: { alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.72 },
-  helper: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 }));

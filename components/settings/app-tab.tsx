@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { ActionPill, Row, Section, Segmented } from '@/components/settings/shared';
 import { api } from '@/src/api';
@@ -25,7 +25,8 @@ import {
   type ReaderSettings,
 } from '@/src/reader-settings';
 import { configureDailyReminder, getReminderSettings, reminderTimeLabel } from '@/src/reminders';
-import { createThemedStyles, useTheme, type AppearancePreference, type MotionPreference } from '@/src/theme';
+import { Toggle } from '@/components/ui';
+import { createThemedStyles, fonts, useTheme, type AppearancePreference, type MotionPreference } from '@/src/theme';
 
 const reminderHours = [8, 12, 18, 20, 21];
 
@@ -185,14 +186,10 @@ export function AppTab() {
     { value: UI_LOCALE_AUTO, label: t('Automatic · {language}', { language: uiLocale.detected.nativeName }) },
     ...uiLocale.options.map((locale) => ({ value: locale.code as UiLocalePreference, label: locale.nativeName })),
   ];
-  const switchColors = {
-    trackColor: { false: colors.line, true: colors.actionTrack },
-    ios_backgroundColor: colors.line,
-  };
 
   return (
     <View style={styles.tab}>
-      <Section eyebrow={t('APPEARANCE')}>
+      <Section eyebrow={t('Appearance')}>
         <Row label={t('Theme')}>
           <Segmented<AppearancePreference>
             value={appearance}
@@ -221,14 +218,12 @@ export function AppTab() {
         </View>
       </Section>
 
-      <Section eyebrow={t('NOTIFICATIONS')}>
+      <Section eyebrow={t('Notifications')}>
         <Row label={t('Daily review nudge')} detail={t('One notification, at a time you pick. Nothing to lose by missing it.')}>
-          <Switch
+          <Toggle
             disabled={savingReminder || Platform.OS === 'web'}
             value={reminderEnabled}
             onValueChange={(enabled) => void saveReminder(enabled)}
-            thumbColor={reminderEnabled ? colors.action : colors.muted}
-            {...switchColors}
           />
         </Row>
         {reminderEnabled && (
@@ -248,18 +243,16 @@ export function AppTab() {
         )}
         {!!reminderError && <Text accessibilityRole="alert" style={styles.error}>{reminderError}</Text>}
         <Row label={t('Connection requests')} detail={t('Email when someone asks to connect, and when they accept.')}>
-          <Switch
+          <Toggle
             disabled={savingSocial}
             value={socialEmails}
             onValueChange={(value) => void saveSocialEmails(value)}
-            thumbColor={socialEmails ? colors.action : colors.muted}
-            {...switchColors}
           />
         </Row>
         <Row label={t('Account and billing email')} detail={t('Always sent.')} />
       </Section>
 
-      <Section eyebrow={t('READER DEFAULTS')}>
+      <Section eyebrow={t('Reader defaults')}>
         <Row label={t('Page')}>
           <Segmented<ReaderSettings['theme']>
             value={reader.theme}
@@ -269,7 +262,7 @@ export function AppTab() {
         </Row>
         <Text style={styles.note}>{t('Size lives in the reader, where you can see the effect.')}</Text>
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>{t('TYPE')}</Text>
+          <Text style={styles.groupLabel}>{t('Type')}</Text>
           {readerFaces.map((face) => {
             const selected = reader.face === face.value;
             return (
@@ -284,7 +277,7 @@ export function AppTab() {
           })}
         </View>
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>{t('TRANSLATION')}</Text>
+          <Text style={styles.groupLabel}>{t('Translation')}</Text>
           {parallelModes.map((mode) => {
             const selected = reader.parallel === mode.value;
             return (
@@ -300,7 +293,7 @@ export function AppTab() {
         </View>
       </Section>
 
-      <Section eyebrow={t('DATA & STORAGE')}>
+      <Section eyebrow={t('Data & storage')}>
         <Row label={t('Export my words')} detail={t('CSV, every language.')}>
           <ActionPill label={t('Export')} busy={exporting} onPress={() => void exportWords()} />
         </Row>
@@ -320,7 +313,7 @@ export function AppTab() {
         ))}
       </Section>
 
-      <Section eyebrow={t('LEGAL')}>
+      <Section eyebrow={t('Legal')}>
         <Row label={t('Privacy policy')} onPress={() => void Linking.openURL(`${config.webBaseUrl}/privacy-policy`)}>
           <Ionicons name="open-outline" size={18} color={colors.muted} />
         </Row>
@@ -335,7 +328,7 @@ export function AppTab() {
         </Row>
       </Section>
 
-      <Section eyebrow={t('ABOUT')}>
+      <Section eyebrow={t('About')}>
         <Row label={t('Almonium {version}', { version: stamp.headline })} detail={stamp.detail} note={stamp.note} onPress={() => void copyStamp()}>
           <Ionicons name="copy-outline" size={18} color={colors.muted} />
         </Row>
@@ -354,7 +347,7 @@ const useStyles = createThemedStyles((colors) => ({
   timeText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   timeTextActive: { color: colors.primary },
   group: { gap: 4, paddingVertical: 6 },
-  groupLabel: { color: colors.metadata, fontSize: 10.5, fontWeight: '600', letterSpacing: 1.3, paddingBottom: 4 },
+  groupLabel: { color: colors.metadata, fontFamily: fonts.sansMedium, fontSize: 13, paddingBottom: 4 },
   option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   optionSelected: { backgroundColor: colors.accentSoft },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.border },

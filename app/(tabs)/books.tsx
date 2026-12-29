@@ -8,23 +8,21 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
-import { LibraryLink } from '@/components/book-connections';
 import { BookCover } from '@/components/book-cover';
+import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
-import { bookHook } from '@/src/book-pitch';
 import { useNotice } from '@/src/notice-context';
 import { downloadedBooks } from '@/src/offline-books';
-import { editionLabel, libraryEntries, shelfRows, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { libraryEntries, pagesOf, shelfRows, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 const shelfLanguageKey = 'almonium:shelf-language';
 
 /**
- * The Read tab (design 4a): the shelf opens on the book. What you have started, each book once,
- * in one white card of hairline rows; under it the library's entrance, a rail of covers and the
- * count that opens the library screen. Search and filters live there, not here.
+ * The Read tab: the books you have started, each once, then the first of the library as the covers it is made of.
+ * Search, filters, authors and the Wanted queue live on the library's own pages.
  */
 export default function BooksScreen() {
   const { t } = useTranslation();
@@ -75,8 +73,8 @@ export default function BooksScreen() {
     const shelfIds = new Set(rows.map((row) => row.book.id));
     return libraryEntries([...query.data.available, ...query.data.favorites, ...query.data.continueReading], shelfIds);
   }, [query.data, rows]);
-  const rail = useMemo(() => library.filter((entry) => !entry.onShelf).slice(0, 12), [library]);
-  const fluent = profile?.fluentLangs[0] ?? '';
+  const rail = useMemo(() => library.filter((entry) => !entry.onShelf).slice(0, 8), [library]);
+  const { tile } = useTileGrid();
 
   async function resetProgress(row: ShelfRow) {
     if (!row.progress) return;
@@ -139,71 +137,53 @@ export default function BooksScreen() {
     );
   }
 
-  const count = rows.length;
   return (
     <View style={styles.screen}>
       <AppHeader language={language} onLanguageChange={activeLanguages.length > 1 ? chooseLanguage : undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={query.refetch} tintColor={colors.primary} />}>
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>{t('YOUR SHELF')}</Text>
-          <Text style={styles.title}>
-            {count
-              ? t('{count, plural, =1 {One book open} =2 {Two books open} =3 {Three books open} other {# books open}}', { count })
-              : t('Nothing open yet')}
-          </Text>
-          {offline && <Text style={styles.subhead}>{t('No connection. Downloaded books open as usual.')}</Text>}
-        </View>
+        {offline && <Text style={styles.subhead}>{t('No connection. Downloaded books open as usual.')}</Text>}
 
-        {count ? (
-          <View style={styles.card}>
-            {rows.map((row, index) => {
-              const dim = offline && !row.offline;
-              const { place, chapterCount } = row.book;
-              const hook = bookHook(row.book);
-              const target = row.book.hasParallelTranslation && fluent ? `${row.book.language} → ${fluent}` : row.book.language;
-              const line = [
-                target,
-                t('{level} edition', { level: row.book.cefrLevel }),
-                dim ? t('needs connection') : row.offline ? t('offline') : row.book.hasParallelTranslation ? null : t('no translation'),
-              ].filter(Boolean).join(' · ');
-              return (
-                <Pressable
-                  key={row.book.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: dim }}
-                  onPress={() => openRow(row)}
-                  onLongPress={() => resetProgress(row)}
-                  style={({ pressed }) => [styles.row, index > 0 && styles.rowRule, dim && styles.rowDim, pressed && !dim && styles.pressed]}>
-                  <BookCover title={row.book.title} author={row.book.author} workSlug={row.book.workSlug} coverUrl={row.book.coverUrl} width={52} height={76} rule />
-                  <View style={styles.rowCopy}>
-                    <Text style={styles.rowTitle} numberOfLines={2}>{shortTitle(row.book.title)}</Text>
-                    {!!hook && <Text style={styles.rowHook} numberOfLines={1}>{hook}</Text>}
-                    <Text style={styles.rowMeta} numberOfLines={2}>{line}</Text>
-                    <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
-                    <Text style={styles.rowPlace} numberOfLines={1}>
-                      {place && chapterCount
-                        ? t('{percentage}% · section {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
-                        : t('{percentage}%', { percentage: row.progress })}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={styles.card}>
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyRowTitle}>{t('Choose your next page')}</Text>
-              <Text style={styles.emptyRowText}>{t('A book you open sits here, with your place kept.')}</Text>
-            </View>
-          </View>
-        )}
+        {/* Several books read at once are a list, so they lie on the page with hairlines (one book is Home's card). */}
+        <View>
+          <Text style={styles.title}>{t('Your shelf')}</Text>
+          {rows.map((row, index) => {
+            const dim = offline && !row.offline;
+            const { place, chapterCount } = row.book;
+            const line = [
+              row.book.author,
+              row.book.cefrLevel,
+              dim ? t('needs connection') : row.offline ? t('offline') : null,
+            ].filter(Boolean).join(' · ');
+            return (
+              <Pressable
+                key={row.book.id}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: dim }}
+                onPress={() => openRow(row)}
+                onLongPress={() => resetProgress(row)}
+                style={({ pressed }) => [styles.row, index > 0 && styles.rowRule, dim && styles.rowDim, pressed && !dim && styles.pressed]}>
+                <BookCover title={row.book.title} author={row.book.author} workSlug={row.book.workSlug} coverUrl={row.book.coverUrl} width={56} height={84} />
+                <View style={styles.rowCopy}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>{shortTitle(row.book.title)}</Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>{line}</Text>
+                  <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    {place && chapterCount
+                      ? t('{percentage}% · section {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
+                      : t('{percentage}%', { percentage: row.progress })}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+          {!rows.length && <Text style={styles.emptyRowText}>{t('A book you open sits here, with your place kept.')}</Text>}
+        </View>
 
         <View style={styles.library}>
           <View style={styles.libraryHead}>
-            <Text style={styles.eyebrow}>{t('LIBRARY')}</Text>
+            <Text style={styles.title}>{t('Library')}</Text>
             {offline || !library.length ? (
               <Text style={styles.libraryNote}>{offline ? t('Back when you reconnect') : ''}</Text>
             ) : (
@@ -216,28 +196,16 @@ export default function BooksScreen() {
               </Pressable>
             )}
           </View>
-          {!offline && <LibraryLink label={t('Browse authors')} onPress={() => router.push('/authors')} />}
           {!offline && rail.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+            <View style={styles.tiles}>
               {rail.map((entry) => (
-                <Pressable
-                  key={entry.workSlug}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('{title} by {author}', { title: entry.title, author: entry.author })}
-                  onPress={() => openEntry(entry)}
-                  style={({ pressed }) => pressed && styles.pressed}>
-                  <BookCover
-                    title={entry.title}
-                    author={entry.author}
-                    workSlug={entry.workSlug}
-                    coverUrl={entry.book.coverUrl}
-                    width={96}
-                    height={142}
-                    foot={entry.editions.length > 1 ? entry.editions.map((edition) => editionLabel(t, edition)).join(' · ') : undefined}
-                  />
-                </Pressable>
+                <BookTile key={entry.workSlug} width={tile} title={entry.title} author={entry.author} workSlug={entry.workSlug} coverUrl={entry.book.coverUrl}
+                  levels={entry.levels} hook={entry.hook} note={t('{count} pages', { count: pagesOf(entry.wordCount) })} onPress={() => openEntry(entry)} />
               ))}
-            </ScrollView>
+            </View>
+          )}
+          {!offline && library.length > rail.length && (
+            <Button variant="secondary" onPress={() => router.push({ pathname: '/library', params: { language } })}>{t('Search the whole library')}</Button>
           )}
         </View>
       </ScrollView>
@@ -248,32 +216,24 @@ export default function BooksScreen() {
 const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas },
-  content: { paddingTop: 18, paddingBottom: 32, gap: 16 },
-  heading: { gap: 5, paddingHorizontal: 16 },
-  eyebrow: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 1.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 28, lineHeight: serifLineHeight(28) },
-  subhead: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
-  card: { marginHorizontal: 16, paddingHorizontal: 18, paddingVertical: 6, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  content: { padding: 16, paddingTop: 20, paddingBottom: 32, gap: 30 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
+  subhead: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   rowDim: { opacity: 0.45 },
   pressed: { opacity: 0.7 },
   rowCopy: { flex: 1, gap: 4 },
-  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
-  // The line that sells the book, when it has one: a single line, so a row with its place and bar stays short.
-  rowHook: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 13, lineHeight: serifLineHeight(13) },
-  rowMeta: { color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
-  track: { height: 4, marginTop: 2, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' },
-  bar: { height: 4, backgroundColor: colors.primary },
-  rowPlace: { color: colors.muted, fontSize: 11.5 },
-  emptyRow: { gap: 6, paddingVertical: 16 },
-  emptyRowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
-  emptyRowText: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
-  library: { gap: 10 },
-  libraryHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16 },
-  libraryLink: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
-  libraryNote: { color: colors.muted, fontSize: 12.5 },
-  rail: { flexDirection: 'row', gap: 12, paddingHorizontal: 16 },
+  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: titleLineHeight(17) },
+  rowMeta: { color: colors.muted, fontSize: 12 },
+  track: { height: 3, marginTop: 4, marginBottom: 2, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' },
+  bar: { height: 3, backgroundColor: colors.primary },
+  emptyRowText: { color: colors.muted, fontSize: 14, lineHeight: 21, paddingTop: 6 },
+  library: { gap: 16 },
+  libraryHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
+  libraryLink: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
+  libraryNote: { color: colors.muted, fontSize: 13 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: tileGap, rowGap: 26 },
   empty: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.canvas },
   emptyTitle: { color: colors.ink, fontWeight: '600', fontSize: 20 },
   emptyText: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center' },

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BookCover } from '@/components/book-cover';
+import { LibraryTabs } from '@/components/library-tabs';
 import { Button } from '@/components/ui';
 import { WantButton } from '@/components/want-button';
 import { api } from '@/src/api';
@@ -14,7 +15,7 @@ import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
 import { freeInDaysLabel, freeOnLabel, publicDomainDayYear } from '@/src/public-domain';
 import { UnlockSheet } from '@/components/unlock-sheet';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import { type ArrivedRow, type WantedRow, readersLabel, stageLabel, stageStates, wantedRowMeta } from '@/src/wanted';
 
 /**
@@ -60,9 +61,9 @@ export default function WantedScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: '', headerBackTitle: t('Library'), headerShadowVisible: false }} />
+      <Stack.Screen options={{ title: t('Library'), headerShadowVisible: false }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>{t('Wanted')}</Text>
+        <View style={styles.tabs}><LibraryTabs current="wanted" language={language} /></View>
         <View accessibilityRole="radiogroup" style={styles.toggle}>
           <Segment label={t('Everyone’s')} selected={!mine} onPress={() => setMine(false)} />
           <Segment label={t('Yours · {count}', { count: data?.mineCount ?? 0 })} selected={mine} onPress={() => setMine(true)} />
@@ -81,7 +82,7 @@ export default function WantedScreen() {
             {empty ? (
               <Text style={styles.emptyNote}>{t('Nothing yet. Search for a book you’d like to read.')}</Text>
             ) : data.queue.length > 0 && (
-              <View style={styles.card}>
+              <View style={styles.list}>
                 {data.queue.map((row, index) => <QueueRow key={`${row.catalogWorkId}-${row.language}`} row={row} first={index === 0} />)}
               </View>
             )}
@@ -92,7 +93,7 @@ export default function WantedScreen() {
                   <Text accessibilityRole="header" style={styles.kicker}>{t('Recently arrived')}</Text>
                   <View style={styles.rule} />
                 </View>
-                <View style={styles.card}>
+                <View style={styles.list}>
                   {data.recentlyArrived.map((row, index) => (
                     <View key={`${row.catalogWorkId}-${row.language}`} style={[styles.row, index > 0 && styles.rowRule]}>
                       <BookCover title={row.title} author={row.author ?? ''} workSlug={row.editionSlug} coverUrl={row.coverUrl} width={36} height={52} />
@@ -244,17 +245,18 @@ function QueueRow({ row, first }: { row: WantedRow; first: boolean }) {
 const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { paddingTop: 8, paddingBottom: 40, gap: 14 },
-  title: { paddingHorizontal: 16, color: colors.ink, fontFamily: fonts.serif, fontSize: 28, lineHeight: serifLineHeight(28) },
+  tabs: { paddingHorizontal: 16 },
   toggle: { flexDirection: 'row', gap: 7, paddingHorizontal: 16 },
   segment: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   segmentActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  segmentText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  segmentText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13 },
   segmentTextActive: { color: colors.primary },
   pressed: { opacity: 0.7 },
-  card: { marginHorizontal: 16, paddingHorizontal: 18, paddingVertical: 4, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  list: { marginHorizontal: 16 },
+  card: { marginHorizontal: 16, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   prepared: { paddingVertical: 16, gap: 4 },
-  label: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase' },
-  preparedTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: serifLineHeight(18) },
+  label: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  preparedTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: titleLineHeight(18) },
   stages: { flexDirection: 'row', gap: 6, marginTop: 8 },
   stage: { flex: 1, gap: 5 },
   stageBar: { height: 5, borderRadius: 999 },
@@ -263,23 +265,23 @@ const useStyles = createThemedStyles((colors) => ({
   stageRest: { backgroundColor: colors.border },
   stageLabel: { color: colors.metadata, fontSize: 11, lineHeight: 14 },
   stageLabelDone: { color: colors.muted },
-  mine: { marginTop: 2, color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 12.5 },
+  mine: { marginTop: 2, color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 13 },
   row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   rank: { width: 24, color: colors.muted, fontFamily: fonts.sans, fontSize: 13, textAlign: 'right' },
   rowCopy: { flex: 1, gap: 3 },
-  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
-  rowMeta: { color: colors.metadata, fontSize: 12.5 },
-  readers: { color: colors.muted, fontSize: 12.5 },
-  link: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5, paddingTop: 2 },
+  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
+  rowMeta: { color: colors.metadata, fontSize: 13 },
+  readers: { color: colors.muted, fontSize: 13 },
+  link: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13, paddingTop: 2 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6 },
   kicker: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
   dayHeading: { gap: 2, paddingHorizontal: 16, paddingTop: 10 },
-  dayTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
-  dayCountdown: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  dayTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
+  dayCountdown: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 14 },
   read: { minHeight: 36, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.action, backgroundColor: colors.surface },
-  readText: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  readText: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 13 },
   loading: { paddingVertical: 40 },
   empty: { gap: 8, paddingVertical: 32, paddingHorizontal: 24 },
   status: { color: colors.ink, fontSize: 16, fontWeight: '600', textAlign: 'center' },

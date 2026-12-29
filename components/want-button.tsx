@@ -65,6 +65,6 @@ const useStyles = createThemedStyles((colors) => ({
   button: { minHeight: 36, minWidth: 96, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: colors.action, backgroundColor: colors.surface },
   wanted: { backgroundColor: colors.action },
   wantedText: { color: colors.onPrimary },
-  text: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  text: { color: colors.action, fontFamily: fonts.sansSemibold, fontSize: 13 },
   pressed: { opacity: 0.7 },
 }));

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { BookCover } from '@/components/book-cover';
 import { api } from '@/src/api';
 import { nextWork, preferred, sequence } from '@/src/directory';
-import { createThemedStyles, fonts } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 import type { BookSummary } from '@/src/types';
 
 export function useDirectory() {
@@ -57,12 +58,19 @@ export function Connections({ id, onContinue }: { id: string; onContinue?: () =>
     {next.map(b => <LibraryLink key={b.id} label={t('Continue the series · {title} ({language})', { title: b.title, language: b.language })}
       onPress={() => { onContinue?.(); openEdition(b); }} />)}
     {more.map(a => <View key={a.slug}>
-      <Text style={styles.heading}>{t('More by {name}', { name: a.name })}</Text>
-      {a.works.filter(w => w !== work && !next.some(b => b.workSlug === w)).slice(0, 3).map(w => {
-        const b = resolve(w);
-        return b && <LibraryLink key={w} label={b.title + ' · ' + b.language} onPress={() => openEdition(b)} />;
-      })}
-      <LibraryLink label={t('All works')} onPress={() => router.push({ pathname: '/collection', params: { author: a.slug } })} />
+      <View style={styles.headingRow}>
+        <Text style={styles.heading}>{t('More by {name}', { name: a.name })}</Text>
+        <LibraryLink label={t('All works')} onPress={() => router.push({ pathname: '/collection', params: { author: a.slug } })} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.covers}>
+        {a.works.filter(w => w !== work && !next.some(b => b.workSlug === w)).slice(0, 8).map(w => {
+          const b = resolve(w);
+          return b && <Pressable key={w} accessibilityRole="link" accessibilityLabel={b.title} onPress={() => openEdition(b)} style={({ pressed }) => [styles.cover, pressed && styles.pressed]}>
+            <BookCover title={b.title} author={b.author} workSlug={b.workSlug} coverUrl={b.coverUrl} width={92} height={138} />
+            <Text style={styles.caption} numberOfLines={2}>{b.title}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
     </View>)}
   </View>;
 }
@@ -72,5 +80,10 @@ const useStyles = createThemedStyles(colors => ({
   pressed: { opacity: 0.65 },
   text: { color: colors.muted },
   label: { fontFamily: fonts.sansSemibold, color: colors.primary, fontSize: 15 },
-  heading: { fontFamily: fonts.serif, color: colors.ink, fontSize: 19 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heading: { flex: 1, fontFamily: fonts.serif, color: colors.ink, fontSize: 20, lineHeight: titleLineHeight(20) },
+  strip: { marginHorizontal: -16 },
+  covers: { gap: 14, paddingHorizontal: 16, paddingTop: 6 },
+  cover: { width: 92, gap: 7 },
+  caption: { color: colors.ink, fontSize: 13, lineHeight: 18 },
 }));

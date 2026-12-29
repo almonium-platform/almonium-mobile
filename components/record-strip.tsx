@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { hasRecord, paceFraction, type LanguageRhythm } from '@/src/rhythm';
-import { createThemedStyles, fonts, serifLineHeight } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 import type { LearningStats } from '@/src/types';
 
 /**
@@ -51,7 +51,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 const useStyles = createThemedStyles((colors) => ({
   strip: { flexDirection: 'row', gap: 12 },
   stat: { flex: 1, gap: 2 },
-  value: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  value: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   label: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 21 },
 }));

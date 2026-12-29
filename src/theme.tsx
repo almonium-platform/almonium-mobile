@@ -23,7 +23,7 @@ import {
 export const colors = {
   ink: '#2C2530',
   muted: '#5F5560',
-  metadata: '#A99AA8',
+  metadata: '#766A75',
   canvas: '#F9F6F5',
   surface: '#FFFFFF',
   nested: '#F9F6F5',
@@ -59,11 +59,11 @@ export const colors = {
   // #FA4666 is an error ink: it only reaches 3.4:1 as a fill, so destructive fills take the darkened step.
   dangerFill: '#C4213C',
   dangerSoft: '#FFE3E9',
-  success: '#16BA7F',
-  successSoft: '#E7F8F2',
+  success: '#2F7468',
+  successSoft: '#E4F0EC',
   // The step after the done ones in a row of progress bars (a book being prepared): the same green,
   // lighter, so "next" reads as the success state still to come rather than a new accent.
-  successMuted: '#A6E3CB',
+  successMuted: '#A9CBC2',
   // A state the reader cannot change, said without alarm: a book still under copyright. Amber,
   // matching the web client's chip; never a decoration or an action colour.
   caution: '#8A5A2A',
@@ -238,11 +238,35 @@ export function useTheme() {
   return value;
 }
 
+/**
+ * Every text style gets a face of ours. A style that says a size or a weight and no family used to fall
+ * back to the phone's own font, so half the app was set in Roboto or San Francisco. A weight picks the cut
+ * and is then dropped: Android would thicken a face that is already semibold.
+ */
+export function setType(styles: object) {
+  for (const style of Object.values(styles) as TextStyle[]) {
+    if (style.fontSize === undefined && style.fontWeight === undefined && style.fontFamily === undefined) continue;
+    const weight = style.fontWeight === 'bold' ? 700 : Number(style.fontWeight ?? 400) || 400;
+    if (!style.fontFamily) style.fontFamily = weight >= 600 ? fonts.sansSemibold : weight >= 500 ? fonts.sansMedium : fonts.sans;
+    if (style.fontFamily === fonts.serifRegular && style.fontStyle === 'italic') {
+      style.fontFamily = fonts.serifItalic;
+      delete style.fontStyle;
+    }
+    delete style.fontWeight;
+    // A tight title keeps room under its last line for the tails of g and y, which Android would clip.
+    const size = style.fontSize;
+    if (style.fontFamily === fonts.serif && size && style.lineHeight && style.lineHeight < size * 1.45) style.paddingBottom ??= Math.ceil(size * 0.08);
+  }
+}
+
 export function createThemedStyles<T extends NamedStyles<T>>(
   factory: (palette: ThemeColors, isDark: boolean) => T,
 ) {
-  const light = StyleSheet.create(factory(colors, false));
+  const lightDefinition = factory(colors, false);
   const darkDefinition = factory(darkColors, true);
+  setType(lightDefinition);
+  setType(darkDefinition);
+  const light = StyleSheet.create(lightDefinition);
   for (const style of Object.values(darkDefinition)) {
     const themedStyle = style as ViewStyle;
     const raised = Boolean(themedStyle.shadowOpacity || themedStyle.boxShadow);
@@ -270,20 +294,19 @@ export const gradients = {
 export const fonts = {
   serif: 'Literata_600SemiBold',
   serifRegular: 'Literata_400Regular',
+  serifItalic: 'Literata_400Regular_Italic',
   sans: 'IBMPlexSans_400Regular',
   sansMedium: 'IBMPlexSans_500Medium',
   sansSemibold: 'IBMPlexSans_600SemiBold',
 } as const;
 
-/**
- * Literata asks for 1.485em of line box (1.177 above the baseline, 0.308 below). Given anything
- * tighter, React Native keeps the ascent and takes the difference out of the descent, which shears
- * the tails off g, y and p on Android. Serif text asks for its line height by name rather than
- * carrying a number that was picked to look tight in a mockup.
- */
+/** Running serif text: a sentence, a hook, a description. */
 export const serifLineHeight = (fontSize: number) => Math.ceil(fontSize * 1.49);
 
-export const radii = { inline: 12, control: 999, panel: 20, card: 28 } as const;
+/** A serif title: set tight, as on the web, so two lines read as one heading. */
+export const titleLineHeight = (fontSize: number) => Math.ceil(fontSize * 1.22);
+
+export const radii = { inline: 8, control: 999, panel: 16, card: 16, sheet: 24, paper: 4 } as const;
 
 /**
  * Android draws an elevation shadow from the view's outline, and on current devices that outline

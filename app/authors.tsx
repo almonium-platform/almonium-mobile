@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
@@ -7,15 +7,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDirectory } from '@/components/book-connections';
 import { Chip } from '@/components/library-controls';
+import { LibraryTabs } from '@/components/library-tabs';
 import { Button } from '@/components/ui';
 import { config } from '@/src/config';
-import { authorShelf, type Author } from '@/src/directory';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { authorShelf, lifeOf, type Author } from '@/src/directory';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 export default function AuthorsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
+  const { language } = useLocalSearchParams<{ language?: string }>();
   const directory = useDirectory();
   const [query, setQuery] = useState('');
   const [mostBooks, setMostBooks] = useState(false);
@@ -31,6 +33,8 @@ export default function AuthorsScreen() {
 
   return (
     <SafeAreaView edges={['left', 'bottom', 'right']} style={styles.screen}>
+      <Stack.Screen options={{ title: t('Library') }} />
+      <View style={styles.tabs}><LibraryTabs current="authors" language={language} /></View>
       {!directory.data ? (
         <View style={styles.message}>
           {directory.isError ? <>
@@ -72,7 +76,6 @@ export default function AuthorsScreen() {
 function AuthorRow({ author }: { author: Author }) {
   const { t } = useTranslation();
   const styles = useStyles();
-  const { colors } = useTheme();
   const [broken, setBroken] = useState(false);
   return (
     <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -83,26 +86,26 @@ function AuthorRow({ author }: { author: Author }) {
         : <View style={styles.photo}><Text accessible={false} style={styles.name}>{author.name.slice(0, 1)}</Text></View>}
       <View style={styles.copy}>
         <Text style={styles.name}>{author.name}</Text>
-        <Text style={styles.note}>{t('{count, plural, one {# book} other {# books}}', { count: author.works.length })}</Text>
+        <Text style={styles.note}>{[lifeOf(author.description).years, t('{count, plural, one {# book} other {# books}}', { count: author.works.length })].filter(Boolean).join(' · ')}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }
 
 const useStyles = createThemedStyles(colors => ({
-  screen: { flex: 1, backgroundColor: colors.canvas, paddingHorizontal: 18, paddingTop: 10, gap: 12 },
-  search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, borderRadius: 999,
+  screen: { flex: 1, backgroundColor: colors.canvas, paddingHorizontal: 16, gap: 12 },
+  tabs: { marginBottom: -2 },
+  search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, borderRadius: 999,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  input: { flex: 1, color: colors.ink, minHeight: 46, fontSize: 16, paddingVertical: 0 },
+  input: { flex: 1, color: colors.ink, minHeight: 42, fontSize: 15, paddingVertical: 0 },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  row: { flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 12,
+  row: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: colors.border },
-  photo: { width: 68, height: 85, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: 52, height: 64, borderRadius: 8, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 4 },
-  name: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
-  note: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14 },
+  name: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: titleLineHeight(17) },
+  note: { color: colors.muted, fontFamily: fonts.sans, fontSize: 13 },
   message: { alignItems: 'center', padding: 28, gap: 16 },
   pressed: { opacity: 0.6 },
 }));

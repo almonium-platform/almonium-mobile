@@ -1,128 +1,80 @@
+import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { authorSurname, hyphenateForWidth, shortTitle } from '@/src/shelf';
-import { colors, fonts } from '@/src/theme';
+import { api } from '@/src/api';
+import { bookInk, coverImageUrl, titleFit, titleInitial } from '@/src/cover-art';
+import { fonts, radii } from '@/src/theme';
+
+/** Printed matter keeps its paper in the dark: a cover does not invert. */
+const paper = '#F4EEE6';
+const authorInk = '#5F5560';
 
 /**
- * The typographic cover (design 4a, correction 3): the author's surname as eyebrow, the short
- * title as body, a hairline or the edition levels at the foot. The app name is never on a cover.
- * Each work keeps one of four bindings by its slug; type scales with the width, so the same cover
- * reads at 44pt in a library row and at 126pt on the book page. A real cover image wins when the
- * edition has one.
+ * The cover the web prints (Book Covers 1a, 2a): a picture over a title block, one ink on one paper. The
+ * picture is a public-domain period illustration; a work without one carries its title's initial on the ink.
+ * Under 44pt the picture is the whole cover, because the row beside it already says the title.
  */
-const bindings = [
-  { field: colors.ink, eyebrow: '#C9A8C4', title: colors.canvas, foot: 'rgba(249,246,245,0.6)', rule: 'rgba(249,246,245,0.28)', border: null },
-  { field: colors.chatChannel, eyebrow: 'rgba(255,255,255,0.7)', title: colors.canvas, foot: 'rgba(249,246,245,0.6)', rule: 'rgba(255,255,255,0.28)', border: null },
-  { field: colors.premium, eyebrow: 'rgba(255,255,255,0.7)', title: colors.canvas, foot: 'rgba(249,246,245,0.6)', rule: 'rgba(255,255,255,0.28)', border: null },
-  { field: colors.canvas, eyebrow: colors.muted, title: colors.ink, foot: colors.muted, rule: colors.line, border: colors.line },
-] as const;
-
-export function BookCover({
-  title,
-  author,
-  workSlug,
-  coverUrl,
-  width,
-  height,
-  foot,
-  rule = false,
-}: {
+export function BookCover({ title, author, workSlug, coverUrl, width, height }: {
   title: string;
   author: string;
   workSlug: string;
   coverUrl: string | null;
   width: number;
   height: number;
-  /** The edition levels on the foot ("B2 · C1"); absent for a single edition. */
-  foot?: string;
-  /** A hairline at the foot when there is nothing to say there (the shelf). */
-  rule?: boolean;
 }) {
   const { t } = useTranslation();
   const [imageFailed, setImageFailed] = useState(false);
-  const binding = useMemo(() => bindings[hash(workSlug) % bindings.length], [workSlug]);
+  const covers = useQuery({ queryKey: ['cover-art'], queryFn: api.coverArt, staleTime: 60 * 60_000 });
   useEffect(() => setImageFailed(false), [coverUrl]);
-  const coverLabel = t('{title} by {author} cover', { title, author });
-  const metrics = coverMetrics(width);
-  const size = { width, height, borderRadius: metrics.radius };
+  const label = t('{title} by {author} cover', { title, author });
+  const art = covers.data?.find((cover) => cover.workSlug === workSlug);
+  const ink = bookInk(workSlug);
+  const size = { width, height, borderRadius: width < 60 ? 3 : radii.paper };
+  const small = width <= 44;
 
-  if (coverUrl && !imageFailed) {
-    return (
-      <Image
-        source={coverUrl}
-        style={size}
-        contentFit="cover"
-        transition={180}
-        onError={() => setImageFailed(true)}
-        accessibilityLabel={coverLabel}
-      />
-    );
+  if (!art && coverUrl && !imageFailed) {
+    return <Image source={coverUrl} style={[styles.cover, size]} contentFit="cover" transition={180} onError={() => setImageFailed(true)} accessibilityLabel={label} />;
   }
 
+  const fit = titleFit(title);
+  const titleSize = Math.max(6, width * { large: 0.0816, medium: 0.0714, small: 0.0612, line: 0.0612 }[fit] * (width < 80 ? 1.3 : 1.08));
   return (
-    <View
-      style={[
-        styles.cover,
-        size,
-        { paddingVertical: metrics.paddingV, paddingHorizontal: metrics.paddingH, backgroundColor: binding.field },
-        binding.border ? { borderWidth: 1, borderColor: binding.border } : null,
-      ]}
-      accessibilityLabel={coverLabel}>
-      <Text numberOfLines={1} style={[styles.eyebrow, { fontSize: metrics.eyebrow, letterSpacing: metrics.eyebrow / 6, color: binding.eyebrow }]}>
-        {authorSurname(author).toUpperCase()}
-      </Text>
-      <Text
-        numberOfLines={metrics.titleLines}
-        android_hyphenationFrequency="full"
-        style={[styles.title, { fontSize: metrics.title, lineHeight: Math.round(metrics.title * 1.2), color: binding.title }]}>
-        {hyphenateForWidth(shortTitle(title), metrics.perLine)}
-      </Text>
-      {foot ? (
-        <Text numberOfLines={1} style={[styles.foot, { fontSize: metrics.foot, color: binding.foot }]}>{foot}</Text>
-      ) : rule ? (
-        <View style={[styles.rule, { backgroundColor: binding.rule }]} />
-      ) : null}
+    <View accessible accessibilityRole="image" accessibilityLabel={label} style={[styles.shadow, size]}>
+      <View style={[styles.cover, size]}>
+        <View style={[styles.plate, small && styles.plateWhole, { backgroundColor: art ? paper : ink }]}>
+          {art ? (
+            <>
+              <Image source={coverImageUrl(art)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: `${art.focusX}%`, top: `${art.focusY}%` }} transition={180} />
+              {/* Any picture turns grey, then paper where it was white and the book's ink where it was black. */}
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: '#808080', mixBlendMode: 'saturation' }]} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: paper, mixBlendMode: 'multiply' }]} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: ink, mixBlendMode: 'screen' }]} />
+            </>
+          ) : (
+            <Text style={[styles.initial, { fontSize: width * 0.56, lineHeight: width * 0.7 }]}>{titleInitial(title)}</Text>
+          )}
+        </View>
+        {!small && (
+          <View style={[styles.block, { borderTopColor: ink, borderTopWidth: Math.max(1, width / 100), paddingHorizontal: width * 0.0765, paddingTop: width * 0.055, paddingBottom: width * 0.06 }]}>
+            <Text numberOfLines={fit === 'line' ? 1 : width < 80 ? 2 : 3} style={[styles.title, { color: ink, fontSize: titleSize, lineHeight: Math.ceil(titleSize * 1.2) }]}>{title}</Text>
+            {width >= 80 && <Text numberOfLines={1} style={[styles.author, { fontSize: Math.max(6, width * 0.051) }]}>{author.toUpperCase()}</Text>}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
 
-/** Type and insets for a cover of this width; 96pt is the drawn size, the rest follow it gently. */
-export function coverMetrics(width: number) {
-  const scale = Math.pow(width / 96, 0.7);
-  const title = round(14 * scale);
-  const paddingH = Math.round(10 * scale);
-  return {
-    title,
-    eyebrow: round(Math.max(5.5, 7 * Math.pow(width / 96, 0.4))),
-    foot: round(7.5 * scale),
-    paddingH,
-    paddingV: Math.round(12 * scale),
-    radius: Math.round(8 * scale),
-    titleLines: width < 60 ? 3 : 4,
-    perLine: Math.max(3, Math.floor((width - paddingH * 2) / (title * 0.56))),
-  };
-}
-
-function round(value: number) {
-  return Math.round(value * 2) / 2;
-}
-
-function hash(value: string): number {
-  let result = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    result ^= value.charCodeAt(index);
-    result = Math.imul(result, 16777619);
-  }
-  return result >>> 0;
-}
-
 const styles = StyleSheet.create({
-  cover: { overflow: 'hidden', justifyContent: 'space-between' },
-  eyebrow: { fontFamily: fonts.sans, textTransform: 'uppercase' },
-  title: { fontFamily: fonts.serif, fontWeight: '600', marginVertical: 'auto' },
-  foot: { fontFamily: fonts.sans },
-  rule: { height: 1 },
+  shadow: { backgroundColor: paper, boxShadow: '1px 1px 1px rgba(44, 37, 48, 0.14), 2px 3px 6px rgba(44, 37, 48, 0.13), 3px 7px 14px rgba(44, 37, 48, 0.12)' },
+  cover: { overflow: 'hidden', backgroundColor: paper },
+  plate: { height: '66.667%', overflow: 'hidden', isolation: 'isolate', alignItems: 'center', justifyContent: 'center' },
+  plateWhole: { height: '100%' },
+  initial: { color: paper, fontFamily: fonts.serifItalic },
+  block: { flex: 1, minHeight: 0, justifyContent: 'space-between' },
+  title: { fontFamily: fonts.serif },
+  author: { color: authorInk, fontFamily: fonts.sansMedium, letterSpacing: 0.4 },
 });

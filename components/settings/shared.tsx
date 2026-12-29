@@ -1,7 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 
 /**
  * A section of the settings page: kicker, optional title, rows separated by hairlines. The
@@ -150,9 +150,9 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   section: { gap: 4, paddingTop: 6 },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingBottom: 6 },
   sectionHeadCopy: { flex: 1, gap: 4 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   caption: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  sectionTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
+  sectionTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 10 },
   rowCopy: { flex: 1, gap: 2 },
   rowLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
@@ -173,6 +173,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   segmentSelected: { backgroundColor: colors.trackThumb, ...(isDark ? {} : shadows.segment) },
   segmentText: { color: colors.muted, fontSize: 13, fontWeight: '500' },
   segmentTextSelected: { color: colors.primaryDark, fontWeight: '600' },
-  limit: { color: colors.muted, fontSize: 13.5, lineHeight: 20, paddingTop: 8 },
+  limit: { color: colors.muted, fontSize: 14, lineHeight: 20, paddingTop: 8 },
   limitLink: { color: colors.primary, fontWeight: '500' },
 }));

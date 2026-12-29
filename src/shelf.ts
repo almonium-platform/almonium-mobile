@@ -13,35 +13,6 @@ export function shortTitle(title: string) {
   return short || title.trim();
 }
 
-/** The cover's eyebrow: the author's surname, so "H. G. Wells" reads WELLS and "Jane Austen" AUSTEN. */
-export function authorSurname(author: string) {
-  const words = author.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return '';
-  // "Dumas, Alexandre" keeps the part before the comma; otherwise the last word stands.
-  const comma = author.indexOf(',');
-  if (comma > 0) return author.slice(0, comma).trim();
-  const surname = words[words.length - 1];
-  return surname.replace(/[.,]+$/, '') || surname;
-}
-
-/**
- * Soft hyphens for a word wider than the cover (correction 3): a word is broken only when it
- * cannot fit a line of `perLine` characters, and then into even pieces that each leave room for
- * the hyphen. Words that fit are returned untouched; the shelf and rail never hyphenate
- * "Pride and Prejudice".
- */
-export function hyphenateForWidth(text: string, perLine: number) {
-  if (perLine < 3) return text;
-  return text.split(' ').map((word) => {
-    if (word.length <= perLine) return word;
-    const pieces = Math.ceil(word.length / (perLine - 1));
-    const size = Math.ceil(word.length / pieces);
-    const parts: string[] = [];
-    for (let index = 0; index < word.length; index += size) parts.push(word.slice(index, index + size));
-    return parts.join('\u00AD');
-  }).join(' ');
-}
-
 export interface ShelfRow {
   book: BookSummary;
   offline: boolean;
@@ -152,6 +123,19 @@ export function editionLabel(t: Translate, edition: EditionLevel): string {
   }
 }
 
+/** The kind alone, for a row or a chip that already shows the level beside it. */
+export function kindName(t: Translate, kind: EditionKind): string {
+  switch (kind) {
+    case 'original': return t('Original');
+    case 'adapted': return t('Adapted');
+    case 'modernised': return t('Lightly modernised');
+    case 'ai': return t('Machine translation');
+    case 'human': return t('Human translation');
+    case 'translation': return t('Translation');
+    default: return t('Edition');
+  }
+}
+
 /** The level chips: A1–C2 minus the levels with no book, in order. */
 export function presentLevels(entries: LibraryEntry[]): CefrLevel[] {
   const present = new Set(entries.flatMap((entry) => entry.levels));
@@ -194,10 +178,9 @@ export function filterLibrary(books: BookSummary[], { search, type, parallel, le
   });
 }
 
-/** "122k words" for the library's mono line; under a thousand the count stands as it is. */
-export function thousands(count: number) {
-  if (count < 1000) return String(Math.max(0, Math.round(count)));
-  return `${Math.round(count / 1000)}k`;
+/** Pages of 250 words, as every client counts them. */
+export function pagesOf(wordCount: number) {
+  return Math.max(1, Math.ceil(wordCount / 250));
 }
 
 export function levelRank(level: CefrLevel | null | undefined) {

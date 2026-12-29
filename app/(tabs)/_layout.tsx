@@ -63,7 +63,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="lookup"
         options={{
-          title: t('Look up'),
+          title: t('Discover'),
           tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color} size={size} />,
         }}
       />

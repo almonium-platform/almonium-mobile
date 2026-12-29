@@ -1,4 +1,4 @@
-import {authorShelf, nextWork, sequence, matchingWorks, startingPoint, preferred} from './directory';
+import {authorShelf, nextWork, sequence, matchingWorks, startingPoint, preferred, lifeOf, openingLanguage, shelfLanguages, shelfRow} from './directory';
 import type {BookSummary as Book} from './types';
 import {describe, it, expect} from 'vitest';
 
@@ -37,4 +37,26 @@ it('counts missing volumes and never skips one in a sequential story', () => {
   expect(sequence(series).length).toBe(3);
   expect(nextWork(series, 'a')).toBeUndefined();
   expect(nextWork({...series, order: 'independent'}, 'a')).toBe('c');
+});
+
+describe('an author’s shelf', () => {
+  const book = (workSlug: string, language: string, editionType: string, cefrLevel: string) => ({id: workSlug + language + cefrLevel, workSlug, language, editionType, cefrLevel}) as Book;
+  const books = [book('a', 'EN', 'original', 'C1'), book('a', 'EN', 'adaptation', 'B1'), book('a', 'DE', 'human_translation', 'C1'), book('b', 'EN', 'original', 'B2')];
+
+  it('splits a description into the role and the years', () => {
+    expect(lifeOf('British writer (1859–1930)')).toEqual({role: 'British writer', years: '1859–1930'});
+    expect(lifeOf('Ancient Greek poet')).toEqual({role: 'Ancient Greek poet', years: ''});
+  });
+  it('opens in a language the reader learns, else the one the works were written in', () => {
+    expect(shelfLanguages(books)).toEqual([{language: 'EN', count: 2}, {language: 'DE', count: 1}]);
+    expect(openingLanguage(books, ['UK', 'DE'])).toBe('DE');
+    expect(openingLanguage(books, [])).toBe('EN');
+  });
+  it('lists the editions of a work easiest first and keeps a work the language lacks', () => {
+    const row = shelfRow('a', books, 'EN');
+    expect(row?.book.editionType).toBe('original');
+    expect(row?.editions.map((edition) => edition.cefrLevel)).toEqual(['B1', 'C1']);
+    expect(shelfRow('b', books, 'DE')).toEqual({book: books[3], editions: []});
+    expect(shelfRow('c', books, 'EN')).toBeNull();
+  });
 });

@@ -13,7 +13,7 @@ import { companionEditions, translationSourceId } from '@/src/reader-editions';
 import { editionName, editionTypeLabel } from '@/src/reader-companion';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import type { BookDetails, TranslationOrder } from '@/src/types';
 
 function monthName(value: string | undefined) {
@@ -75,7 +75,7 @@ export function AlignmentRow({ book, onOpenParallel }: { book: BookDetails; onOp
 
   return (
     <View style={styles.block}>
-      <Text style={styles.eyebrow}>{t('PARALLEL TEXT')}</Text>
+      <Text style={styles.eyebrow}>{t('Parallel text')}</Text>
       <View style={styles.chips}>
         {aligned.map((variant) => {
           const solid = variant.language === readingPair;
@@ -167,7 +167,7 @@ export function AlignmentRow({ book, onOpenParallel }: { book: BookDetails; onOp
 
 const useStyles = createThemedStyles((colors) => ({
   block: { gap: 10 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
   chipSolid: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -176,7 +176,7 @@ const useStyles = createThemedStyles((colors) => ({
   chipText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   chipTextSolid: { color: colors.onPrimary },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   quota: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   dismiss: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.primary, fontSize: 13, fontWeight: '600' },

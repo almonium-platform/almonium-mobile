@@ -56,7 +56,7 @@ import { selectedVariety } from '@/src/language-varieties';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 
 const lookupLanguageKey = 'almonium:lookup-language';
 
@@ -444,21 +444,12 @@ export default function LookupScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
-        <View style={styles.intro}>
-          <Text style={styles.eyebrow}>{t('LOOK UP')}</Text>
-          <Text style={styles.title}>{t('A word, or a whole sentence')}</Text>
-          <Text style={styles.subhead}>
-            {t('Paste anything {language} and tap what you don’t know.', { language: languageName(language) })}
-          </Text>
-        </View>
-
         <View style={styles.searchField}>
-          <Ionicons name="search" size={19} color={colors.metadata} />
           <TextInput
             value={search}
             onChangeText={value => { routeVersion.current++; setSearch(value); }}
             onSubmitEditing={submit}
-            placeholder={t('Word, phrase or sentence')}
+            placeholder={t('A word or a sentence in {language}', { language: languageName(language) })}
             placeholderTextColor={colors.metadata}
             returnKeyType="search"
             multiline
@@ -470,11 +461,13 @@ export default function LookupScreen() {
               <Ionicons name="close-circle" size={20} color={colors.metadata} />
             </Pressable>
           )}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Look up')} accessibilityState={{ busy: lookupMutation.isPending }}
+            disabled={!search.trim() || lookupMutation.isPending} onPress={submit}
+            style={({ pressed }) => [styles.submit, !search.trim() && styles.submitOff, pressed && styles.submitPressed]}>
+            <Ionicons name="arrow-forward" size={20} color={search.trim() ? colors.onPrimary : colors.metadata} />
+          </Pressable>
         </View>
         {recognition.isError && <Text style={styles.saveError}>{t('Could not check this expression. Please try again.')}</Text>}
-        <Button disabled={!search.trim() || lookupMutation.isPending} onPress={submit}>
-          {lookupMutation.isPending ? t('Opening…') : t('Look up')}
-        </Button>
 
         {(affix || (!lookup && !search.trim() && !passage && !lookupMutation.isPending)) && (
           <AffixGuide key={affix ?? language} language={language} form={affix} open={openPart} />
@@ -486,7 +479,7 @@ export default function LookupScreen() {
         )}
         {(unresolved || resolution.data?.status === 'completed') && (
           <View style={styles.card}>
-            <Text style={styles.eyebrow}>{t('YOUR SENTENCE')}</Text>
+            <Text style={styles.eyebrow}>{t('Your sentence')}</Text>
             <Text style={styles.subhead}>{passage}</Text>
             <View style={styles.tokens}>
               {tokens.map((token, index) => {
@@ -730,7 +723,7 @@ export default function LookupScreen() {
                       ? lookup.lexemes.find((lexeme) => lexeme.index === sense.lexeme)
                       : undefined;
                   const wordFacts = word && facts.lexemes.get(word.index);
-                  const collocations = index === senseIndex ? sense.collocations : sense.collocations.slice(0, 3);
+                  const collocations = sense.collocations;
                   const fromBooks = bookExamplesFor(bookExamples, sense.key);
                   const allFromBooks = !!sense.key && moreFromBooks.includes(sense.key);
                   const meaningShare = index === senseIndex ? entryShareMessage(config.webBaseUrl, lookup.language, sense, true) : null;
@@ -796,7 +789,7 @@ export default function LookupScreen() {
                       setSenseIndex(index);
                       setSaved(false);
                     }}
-                    style={[styles.sense, index > 0 && !word && styles.senseDivider]}>
+                    style={[styles.sense, index > 0 && !word && index !== senseIndex && index - 1 !== senseIndex && styles.senseDivider, index === senseIndex && lookup.senses.length > 1 && styles.senseChosen]}>
                     <Text style={[styles.senseNumber, index !== senseIndex && styles.senseNumberMuted]}>
                       {sense.index}
                     </Text>
@@ -823,10 +816,10 @@ export default function LookupScreen() {
                           {sense.definition}
                         </Text>
                       )}
-                      {!!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
-                      {sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
-                      {sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
-                      {!!said?.note && <Text style={styles.saidWith}>{said.note}</Text>}
+                      {index === senseIndex && !!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
+                      {index === senseIndex && sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
+                      {index === senseIndex && sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
+                      {index === senseIndex && !!said?.note && <Text style={styles.saidWith}>{said.note}</Text>}
                       {index === senseIndex && lookup.sourceContext && (
                         <Text style={styles.context}>“{lookup.sourceContext}”</Text>
                       )}
@@ -839,7 +832,7 @@ export default function LookupScreen() {
                             )}
                           </View>
                         ))}
-                      {fromBooks.length > 0 && (
+                      {index === senseIndex && fromBooks.length > 0 && (
                         // Sentences from our books, apart from the dictionary's own: the first, and the rest on request.
                         // The line under each says whose text it is; a tap opens the reader at the sentence.
                         <View testID="from-books" style={styles.fromBooks}>
@@ -872,7 +865,7 @@ export default function LookupScreen() {
                           )}
                         </View>
                       )}
-                      {sense.frames.length > 0 && (
+                      {index === senseIndex && sense.frames.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Pattern')}{'  '}
                           {sense.frames.map((frame, at) => (
@@ -884,14 +877,13 @@ export default function LookupScreen() {
                           ))}
                         </Text>
                       )}
-                      {collocations.length > 0 && (
+                      {index === senseIndex && collocations.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Often')}{'  '}
                           <Text style={styles.collocation}>{collocations.join('  ·  ')}</Text>
-                          {collocations.length < sense.collocations.length && `  +${sense.collocations.length - collocations.length}`}
                         </Text>
                       )}
-                      {sense.antonyms.length > 0 && (
+                      {index === senseIndex && sense.antonyms.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Opposite')}{'  '}
                           {sense.antonyms.map((antonym, at) => (
@@ -903,7 +895,7 @@ export default function LookupScreen() {
                           ))}
                         </Text>
                       )}
-                      {!!sense.standardAlternative && (
+                      {index === senseIndex && !!sense.standardAlternative && (
                         <Text style={styles.saidWith}>
                           {t('Standard word')}{'  '}
                           <Text
@@ -916,11 +908,6 @@ export default function LookupScreen() {
                       )}
                     </View>
                     <View style={styles.senseSide}>
-                      <Ionicons
-                        name={index === senseIndex ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={20}
-                        color={index === senseIndex ? colors.primary : colors.border}
-                      />
                       {meaningShare && (
                         <Pressable accessibilityRole="button" accessibilityLabel={t('Share this meaning')} hitSlop={12}
                           onPress={() => void shareEntry(meaningShare, 'sense')}>
@@ -1028,15 +1015,15 @@ export default function LookupScreen() {
             {saveMutation.isError && (
               <Text style={styles.saveError}>{t('The word could not be kept. Please try again.')}</Text>
             )}
-            <Text style={styles.provider}>
-              {lookup.provider ? t('Dictionary provider: {provider}', { provider: lookup.provider }) : t('Dictionary provenance unavailable')}
-            </Text>
+            {!!lookup.provider && lookup.provider !== 'lexicon' && (
+              <Text style={styles.provider}>{t('Dictionary provider: {provider}', { provider: lookup.provider })}</Text>
+            )}
           </View>
         )}
 
         {!!history.length && (
           <View style={styles.history}>
-            <Text style={styles.eyebrow}>{t('LOOKED UP EARLIER')}</Text>
+            <Text style={styles.eyebrow}>{t('Looked up earlier')}</Text>
             <View style={styles.historyChips}>
               {history.map((item) => (
                 <Pressable key={item} onPress={() => openWord(item)} style={styles.historyChip}>
@@ -1059,16 +1046,15 @@ export default function LookupScreen() {
 const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 16, paddingBottom: 36, gap: 14 },
-  intro: { gap: 5 },
-  eyebrow: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 1.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 28, lineHeight: serifLineHeight(28) },
-  subhead: { color: colors.muted, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  subhead: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   searchField: {
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
+    gap: 8,
+    paddingLeft: 18,
+    paddingRight: 5,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 26,
@@ -1076,7 +1062,10 @@ const useStyles = createThemedStyles((colors) => ({
     ...shadows.field,
   },
   input: { flex: 1, maxHeight: 96, paddingVertical: 12, color: colors.ink, fontFamily: fonts.sans, fontSize: 15 },
-  card: { gap: 12, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  submit: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.action },
+  submitOff: { backgroundColor: 'transparent' },
+  submitPressed: { opacity: 0.8 },
+  card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   token: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 5, borderBottomWidth: 1.5, borderBottomColor: colors.metadata },
   tokenActive: { borderBottomColor: colors.primary, backgroundColor: colors.accentSoft, borderRadius: 5 },
@@ -1088,34 +1077,35 @@ const useStyles = createThemedStyles((colors) => ({
   loading: { minHeight: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   error: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerSoft },
   errorText: { flex: 1, color: colors.danger, fontSize: 13, lineHeight: 19 },
-  correction: { gap: 10, padding: 14, borderRadius: 20, backgroundColor: colors.accentSoft },
-  correctionText: { color: colors.ink, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20 },
+  correction: { gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.accentSoft },
+  correctionText: { color: colors.ink, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   correctionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   correctionChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.surface },
-  correctionChipText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  correctionChipText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
   emptyNotice: { gap: 4 },
   emptyNoticeHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   emptyNoticeHeadingText: { flex: 1 },
   emptyNoticeTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14.5, lineHeight: 21 },
-  wordSheet: { gap: 15, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  wordSheet: { gap: 14, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   entryHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   entryCopy: { flex: 1, gap: 4 },
-  entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30) },
+  entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
   entryMeta: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
-  audioButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
+  audioButton: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   pronunciations: { gap: 6 },
   sharedReading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   pronunciation: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pronunciationCopy: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 },
-  pronunciationVariety: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13.5 },
+  pronunciationVariety: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 14 },
   ipa: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14 },
-  unverified: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 11.5, fontStyle: 'italic' },
+  unverified: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12, fontStyle: 'italic' },
   listen: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
   listenActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  listenText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
-  senses: { paddingHorizontal: 2 },
-  senseSide: { alignItems: 'center', gap: 16 },
-  sense: { minHeight: 66, flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 12 },
+  listenText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
+  senses: { marginHorizontal: -8 },
+  senseSide: { width: 22, alignItems: 'center' },
+  sense: { minHeight: 52, flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 12, paddingHorizontal: 8 },
+  senseChosen: { borderRadius: 12, backgroundColor: colors.accentSoft },
   senseDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   senseNumber: { minWidth: 18, paddingTop: 2, color: colors.primary, fontSize: 12 },
   senseNumberMuted: { color: colors.metadata },
@@ -1123,21 +1113,21 @@ const useStyles = createThemedStyles((colors) => ({
   meaningRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   meaning: { flex: 1, color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
   meaningMuted: { color: colors.muted, fontFamily: fonts.sans },
-  cefr: { marginTop: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: colors.accentSoft },
-  cefrText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 0.5 },
+  cefr: { marginTop: 2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  cefrText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11 },
   definition: { color: colors.ink, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   definitionMuted: { color: colors.metadata },
   // A word's heading over its senses: its part of speech and grammar, then what holds for all its senses.
-  word: { gap: 3, paddingTop: 12, paddingLeft: 29 },
-  wordHead: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 19 },
-  wordLemma: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  word: { gap: 3, paddingTop: 12, paddingHorizontal: 8 },
+  wordHead: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19 },
+  wordLemma: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14 },
   wordPart: { color: colors.primary, fontFamily: fonts.serifRegular, fontSize: 14, fontStyle: 'italic' },
-  wordFact: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 20 },
+  wordFact: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 20 },
   wordForm: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
   wordLink: { color: colors.primary, fontFamily: fonts.serifRegular, fontSize: 14 },
-  marks: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  marks: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
   mark: { color: colors.primary, fontStyle: 'italic' },
-  saidWith: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 20 },
+  saidWith: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 20 },
   frame: { color: colors.ink, fontFamily: fonts.sans, fontSize: 13 },
   collocation: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
   example: { gap: 2 },
@@ -1146,15 +1136,15 @@ const useStyles = createThemedStyles((colors) => ({
   // Sentences from our books under a sense: a quiet label sets them apart from the dictionary's examples, and each
   // sentence, with the book and whose text it is under it, opens the reader there.
   fromBooks: { gap: 2, marginTop: 2 },
-  fromBooksLabel: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  fromBooksLabel: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
   bookExample: { minHeight: 44, justifyContent: 'center', gap: 1, paddingVertical: 4 },
   bookExamplePressed: { opacity: 0.55 },
   bookExampleWord: { color: colors.primary, fontFamily: fonts.serif },
-  bookSource: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
+  bookSource: { color: colors.primary, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
   moreFromBooks: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
-  moreFromBooksText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  moreFromBooksText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
   saveError: { color: colors.danger, fontSize: 12, textAlign: 'center' },
-  provider: { color: colors.metadata, fontSize: 10.5, textAlign: 'center' },
+  provider: { color: colors.metadata, fontSize: 11, textAlign: 'center' },
   history: { gap: 9, marginTop: 3 },
   historyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   historyChip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 19, backgroundColor: colors.surface },

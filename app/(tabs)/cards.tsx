@@ -17,10 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Almo } from '@/components/almo';
 import { AppHeader } from '@/components/app-header';
-import { Button } from '@/components/ui';
+import { Button, SectionLabel } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import type { LearningItem } from '@/src/types';
 
 const cardLanguageKey = 'almonium:card-language';
@@ -34,7 +34,9 @@ export default function CardsScreen() {
     () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
     [profile?.learners],
   );
-  const [language, setLanguage] = useState(activeLanguages[0] ?? '');
+  // The profile may arrive after the first paint, so the language follows it until the reader picks one.
+  const [picked, setLanguage] = useState('');
+  const language = activeLanguages.includes(picked) ? picked : activeLanguages[0] ?? '';
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -74,6 +76,8 @@ export default function CardsScreen() {
     router.push({ pathname: '/item/[itemId]', params: { itemId: item.id, language } });
   }
 
+  if (!profile) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+
   if (!language) {
     return (
       <SafeAreaView style={styles.center}>
@@ -103,49 +107,21 @@ export default function CardsScreen() {
       }
       ListHeaderComponent={
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>{t('REVIEW')}</Text>
           <Text style={styles.hero}>
             {review.isLoading ? t('Gathering what is due') : due ? t('{count, plural, one {# word is due} other {# words are due}}', { count: due }) : t('You are clear for now')}
           </Text>
           <Text style={styles.subhead}>
             {review.isLoading ? t('Your schedule is kept across every device.') : due ? t('{count} make a session. Nothing is lost by stopping.', { count: review.data?.sessionSize ?? Math.min(10, due) }) : t('Reading a page will give Almo more to ask you.')}
           </Text>
-          {review.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : due ? <View style={styles.actions}>
-            <Pressable
-              style={styles.reviewAction}
-              onPress={() => router.push({ pathname: '/review', params: { language } })}>
-              <View style={styles.reviewActionFill}>
-                <View style={styles.reviewCount}>
-                  <Text style={styles.reviewCountText}>{due}</Text>
-                </View>
-                <View style={styles.actionCopy}>
-                  <Text style={styles.actionTitle}>{t('Review due items')}</Text>
-                  <Text style={styles.actionCaption}>{t('Your schedule follows you')}</Text>
-                </View>
-                <Ionicons name="arrow-forward" size={20} color={colors.onPrimary} />
-              </View>
+          {review.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} />
+            : due ? <Button onPress={() => router.push({ pathname: '/review', params: { language } })}>{t('Start review')}</Button>
+              : <View style={styles.caughtUp}><Almo pose="asleep" height={84} /></View>}
+          <View style={styles.listHead}>
+            <SectionLabel>{t('Saved words')}{query.data?.length ? ` · ${query.data.length}` : ''}</SectionLabel>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/item/new', params: { language } })} style={({ pressed }) => pressed && styles.pressed}>
+              <Text style={styles.add}>{t('Add a word')}</Text>
             </Pressable>
-            <Button
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/item/new', params: { language } })}>
-              {t('Add an item')}
-            </Button>
-          </View> : (
-            <View style={styles.caughtUp}>
-              <Almo pose="asleep" height={92} />
-              <View style={styles.caughtUpCopy}>
-                <Text style={styles.caughtUpTitle}>{t('Nothing due')}</Text>
-                <Text style={styles.subhead}>{t('Come back when the next word is ready, or meet another one in a book.')}</Text>
-              </View>
-              <Button
-                variant="secondary"
-                onPress={() => query.data?.length
-                  ? router.push('/(tabs)/books')
-                  : router.push({ pathname: '/item/new', params: { language } })}>
-                {query.data?.length ? t('Open your shelf') : t('Keep your first word')}
-              </Button>
-            </View>
-          )}
+          </View>
           <View style={styles.search}>
             <Ionicons name="search" size={19} color={colors.muted} />
             <TextInput
@@ -163,9 +139,6 @@ export default function CardsScreen() {
       }
       renderItem={({ item }) => (
         <Pressable onPress={() => openItem(item)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-          <View style={styles.cardIcon}>
-            <Text style={styles.cardIconText}>{item.entry.slice(0, 1).toUpperCase()}</Text>
-          </View>
           <View style={styles.cardCopy}>
             <Text style={styles.entry}>{item.entry}</Text>
             <Text style={styles.translation} numberOfLines={2}>
@@ -177,10 +150,8 @@ export default function CardsScreen() {
               </Text>
             )}
           </View>
-          <Ionicons name="chevron-forward" size={19} color={colors.muted} />
         </Pressable>
       )}
-      ItemSeparatorComponent={() => <View style={{ height: 11 }} />}
       ListEmptyComponent={
         query.isLoading ? (
           <ActivityIndicator style={styles.loader} size="large" color={colors.primary} />
@@ -205,30 +176,19 @@ export default function CardsScreen() {
 const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   list: { flexGrow: 1, padding: 16, paddingBottom: 32, backgroundColor: colors.canvas },
-  header: { gap: 13, paddingBottom: 20 },
-  eyebrow: { color: colors.primary, fontSize: 12, fontWeight: '600', letterSpacing: 1.5 },
-  hero: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), fontWeight: '600' },
-  subhead: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
-  actions: { gap: 9 },
-  caughtUp: { alignItems: 'center', gap: 11, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
-  caughtUpCopy: { alignItems: 'center', gap: 3 },
-  caughtUpTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22 },
-  reviewAction: { minHeight: 70, borderRadius: 999, overflow: 'hidden' },
-  reviewActionFill: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, backgroundColor: colors.action },
-  reviewCount: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
-  reviewCountText: { color: colors.onPrimary, fontSize: 19, fontWeight: '600' },
-  actionCopy: { flex: 1, gap: 2 },
-  actionTitle: { color: colors.onPrimary, fontSize: 16, fontWeight: '600' },
-  actionCaption: { color: colors.onPrimary, fontSize: 12, opacity: 0.84 },
-  search: { minHeight: 50, borderRadius: 999, paddingHorizontal: 16, gap: 9, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, ...shadows.field },
+  header: { gap: 10, paddingBottom: 12 },
+  hero: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), fontWeight: '600' },
+  subhead: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  caughtUp: { alignItems: 'center' },
+  listHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 },
+  add: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
+  search: { minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, gap: 9, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15 },
   offline: { color: colors.primaryDark, fontSize: 12, fontWeight: '600', backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 20, padding: 15, backgroundColor: colors.surface, ...shadows.card },
-  cardIcon: { width: 45, height: 45, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-  cardIconText: { color: colors.primaryDark, fontSize: 19, fontWeight: '600' },
-  cardCopy: { flex: 1, gap: 3 },
-  entry: { color: colors.ink, fontSize: 18, fontWeight: '600' },
-  translation: { color: colors.muted, fontSize: 14, lineHeight: 19 },
+  card: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  cardCopy: { gap: 2 },
+  entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17, lineHeight: titleLineHeight(17) },
+  translation: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   tagLine: { color: colors.primary, fontSize: 11, fontWeight: '600', paddingTop: 2 },
   pressed: { opacity: 0.78 },
   loader: { marginTop: 50 },

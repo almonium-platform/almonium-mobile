@@ -202,7 +202,7 @@ const useStyles = createThemedStyles((colors) => ({
   list: { flexGrow: 1, padding: 20, paddingBottom: 36, backgroundColor: colors.canvas },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 10 },
   back: { width: 44, height: 44, marginLeft: -11, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, color: colors.ink, fontFamily: fonts.serif, fontSize: 21, fontWeight: '500' },
+  title: { flex: 1, color: colors.ink, fontFamily: fonts.serif, fontSize: 20, fontWeight: '500' },
   row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 11 },
   pressed: { opacity: 0.75 },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
@@ -216,6 +216,6 @@ const useStyles = createThemedStyles((colors) => ({
   separator: { height: 2 },
   loader: { marginTop: 50 },
   empty: { minHeight: 310, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 24 },
-  emptyTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, fontWeight: '600', textAlign: 'center' },
+  emptyTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, fontWeight: '600', textAlign: 'center' },
   emptyCopy: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
 }));

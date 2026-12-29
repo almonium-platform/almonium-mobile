@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, Text, View } from 'react-native';
 
@@ -14,7 +14,8 @@ import { GuestHeaderActions } from '@/components/guest-header';
 import { RightsReportSheet } from '@/components/rights-report-sheet';
 import { BookCover } from '@/components/book-cover';
 import { Screen } from '@/components/screen';
-import { Button, Card } from '@/components/ui';
+import { LevelChip } from '@/components/book-tile';
+import { Button, SectionLabel } from '@/components/ui';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { api } from '@/src/api';
 import { bookPitch } from '@/src/book-pitch';
@@ -24,13 +25,14 @@ import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
 import { spellingLabel, spellingNote } from '@/src/edition-spelling';
 import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedBook } from '@/src/offline-books';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
+import { editionKind, kindName, levelRank, pagesOf } from '@/src/shelf';
 import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, editionLabel, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
-import type { BookDetails } from '@/src/types';
+import { companionEditions, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
+import type { BookDetails, BookEditionVariant } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
 export default function BookDetailsScreen() {
@@ -108,6 +110,12 @@ export default function BookDetailsScreen() {
     },
     onError: (error) => showNotice({ title: t('Could not reset progress'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' }),
   });
+  function confirmRemoveDownload() {
+    Alert.alert(t('Remove the offline copy?'), t('The book stays on your shelf and needs a connection to open.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Remove'), style: 'destructive', onPress: () => removeDownloadMutation.mutate() },
+    ]);
+  }
   function confirmReset(title: string) {
     Alert.alert(t('Reset reading progress?'), t('{title} will return to the beginning.', { title }), [
       { text: t('Cancel'), style: 'cancel' },
@@ -155,10 +163,14 @@ export default function BookDetailsScreen() {
   }
 
   const book = query.data;
-  // A member needs a learner in the new reading language. Other editions stay available as companions.
-  const readingEditions = book.languageVariants.filter(variant => guest || variant.language === book.language
-    || profile?.learners.some(learner => learner.active && learner.language === variant.language));
-  const pages = Math.max(1, Math.ceil(book.wordCount / 250));
+  // Editions in this language are the rows of one list. Another language is a chip under it, for a member only
+  // when it is one they learn; the rest stay available as companions.
+  const others = book.languageVariants.filter((variant) => variant.language !== book.language
+    && (guest || profile?.learners.some((learner) => learner.active && learner.language === variant.language)));
+  const openVariant = (variant: BookEditionVariant) => router.replace({
+    pathname: '/book/[bookId]',
+    params: { bookId: String(variant.id), language: variant.language, ...(variant.editionSlug ? { slug: variant.editionSlug } : {}) },
+  });
   const spelling = spellingLabel(book.spelling);
   const respelled = spellingNote(book.spelling, book.spellingUpdated);
   const pitch = bookPitch(book);
@@ -171,41 +183,57 @@ export default function BookDetailsScreen() {
     getLocales().map((locale) => locale.languageCode?.toUpperCase() ?? ''));
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: book.title, headerRight: guest ? () => <GuestHeaderActions onSignIn={() => setAuth({ kind: 'signin' })} onReadFree={() => setAuth({ kind: 'place', book: book.title })} /> : undefined }} />
+    <Screen contentStyle={styles.page}>
+      <Stack.Screen options={{ title: '', headerRight: () => guest ? <View style={styles.headerGuest}><GuestHeaderActions onSignIn={() => setAuth({ kind: 'signin' })} /></View> : (
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: book.favorite }} accessibilityLabel={book.favorite ? t('Saved to favorites') : t('Save to favorites')}
+          disabled={favoriteMutation.isPending} onPress={() => favoriteMutation.mutate()} style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
+          <Ionicons name={book.favorite ? 'bookmark' : 'bookmark-outline'} size={22} color={colors.primary} />
+        </Pressable>
+      ) }} />
       <View style={styles.hero}>
-        <BookCover
-          title={book.title}
-          author={book.author}
-          workSlug={book.workSlug}
-          coverUrl={book.coverUrl}
-          width={126}
-          height={184}
-        />
+        <BookCover title={book.title} author={book.author} workSlug={book.workSlug} coverUrl={book.coverUrl} width={104} height={156} />
         <View style={styles.heroCopy}>
           <Text style={styles.title}>{book.title}</Text>
-          {book.originalTitle && <Text style={styles.meta}>{book.originalTitle}</Text>}
+          {book.originalTitle && book.originalTitle !== book.title && <Text style={styles.meta}>{book.originalTitle}</Text>}
           <Byline book={book} />
-          <Text style={styles.meta}>{book.publicationYear}</Text>
-          {spelling ? <Text style={styles.meta}>{t(spelling)}</Text> : null}
-          {respelled ? <Text style={styles.note}>{t(respelled)}</Text> : null}
-          {!guest && <Pressable
-            disabled={favoriteMutation.isPending}
-            onPress={() => favoriteMutation.mutate()}
-            style={styles.favorite}>
-            <Ionicons
-              name={book.favorite ? 'bookmark' : 'bookmark-outline'}
-              size={20}
-              color={colors.primary}
-            />
-            <Text style={styles.favoriteText}>
-              {book.favorite ? t('Saved to favorites') : t('Save to favorites')}
-            </Text>
-          </Pressable>}
+          <View style={styles.facts}>
+            <LevelChip>{book.cefrLevel}</LevelChip>
+            <Text style={styles.meta}>{[languageName(book.language), t('{count} pages', { count: pagesOf(book.wordCount) }), book.publicationYear || null].filter(Boolean).join(' · ')}</Text>
+          </View>
+          {credit ? <Text style={styles.meta}>{credit}</Text> : null}
         </View>
       </View>
 
-      {/* Why to open it, before the button that does: one line, then a short paragraph. A book with neither shows nothing here. */}
+      <View style={styles.actions}>
+        <Button onPress={() => router.push({ pathname: '/reader/[bookId]', params: readerParams })}>
+          {guest
+            ? devicePosition > 0 ? t('Continue reading') : t('Start reading')
+            : book.progressPercentage ? t('Continue at {percentage}%', { percentage: book.progressPercentage }) : t('Start reading')}
+        </Button>
+        {!guest && (
+          <View style={styles.quietActions}>
+            {ownCompanion?.editionSlug && (
+              <QuietAction icon="language-outline" label={t('Read with {language}', { language: languageName(ownCompanion.language) })}
+                onPress={() => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel: ownCompanion.editionSlug! } })} />
+            )}
+            {downloaded ? (
+              <QuietAction icon="checkmark-circle" label={t('Offline · {size}', { size: formattedDownloadSize(downloaded.size) })} hint={t('Removes the offline copy')}
+                disabled={removeDownloadMutation.isPending} onPress={() => confirmRemoveDownload()} />
+            ) : (
+              <QuietAction icon="download-outline" label={downloadMutation.isPending ? t('Downloading…') : t('Download')} disabled={downloadMutation.isPending} onPress={() => downloadMutation.mutate()} />
+            )}
+          </View>
+        )}
+        {(downloadMutation.isError || removeDownloadMutation.isError) && (
+          <Text accessibilityRole="alert" style={styles.downloadError}>
+            {(downloadMutation.error || removeDownloadMutation.error) instanceof Error
+              ? (downloadMutation.error || removeDownloadMutation.error)?.message
+              : t('The offline copy could not be changed.')}
+          </Text>
+        )}
+      </View>
+
+      {/* Why to open it: one line, then a short paragraph. A book with neither shows nothing here. */}
       {pitch && (
         <View style={styles.pitch}>
           {!!pitch.hook && <Text style={styles.pitchHook}>{pitch.hook}</Text>}
@@ -213,119 +241,28 @@ export default function BookDetailsScreen() {
         </View>
       )}
 
-      <Button onPress={() => router.push({ pathname: '/reader/[bookId]', params: readerParams })}>
-        {guest
-          ? devicePosition > 0 ? t('Continue reading') : t('Start reading')
-          : book.progressPercentage ? t('Continue at {percentage}%', { percentage: book.progressPercentage }) : t('Start reading')}
-      </Button>
-      {ownCompanion?.editionSlug && (
-        <Button variant="secondary" onPress={() => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel: ownCompanion.editionSlug! } })}>
-          {t('Read with {language}', { language: languageName(ownCompanion.language) })}
-        </Button>
-      )}
+      <Editions book={book} others={others} onOpen={openVariant}
+        note={[spelling ? t(spelling) : null, respelled ? t(respelled) : null].filter(Boolean).join(' · ')} />
 
-      {guest ? null : downloaded ? (
-        <View style={styles.downloadRow}>
-          <View style={styles.downloadCopy}>
-            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-            <Text style={styles.downloadText}>{t('Available offline · {size}', { size: formattedDownloadSize(downloaded.size) })}</Text>
-          </View>
-          <Pressable disabled={removeDownloadMutation.isPending} onPress={() => removeDownloadMutation.mutate()} hitSlop={8}>
-            <Text style={styles.removeDownload}>{t('Remove')}</Text>
-          </Pressable>
-        </View>
+      {guest ? (
+        <GuestParallelRow
+          book={book}
+          onOpenParallel={(parallel) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel } })}
+          onRequest={(target) => setAuth({ kind: 'translation', book: book.title, language: target })}
+        />
       ) : (
-        <Button variant="secondary" loading={downloadMutation.isPending} onPress={() => downloadMutation.mutate()}>
-          {t('Download for offline reading')}
-        </Button>
-      )}
-      {(downloadMutation.isError || removeDownloadMutation.isError) && (
-        <Text accessibilityRole="alert" style={styles.downloadError}>
-          {(downloadMutation.error || removeDownloadMutation.error) instanceof Error
-            ? (downloadMutation.error || removeDownloadMutation.error)?.message
-            : t('The offline copy could not be changed.')}
-        </Text>
-      )}
-
-      <Card>
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {book.cefrLevel}
-            </Text>
-            <Text style={styles.statLabel}>{t('Level')}</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{pages}</Text>
-            <Text style={styles.statLabel}>{t('Est. pages')}</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{languageName(book.language)}</Text>
-            <Text style={styles.statLabel}>{t('Language')}</Text>
-          </View>
-        </View>
-      </Card>
-
-      <Card>
-        {guest ? (
-          <GuestParallelRow
-            book={book}
-            onOpenParallel={(parallel) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel } })}
-            onRequest={(target) => setAuth({ kind: 'translation', book: book.title, language: target })}
-          />
-        ) : (
-          <AlignmentRow
-            book={book}
-            onOpenParallel={(parallel) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel } })}
-          />
-        )}
-        {readingEditions.length > 1 && (
-          <>
-            <Text style={styles.sectionTitle}>{t('Read it in')}</Text>
-            <View style={styles.variants}>
-              {readingEditions.map((variant) => (
-                <Pressable
-                  key={`${variant.id}-${variant.language}`}
-                  onPress={() =>
-                    router.replace({
-                      pathname: '/book/[bookId]',
-                      params: { bookId: String(variant.id), language: variant.language, ...(variant.editionSlug ? { slug: variant.editionSlug } : {}) },
-                    })
-                  }
-                  style={[
-                    styles.variant,
-                    variant.id === book.id && styles.variantActive,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.variantText,
-                      variant.id === book.id && styles.variantTextActive,
-                    ]}>
-                    {editionLabel(variant)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-      </Card>
-
-      <WordsNeeded book={book} />
-      <Connections id={book.id} />
-      <BookDiscovery book={book} />
-
-      {credit && (
-        <Card>
-          <Text style={styles.sectionTitle}>{t('Translation')}</Text>
-          <Text style={styles.translator}>{credit}</Text>
-        </Card>
+        <AlignmentRow
+          book={book}
+          onOpenParallel={(parallel) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel } })}
+        />
       )}
 
       {chaptersQuery.data && chaptersQuery.data.length > 0 && (
         <Contents chapters={chaptersQuery.data} onOpen={(sequence) => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, chapter: String(sequence) } })} />
       )}
+      <BookDiscovery book={book} />
+      <Connections id={book.id} />
+
       {!guest && !!book.progressPercentage && (
         <Pressable
           accessibilityRole="button"
@@ -351,46 +288,79 @@ export default function BookDetailsScreen() {
   );
 }
 
+function QuietAction({ icon, label, hint, disabled, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; hint?: string; disabled?: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint={hint} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.quietAction, (pressed || disabled) && styles.pressed]}>
+      <Ionicons name={icon} size={17} color={colors.primary} />
+      <Text style={styles.quietActionText} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /**
- * What each edition in this language asks of a reader, counted: the same share of the text for
- * every row, one bar each against the edition that needs the most words.
+ * One list to choose an edition from (as on the web's book page): what it is, its level and the words it asks
+ * for. The bars compare the editions with each other, so an only edition has its figure and no bar.
  */
-function WordsNeeded({ book }: { book: BookDetails }) {
+function Editions({ book, others, note, onOpen }: { book: BookDetails; others: BookEditionVariant[]; note: string; onOpen(variant: BookEditionVariant): void }) {
   const { t } = useTranslation();
   const styles = useStyles();
-  const counted = book.vocabulary;
-  const editions = book.languageVariants.filter((variant) => variant.language === book.language);
-  const rows = counted ? compareVocabulary(editions) : null;
-  if (!counted || !rows) return null;
-  const facts = [
-    t('{words} words', { words: roundWords(counted.words).toLocaleString() }),
-    t('{headwords} different ones', { headwords: roundWords(counted.headwords).toLocaleString() }),
-    ...(counted.sentenceWords === null ? [] : [t('about {count} words a sentence', { count: Math.round(counted.sentenceWords) })]),
-  ];
+  const here = book.languageVariants.filter((variant) => variant.language === book.language);
+  const own: BookEditionVariant = here.find((variant) => variant.id === book.id) ?? book;
+  const editions = here.some((variant) => variant.id === book.id) ? here : [own, ...here];
+  const counted = compareVocabulary(editions);
+  const rows = [...editions].sort((a, b) => Number(b.editionType === 'original') - Number(a.editionType === 'original') || levelRank(b.cefrLevel) - levelRank(a.cefrLevel));
+  const facts = book.vocabulary ? [
+    t('{words} words', { words: roundWords(book.vocabulary.words).toLocaleString() }),
+    t('{headwords} different ones', { headwords: roundWords(book.vocabulary.headwords).toLocaleString() }),
+    ...(book.vocabulary.sentenceWords === null ? [] : [t('about {count} words a sentence', { count: Math.round(book.vocabulary.sentenceWords) })]),
+  ].join(' · ') : '';
+  if (rows.length < 2 && !counted && !others.length && !note) return null;
   return (
-    <Card>
-      <Text style={styles.sectionTitle}>{t('Words you need')}</Text>
-      {rows.map((row) => {
-        const current = row.edition.id === book.id;
-        return (
-          <View key={row.edition.id} accessible style={styles.wordsRow}>
-            <View style={styles.wordsHead}>
-              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{editionLabel(row.edition)}</Text>
-              <Text style={[styles.wordsLabel, current && styles.wordsCurrent]}>{`${row.words.toLocaleString()}${row.beyond ? '+' : ''}`}</Text>
-            </View>
-            {rows.length > 1 && (
-              <View style={styles.wordsTrack}>
-                <View style={[styles.wordsBar, current && styles.wordsBarCurrent, { width: `${Math.round(row.share * 100)}%` }]} />
-              </View>
-            )}
+    <View style={styles.block}>
+      {(rows.length > 1 || counted) && (
+        <View>
+          <View style={styles.editionHead}>
+            <SectionLabel>{rows.length > 1 ? t('Edition') : t('Words you need')}</SectionLabel>
+            {rows.length > 1 && !!counted && <SectionLabel>{t('Words you need')}</SectionLabel>}
           </View>
-        );
-      })}
-      <Text style={styles.wordsNote}>
-        {t('With that many of the most common {language} words you know {percent}% of the text, not counting names.', { language: languageName(book.language), percent: KNOWN_PERCENT })}
-      </Text>
-      <Text style={styles.wordsNote}>{facts.join(' · ')}</Text>
-    </Card>
+          {rows.map((edition) => {
+            const current = edition.id === book.id;
+            const row = counted?.find((entry) => entry.edition.id === edition.id);
+            return (
+              <Pressable key={edition.id} accessibilityRole="button" accessibilityState={{ selected: current }} disabled={current} onPress={() => onOpen(edition)}
+                style={({ pressed }) => [styles.edition, current && rows.length > 1 && styles.editionOn, pressed && styles.pressed]}>
+                <Text style={[styles.editionName, current && styles.editionTextOn]} numberOfLines={2}>{kindName(t, editionKind(edition.editionType, false, edition.literaryRegister))}</Text>
+                <Text style={styles.editionLevel}>{edition.cefrLevel}</Text>
+                <View style={styles.editionTrack}>
+                  {!!row && rows.length > 1 && <View style={[styles.editionBar, current && styles.editionBarOn, { width: `${Math.round(row.share * 100)}%` }]} />}
+                </View>
+                <Text style={[styles.editionWords, current && styles.editionTextOn]}>{row ? `${row.words.toLocaleString()}${row.beyond ? '+' : ''}` : ''}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {!!counted && (
+        <Text style={styles.note}>
+          {t('With that many of the most common {language} words you know {percent}% of the text, not counting names.', { language: languageName(book.language), percent: KNOWN_PERCENT })}
+        </Text>
+      )}
+      {!!(facts || note) && <Text style={styles.note}>{[facts, note].filter(Boolean).join('\n')}</Text>}
+      {others.length > 0 && (
+        <View style={styles.also}>
+          <SectionLabel>{t('Also in')}</SectionLabel>
+          <View style={styles.variants}>
+            {others.map((variant) => (
+              <Pressable key={variant.id} accessibilityRole="button" onPress={() => onOpen(variant)} style={({ pressed }) => [styles.variant, pressed && styles.pressed]}>
+                <Text style={styles.variantText}>{[languageName(variant.language), variant.cefrLevel].filter(Boolean).join(' · ')}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -408,12 +378,12 @@ function Contents({ chapters, onOpen }: { chapters: ChapterEnrichment[]; onOpen(
     chapterLevelRange(some.map((row) => ({ index: row.sequence - 1, anchor: `chapter-${row.sequence}`, title: row.title })), some);
   const range = rangeOf(chapters);
   const groups = groupChapters(chapters, (row) => row.part);
-  const rows = all ? groups : groups.slice(0, 8);
+  const rows = all ? groups : groups.slice(0, 6);
   return (
     <View style={styles.contents}>
       <View style={styles.contentsHead}>
-        <Text style={styles.contentsEyebrow}>{t('CONTENTS')}</Text>
-        {!!range && <Text style={styles.contentsRange}>{range}</Text>}
+        <Text style={styles.heading}>{t('Contents')}</Text>
+        <Text style={styles.contentsRange}>{[t('{count, plural, one {# section} other {# sections}}', { count: groups.length }), range].filter(Boolean).join(' · ')}</Text>
       </View>
       {rows.map((group) => {
         const opening = group.parts[0];
@@ -467,21 +437,20 @@ function GuestParallelRow({ book, onOpenParallel, onRequest }: { book: BookDetai
   const canRequest = !book.languageVariants.some(variant => variant.language === target);
   if (!companions.length && !canRequest) return null;
   return (
-    <>
-      <Text style={styles.sectionTitle}>{t('Parallel text')}</Text>
+    <View style={styles.also}>
+      <SectionLabel>{t('Parallel text')}</SectionLabel>
       <View style={styles.variants}>
         {companions.map((variant) => (
-          <Pressable key={variant.id} accessibilityRole="button" onPress={() => onOpenParallel(variant.editionSlug!)} style={styles.variant}>
-            <Text style={styles.variantText}>{editionLabel(variant)}</Text>
+          <Pressable key={variant.id} accessibilityRole="button" onPress={() => onOpenParallel(variant.editionSlug!)} style={({ pressed }) => [styles.variant, pressed && styles.pressed]}>
+            <Text style={styles.variantText}>{companions.some((other) => other.id !== variant.id && other.language === variant.language) ? [languageName(variant.language), variant.cefrLevel].filter(Boolean).join(' · ') : languageName(variant.language)}</Text>
           </Pressable>
         ))}
-        {canRequest && <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={[styles.variant, styles.variantAsk]}>
+        {canRequest && <Pressable accessibilityRole="button" onPress={() => onRequest(target)} style={({ pressed }) => [styles.variant, styles.variantAsk, pressed && styles.pressed]}>
           <Ionicons name="add" size={14} color={colors.primary} />
           <Text style={styles.variantText}>{t('Request a translation')}</Text>
         </Pressable>}
       </View>
-
-    </>
+    </View>
   );
 }
 
@@ -490,65 +459,61 @@ const useStyles = createThemedStyles((colors) => ({
   loading: { color: colors.muted, fontSize: 16 },
   errorTitle: { color: colors.ink, fontSize: 21, fontWeight: '600', textAlign: 'center' },
   errorText: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  hero: { flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
-  heroCopy: { flex: 1, gap: 9, paddingTop: 4 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 27, lineHeight: serifLineHeight(27), fontWeight: '600' },
-  author: { color: colors.muted, fontFamily: fonts.serif, fontSize: 18 },
-  meta: { color: colors.muted, fontWeight: '600' },
-  // What we did to the text, said once and quietly under the facts about it.
-  note: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  favorite: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 5 },
-  favoriteText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
-  pitch: { gap: 8 },
-  pitchHook: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: serifLineHeight(19) },
-  pitchText: { color: colors.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 23 },
-  stats: { flexDirection: 'row', alignItems: 'center' },
-  stat: { flex: 1, gap: 3, alignItems: 'center' },
-  divider: { width: 1, height: 32, backgroundColor: colors.line },
-  statValue: { color: colors.ink, fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  statLabel: { color: colors.muted, fontSize: 11 },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '600' },
+  page: { padding: 16, gap: 24 },
+  headerGuest: { paddingRight: 16 },
+  headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  hero: { flexDirection: 'row', gap: 18, alignItems: 'center' },
+  heroCopy: { flex: 1, gap: 6 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
+  meta: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  actions: { gap: 6 },
+  quietActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 22 },
+  quietAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  quietActionText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },
+  pitch: { gap: 7 },
+  pitchHook: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: titleLineHeight(18) },
+  pitchText: { color: colors.muted, fontSize: 15, lineHeight: 23 },
+  heading: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
+  block: { gap: 10 },
+  also: { gap: 10 },
+  editionHead: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 },
+  edition: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 8 },
+  editionOn: { backgroundColor: colors.accentSoft },
+  editionName: { width: 104, color: colors.ink, fontSize: 14 },
+  editionTextOn: { color: colors.primary, fontFamily: fonts.sansSemibold },
+  editionLevel: { width: 26, color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 12 },
+  editionTrack: { flex: 1, height: 4, overflow: 'hidden', borderRadius: 2 },
+  editionBar: { height: 4, borderRadius: 2, backgroundColor: colors.primary, opacity: 0.4 },
+  editionBarOn: { opacity: 1 },
+  editionWords: { minWidth: 52, color: colors.ink, fontSize: 14, textAlign: 'right' },
+  note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   variants: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  variant: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, backgroundColor: colors.canvas },
-  variantActive: { backgroundColor: colors.primary },
-  variantText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  variantTextActive: { color: colors.onPrimary },
-  variantAsk: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, backgroundColor: 'transparent' },
-  wordsRow: { gap: 6 },
-  wordsHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  wordsLabel: { color: colors.muted, fontSize: 13 },
-  wordsCurrent: { color: colors.ink, fontWeight: '600' },
-  wordsTrack: { height: 6, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.canvas },
-  wordsBar: { height: 6, borderRadius: 3, backgroundColor: colors.primary, opacity: 0.4 },
-  wordsBarCurrent: { opacity: 1 },
-  wordsNote: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  variant: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  variantAsk: { borderStyle: 'dashed', backgroundColor: 'transparent' },
+  variantText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13 },
   contents: { gap: 2 },
-  contentsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 6 },
-  contentsEyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
+  contentsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 6 },
   contentsRange: { color: colors.muted, fontFamily: fonts.sans, fontSize: 12 },
-  contentsRow: { minHeight: 44, flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  contentsRow: { minHeight: 44, flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.line },
   contentsPart: { minHeight: 44, flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingLeft: 40, paddingRight: 4, paddingVertical: 8 },
   contentsPartName: { minWidth: 44, color: colors.ink, fontSize: 13 },
-  contentsPartText: { flex: 1, color: colors.muted, fontSize: 12.5 },
+  contentsPartText: { flex: 1, color: colors.muted, fontSize: 13 },
   contentsParts: { color: colors.primary, fontSize: 12 },
   contentsRowPressed: { backgroundColor: colors.accentSoft },
-  contentsNumber: { width: 24, color: colors.metadata, fontFamily: fonts.sans, fontSize: 11 },
+  contentsNumber: { width: 20, color: colors.metadata, fontFamily: fonts.sans, fontSize: 11 },
   contentsCopy: { flex: 1, gap: 2 },
-  contentsTitle: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 15 },
+  contentsTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 15 },
   contentsTitleFront: { color: colors.muted },
-  contentsDescription: { color: colors.muted, fontSize: 12.5 },
+  contentsDescription: { color: colors.muted, fontSize: 13 },
   contentsLevel: { minWidth: 18, color: colors.muted, fontFamily: fonts.sans, fontSize: 11, textAlign: 'right' },
   contentsMore: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   contentsMoreText: { color: colors.primary, fontSize: 14, fontWeight: '600' },
-  translator: { color: colors.primary, fontSize: 14, fontStyle: 'italic' },
   resetAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   resetActionPressed: { opacity: 0.7 },
   resetActionText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   rightsAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  rightsActionText: { color: colors.muted, fontSize: 12.5, textDecorationLine: 'underline' },
-  downloadRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 20, paddingHorizontal: 15, backgroundColor: colors.successSoft },
-  downloadCopy: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  downloadText: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: '600' },
-  removeDownload: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  rightsActionText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
   downloadError: { color: colors.danger, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 }));

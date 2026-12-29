@@ -12,7 +12,7 @@ import { LearningTab } from '@/components/settings/learning-tab';
 import { ProfileTab } from '@/components/settings/profile-tab';
 import { useAuth } from '@/src/auth-context';
 import { msg } from '@/src/i18n';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 type Tab = 'profile' | 'account' | 'learning' | 'app';
 const tabs: { key: Tab; label: string }[] = [
@@ -100,7 +100,7 @@ const useStyles = createThemedStyles((colors) => ({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4 },
   headingCopy: { flex: 1, gap: 3 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   caption: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   // The pinned wrapper paints its own ground so the content scrolling under it never shows through.
   // Native ScrollView moves the sticky child's style onto its own wrapper and gives the child

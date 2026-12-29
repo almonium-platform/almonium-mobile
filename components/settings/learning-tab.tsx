@@ -3,14 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { VarietyPicker } from '@/components/variety-picker';
 import { selectedVariety } from '@/src/language-varieties';
 import { PaywallModal } from '@/components/paywall-modal';
 import { ActionPill, LimitLine, Row, Section } from '@/components/settings/shared';
 import { Sheet } from '@/components/sheet';
-import { Button } from '@/components/ui';
+import { Button, Toggle } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { languageColours } from '@/src/crest';
@@ -19,7 +19,7 @@ import { msg } from '@/src/i18n';
 import { languageName, sortLanguages } from '@/src/languages';
 import { activeLanguageAllowance } from '@/src/membership';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, useTheme } from '@/src/theme';
 import type { CefrLevel, Learner } from '@/src/types';
 
 export const levels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -173,7 +173,7 @@ export function LearningTab() {
   return (
     <View style={styles.tab}>
       <Section
-        eyebrow={t('I KNOW')}
+        eyebrow={t('I know')}
         action={<ActionPill label={t('Edit')} onPress={() => { setFluentDraft(known); setFluentVisible(true); }} />}>
         <View style={styles.chips}>
           {known.map((code) => (
@@ -184,7 +184,7 @@ export function LearningTab() {
         </View>
       </Section>
 
-      <Section eyebrow={t('I’M LEARNING')} caption={t('{count} of {allowance} active', { count: activeCount, allowance: unlimited ? learners.length : allowance })}>
+      <Section eyebrow={t('I’m learning')} caption={t('{count} of {allowance} active', { count: activeCount, allowance: unlimited ? learners.length : allowance })}>
         {learners.map((learner) => {
           const crest = crestFor(learner.language);
           const busy = busyLanguage === learner.language;
@@ -214,13 +214,10 @@ export function LearningTab() {
                   <Ionicons name="chevron-down" size={12} color={colors.muted} />
                 </Pressable>
                 {unlimited || allowance > 1 ? (
-                  <Switch
+                  <Toggle
                     disabled={busy || (!learner.active && !unlimited && activeCount >= allowance) || (learner.active && activeCount <= 1)}
                     value={learner.active}
                     onValueChange={(active) => void update(learner, { active })}
-                    trackColor={{ false: colors.line, true: colors.actionTrack }}
-                    thumbColor={learner.active ? colors.action : colors.muted}
-                    ios_backgroundColor={colors.line}
                   />
                 ) : (
                   !learner.active && (
@@ -433,7 +430,7 @@ const useStyles = createThemedStyles((colors) => ({
   levelPillText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   addIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   levelList: { gap: 4 },
   levelRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   levelRowSelected: { backgroundColor: colors.accentSoft },
@@ -453,5 +450,5 @@ const useStyles = createThemedStyles((colors) => ({
   pickCode: { width: 34, color: colors.metadata, fontSize: 11, fontWeight: '600', letterSpacing: 0.8 },
   pickCopy: { flex: 1, gap: 2 },
   pickName: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  pickFeatures: { color: colors.metadata, fontSize: 11.5 },
+  pickFeatures: { color: colors.metadata, fontSize: 12 },
 }));

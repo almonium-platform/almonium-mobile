@@ -18,7 +18,7 @@ import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { msg } from '@/src/i18n';
 import { languageName, sortLanguages } from '@/src/languages';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, useTheme } from '@/src/theme';
 import type { CefrLevel, SetupStep } from '@/src/types';
 
 const steps: SetupStep[] = ['WELCOME', 'LANGUAGES', 'LEVEL', 'INTERESTS', 'PROFILE', 'GREETING'];
@@ -27,37 +27,37 @@ const featuredLanguages = ['DE', 'EN', 'FR', 'ES', 'PL'];
 
 const copy: Record<SetupStep, { eyebrow: string; title: string; description: string }> = {
   WELCOME: {
-    eyebrow: msg('WELCOME'),
+    eyebrow: msg('Welcome'),
     title: msg('Your next language lives in stories.'),
     description: msg('A short setup shapes your shelf around what you know and what you are learning. No plan to pick, nothing to pay.'),
   },
   LANGUAGES: {
-    eyebrow: msg('LANGUAGES'),
+    eyebrow: msg('Languages'),
     title: msg('What are you learning?'),
     description: msg('Pick one to begin. You can add more later.'),
   },
   LEVEL: {
-    eyebrow: msg('LEVEL'),
+    eyebrow: msg('Level'),
     title: msg('How much can you read?'),
     description: msg('Pick whichever sounds most like you. You can change it whenever you like.'),
   },
   INTERESTS: {
-    eyebrow: msg('INTERESTS'),
+    eyebrow: msg('Interests'),
     title: msg('Tune your recommendations.'),
     description: msg('Pick anything you enjoy — or skip this for now.'),
   },
   PROFILE: {
-    eyebrow: msg('PROFILE'),
+    eyebrow: msg('Profile'),
     title: msg('Make it yours.'),
     description: msg('Both are already set — continue to keep them.'),
   },
   GREETING: {
-    eyebrow: msg('READY'),
+    eyebrow: msg('Ready'),
     title: msg('That’s everything. Let’s open a book.'),
     description: msg('Almo will be around when a shelf is empty or something needs another try.'),
   },
   COMPLETED: {
-    eyebrow: msg('READY'),
+    eyebrow: msg('Ready'),
     title: msg('Your shelf is ready.'),
     description: msg('Time to find your first book.'),
   },
@@ -180,7 +180,7 @@ export default function OnboardingScreen() {
           <View key={item} style={[styles.plank, index <= stepIndex && styles.plankDone]} />
         ))}
       </View>
-      <Text style={styles.progressLabel}>{t('STEP {step} OF {total}', { step: Math.min(stepIndex + 1, steps.length), total: steps.length })}</Text>
+      <Text style={styles.progressLabel}>{t('Step {step} of {total}', { step: Math.min(stepIndex + 1, steps.length), total: steps.length })}</Text>
       <View style={styles.intro}>
         <Text style={styles.eyebrow}>{t(currentCopy.eyebrow)}</Text>
         <Title>{t(currentCopy.title)}</Title>
@@ -409,20 +409,20 @@ export default function OnboardingScreen() {
 const useStyles = createThemedStyles((colors) => ({
   topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  logo: { color: colors.primary, fontSize: 13, fontWeight: '600', letterSpacing: 2 },
+  logo: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   planks: { flexDirection: 'row', gap: 4 },
   plank: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.line },
   plankDone: { backgroundColor: colors.primary },
-  progressLabel: { alignSelf: 'flex-end', color: colors.metadata, fontSize: 10, fontWeight: '600', letterSpacing: 1.2 },
+  progressLabel: { alignSelf: 'flex-end', fontFamily: fonts.sansMedium, fontSize: 13, color: colors.metadata },
   intro: { gap: 10, paddingVertical: 10 },
-  eyebrow: { color: colors.primary, fontSize: 12, fontWeight: '600', letterSpacing: 1.5 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   description: { color: colors.muted, fontSize: 16, lineHeight: 24 },
   feature: { flexDirection: 'row', gap: 13, alignItems: 'flex-start' },
   featureCopy: { flex: 1, gap: 3 },
   featureTitle: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   featureText: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  finePrint: { color: colors.muted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
-  finePrintLeft: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  finePrint: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  finePrintLeft: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   fieldGroup: { gap: 7 },
   languageCards: { gap: 7 },
@@ -433,8 +433,8 @@ const useStyles = createThemedStyles((colors) => ({
   languageCodeSelected: { color: colors.primary },
   languageCopy: { flex: 1, gap: 2 },
   languageName: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  languageFeatures: { color: colors.metadata, fontSize: 11.5 },
-  readingFrom: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
+  languageFeatures: { color: colors.metadata, fontSize: 12 },
+  readingFrom: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   readingFromValue: { color: colors.ink, fontWeight: '600' },
   link: { color: colors.primary, fontWeight: '600' },
   levelOptions: { gap: 7 },
@@ -453,7 +453,7 @@ const useStyles = createThemedStyles((colors) => ({
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   chipTextSelected: { color: colors.onPrimary },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   search: { minHeight: 48, borderRadius: 999, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
   pickList: { gap: 2 },
   pickRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 },

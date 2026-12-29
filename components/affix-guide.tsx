@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { affixIn, formations, matchingGuides } from '@/src/affixes';
 import { api } from '@/src/api';
-import { createThemedStyles, fonts, serifLineHeight, shadows } from '@/src/theme';
+import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, shadows } from '@/src/theme';
 
 type Props = {
   language: string;
@@ -158,19 +158,19 @@ export function AffixGuide({ language, form, word, open }: Props) {
 
 // The card, the headline and the label sizes are the word sheet's (app/(tabs)/lookup.tsx).
 const useStyles = createThemedStyles(colors => ({
-  card: { padding: 18, gap: 22, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  card: { padding: 18, gap: 22, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   group: { gap: 12 },
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12 },
-  title: { fontFamily: fonts.serif, color: colors.ink, fontSize: 34, lineHeight: serifLineHeight(34) },
+  title: { fontFamily: fonts.serif, color: colors.ink, fontSize: 28, lineHeight: titleLineHeight(28) },
   kind: { color: colors.primary, fontFamily: fonts.serifRegular, fontSize: 17, lineHeight: serifLineHeight(17), fontStyle: 'italic' },
   pattern: { flexDirection: 'row', gap: 11 },
   // The number stands beside the meaning, one line below the classes.
-  number: { minWidth: 12, paddingTop: 22, color: colors.metadata, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(19) },
+  number: { minWidth: 12, paddingTop: 22, color: colors.metadata, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
   body: { flex: 1 },
   classes: { color: colors.primary, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 22, fontStyle: 'italic' },
-  meaning: { fontFamily: fonts.serif, color: colors.ink, fontSize: 19, lineHeight: serifLineHeight(19) },
+  meaning: { fontFamily: fonts.serif, color: colors.ink, fontSize: 19, lineHeight: titleLineHeight(19) },
   copy: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14, lineHeight: 21 },
-  label: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 20 },
+  label: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 20 },
   examples: { marginTop: 10 },
   example: { paddingBottom: 10, borderTopWidth: 1, borderTopColor: colors.line },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -180,19 +180,19 @@ const useStyles = createThemedStyles(colors => ({
   base: { minHeight: 44, minWidth: 44, flexShrink: 1, justifyContent: 'center' },
   baseText: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 16.5, lineHeight: serifLineHeight(16.5) },
   made: { minHeight: 44, flexShrink: 1, justifyContent: 'center' },
-  madeText: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
+  madeText: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   gloss: { marginTop: -5 },
   affix: { color: colors.primary },
   caution: { gap: 3, padding: 14, borderRadius: 16, backgroundColor: colors.nested },
   cautionTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19 },
   formation: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
   part: { minHeight: 32, justifyContent: 'center' },
-  partText: { color: colors.primary, fontFamily: fonts.serif, fontSize: 15, lineHeight: serifLineHeight(15) },
+  partText: { color: colors.primary, fontFamily: fonts.serif, fontSize: 15, lineHeight: titleLineHeight(15) },
   fold: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   foldText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
   others: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -12 },
   other: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22 },
   otherHere: { backgroundColor: colors.accentSoft },
-  otherText: { color: colors.primary, fontFamily: fonts.serif, fontSize: 16.5, lineHeight: serifLineHeight(16.5) },
+  otherText: { color: colors.primary, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
   otherTextHere: { color: colors.ink },
 }));

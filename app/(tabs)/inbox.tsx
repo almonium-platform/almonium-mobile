@@ -11,7 +11,7 @@ import { useAuth } from '@/src/auth-context';
 import { useChat } from '@/src/chat-client';
 import { relativeTime } from '@/src/card-utils';
 import { languageName } from '@/src/languages';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import type { AppNotification, NotificationType } from '@/src/types';
 
 const iconForType: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
@@ -104,10 +104,7 @@ export default function InboxScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.headerRow}>
-              <View style={styles.headerCopy}>
-                <Text style={styles.eyebrow}>{t('INBOX')}</Text>
-                <Text style={styles.hero}>{t('What’s new.')}</Text>
-              </View>
+              <Text accessibilityRole="header" style={styles.hero}>{t('Inbox')}</Text>
               {unread > 0 && (
                 <Pressable
                   disabled={allReadMutation.isPending}
@@ -117,18 +114,13 @@ export default function InboxScreen() {
                 </Pressable>
               )}
             </View>
-            <Text style={styles.caption}>
-              {t('Friend activity, finished imports and the translations you asked for appear here.')}
-            </Text>
             {/* The bell counts waiting messages, so its destination has to lead to them. */}
             {unreadChats > 0 && (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/chat')}
                 style={({ pressed }) => [styles.messagesRow, pressed && styles.pressed]}>
-                <View style={styles.messagesIcon}>
-                  <Ionicons name="chatbubbles" size={19} color={colors.white} />
-                </View>
+                <View style={styles.icon}><Ionicons name="chatbubbles-outline" size={20} color={colors.primary} /></View>
                 <View style={styles.copy}>
                   <Text style={styles.title}>{t('Messages')}</Text>
                   <Text style={styles.message}>
@@ -141,7 +133,7 @@ export default function InboxScreen() {
             {/* The list carries two states only: asked and ready. A declined request disappears quietly. */}
             {openOrders.length > 0 && (
               <View style={styles.requests}>
-                <Text style={styles.requestsLabel}>{t('YOUR REQUESTS')}</Text>
+                <Text style={styles.requestsLabel}>{t('Your requests')}</Text>
                 {openOrders.map((order) => (
                   <View key={order.id} style={styles.requestRow}>
                     <View style={styles.copy}>
@@ -174,21 +166,22 @@ export default function InboxScreen() {
           <Pressable
             onPress={() => openNotification(item)}
             onLongPress={() => confirmDelete(item)}
+            accessibilityHint={item.readAt ? t('Marks it unread. Hold to delete.') : t('Marks it read. Hold to delete.')}
             style={({ pressed }) => [
               styles.notification,
-              !item.readAt && styles.unread,
               pressed && styles.pressed,
             ]}>
-            <View style={[styles.icon, !item.readAt && styles.iconUnread]}>
+            <View style={styles.icon}>
               <Ionicons
                 name={iconForType[item.type] ?? 'notifications-outline'}
-                size={21}
-                color={colors.primaryDark}
+                size={20}
+                color={item.readAt ? colors.muted : colors.primary}
               />
             </View>
             <View style={styles.copy}>
               <View style={styles.titleRow}>
-                <Text style={styles.title} numberOfLines={1}>{calmText(item.title)}</Text>
+                <Text style={[styles.title, item.readAt && styles.titleRead]} numberOfLines={2}>{calmText(item.title)}</Text>
+                {!item.readAt && <View accessibilityLabel={t('Unread')} style={styles.dot} />}
                 <Text style={styles.time}>{relativeTime(item.createdAt)}</Text>
               </View>
               {!!item.message && <Text style={styles.message}>{calmText(item.message)}</Text>}
@@ -211,14 +204,9 @@ export default function InboxScreen() {
                   )}
                 </View>
               )}
-              <Text style={styles.action}>
-                {item.readAt ? t('Tap to mark unread · Hold to delete') : t('Tap to mark read · Hold to delete')}
-              </Text>
             </View>
-            {!item.readAt && <View style={styles.dot} />}
           </Pressable>
         )}
-        ItemSeparatorComponent={() => <View style={{ height: 11 }} />}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons
@@ -248,38 +236,32 @@ function calmText(value: string) {
 
 const useStyles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.canvas },
-  list: { flexGrow: 1, padding: 20, paddingBottom: 36, backgroundColor: colors.canvas },
-  header: { gap: 9, paddingBottom: 21 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerCopy: { flex: 1, gap: 3 },
-  eyebrow: { color: colors.primary, fontSize: 12, fontWeight: '600', letterSpacing: 1.5 },
-  hero: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), fontWeight: '600' },
-  caption: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  markAll: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 11, backgroundColor: colors.accentSoft },
-  markAllText: { color: colors.primaryDark, fontWeight: '600', fontSize: 12 },
-  requests: { gap: 4, borderRadius: 20, paddingHorizontal: 15, paddingVertical: 12, backgroundColor: colors.surface, ...shadows.card },
-  requestsLabel: { color: colors.primary, fontSize: 10.5, fontWeight: '600', letterSpacing: 1.3, paddingBottom: 4 },
-  requestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 10 },
+  list: { flexGrow: 1, padding: 16, paddingBottom: 36, backgroundColor: colors.canvas },
+  header: { gap: 10, paddingBottom: 6 },
+  headerRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hero: { flex: 1, color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
+  markAll: { minHeight: 44, justifyContent: 'center' },
+  markAllText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
+  requests: { paddingTop: 6 },
+  requestsLabel: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13, paddingBottom: 6 },
+  requestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12 },
   offline: { color: colors.primaryDark, fontSize: 12, fontWeight: '600', backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10 },
-  notification: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 15, borderRadius: 20, backgroundColor: colors.surface, ...shadows.card },
-  messagesRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4, padding: 15, borderRadius: 20, backgroundColor: colors.surface, ...shadows.card },
-  messagesIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.chatMine },
-  unread: { backgroundColor: colors.accentSoft },
-  icon: { width: 43, height: 43, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas },
-  iconUnread: { backgroundColor: colors.accentSoft },
-  copy: { flex: 1, gap: 5 },
+  notification: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border },
+  messagesRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  icon: { width: 24, alignItems: 'center', paddingTop: 1 },
+  copy: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flex: 1, color: colors.ink, fontSize: 15, fontWeight: '600' },
-  time: { color: colors.muted, fontSize: 11, fontWeight: '600' },
+  titleRead: { fontFamily: fonts.sans },
+  time: { color: colors.muted, fontSize: 12 },
   message: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  action: { color: colors.primary, fontSize: 10, fontWeight: '600', paddingTop: 1 },
   friendActions: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 4 },
   acceptAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, backgroundColor: colors.action },
   acceptText: { color: colors.onPrimary, fontSize: 12, fontWeight: '600' },
   declineAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, borderWidth: 1, borderColor: colors.line },
   declineText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   profileLink: { color: colors.primary, fontSize: 12, fontWeight: '600', paddingHorizontal: 4 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, marginTop: 7 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, },
   pressed: { opacity: 0.78 },
   empty: { flex: 1, minHeight: 420, alignItems: 'center', justifyContent: 'center', gap: 10 },
   emptyTitle: { color: colors.ink, fontWeight: '600', fontSize: 20 },

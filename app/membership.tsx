@@ -16,7 +16,7 @@ import { config } from '@/src/config';
 import { freeSavedItemLimit } from '@/src/limits';
 import { activeLanguageAllowance, membershipName, planDescribesMembership } from '@/src/membership';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import type { PlanOffer, PlanType, SubscriptionInfo } from '@/src/types';
 
 type Cadence = 'MONTHLY' | 'YEARLY';
@@ -88,7 +88,7 @@ export default function MembershipScreen() {
           <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <View style={styles.heading}>
-          <Text style={styles.eyebrow}>{t('MEMBERSHIP')}</Text>
+          <Text style={styles.eyebrow}>{t('Membership')}</Text>
           {premium ? (
             <GradientText style={styles.title}>{membershipTitle(t, subscription)}</GradientText>
           ) : (
@@ -151,7 +151,7 @@ export default function MembershipScreen() {
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.eyebrow}>{founderAvailable && config.externalPurchaseLinks ? t('FOUNDING MEMBER') : t('PREMIUM')}</Text>
+              <Text style={styles.eyebrow}>{founderAvailable && config.externalPurchaseLinks ? t('Founding member') : t('Premium')}</Text>
               <Text style={styles.sectionTitle}>{t('Everything in Free, plus')}</Text>
               <View style={styles.lines}>
                 {premiumLines.map((line) => (
@@ -308,10 +308,10 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   content: { padding: 16, paddingBottom: 38, gap: 16 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   heading: { gap: 6 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), fontWeight: '600' },
-  card: { gap: 14, borderRadius: 28, padding: 20, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
-  sectionTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 21, fontWeight: '600' },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), fontWeight: '600' },
+  card: { gap: 14, borderRadius: 16, padding: 20, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
+  sectionTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, fontWeight: '600' },
   receipts: { marginVertical: -10 },
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
   receiptRowAfterFirst: { borderTopWidth: 1, borderTopColor: colors.line },
@@ -333,8 +333,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   cadenceTextSelected: { color: colors.primaryDark },
   price: { gap: 3 },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  priceMain: { color: colors.ink, fontFamily: fonts.serif, fontSize: 28 },
+  priceMain: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26 },
   priceStruck: { color: colors.muted, fontSize: 15, textDecorationLine: 'line-through' },
   priceNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  footnote: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  footnote: { color: colors.muted, fontSize: 13, lineHeight: 18 },
 }));

@@ -69,7 +69,7 @@ import {
   saveReaderSettings,
   type ReaderSettings,
 } from '@/src/reader-settings';
-import { colors as lightColors, createThemedStyles, darkColors, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { colors as lightColors, createThemedStyles, darkColors, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import type { Bookshelf } from '@/src/types';
 import { useLearningActivity } from '@/src/use-activity';
 import { isUuid } from '@/src/uuid';
@@ -1181,7 +1181,7 @@ export default function ReaderScreen() {
             style={[styles.topChrome, { transform: [{ translateY: topTravel }] }]}>
             {guest ? (
               <GuestHeader onBack={() => router.back()} night={night}
-                onSignIn={() => askAccount({ kind: 'signin' })} onReadFree={() => askAccount({ kind: 'place', book: bookTitle })}>
+                onSignIn={() => askAccount({ kind: 'signin' })}>
                 {parallelActive && companion && (
                   <View style={styles.provenanceRow}>
                     <Text numberOfLines={1} style={styles.provenance}>{editionCode(primaryEdition) || sourceLanguage} ↔ {editionCode(companion)}</Text>
@@ -1363,7 +1363,7 @@ export default function ReaderScreen() {
         ) : (
           <>
             <View style={styles.settingsHeading}>
-              <Text style={styles.settingsTitle}>{t('WORDS FROM THIS CHAPTER')}</Text>
+              <Text style={styles.settingsTitle}>{t('Words from this chapter')}</Text>
               <Pressable accessibilityLabel={t('Close words')} onPress={closeWords} hitSlop={8} style={styles.sheetClose}>
                 <Ionicons name="close" size={20} color={colors.muted} />
               </Pressable>
@@ -1491,7 +1491,7 @@ export default function ReaderScreen() {
           </Pressable>
         </View>
         <View style={styles.settingGroup}>
-          <Text style={styles.settingLabel}>{t('PAGE')}</Text>
+          <Text style={styles.settingLabel}>{t('Page')}</Text>
           <View style={styles.optionRow}>
             <ReaderOption label={t('Paper')} selected={!night} onPress={() => update({ theme: 'paper' })} />
             <ReaderOption label={t('Night')} selected={night} onPress={() => update({ theme: 'night' })} />
@@ -1501,7 +1501,7 @@ export default function ReaderScreen() {
 
       {/* Companion: mode and edition in one sheet, since on a phone two sheets for one decision is one too many. */}
       <Sheet visible={companionVisible} onClose={() => setCompanionVisible(false)}>
-        <Text style={styles.settingsTitle}>{t('COMPANION')}</Text>
+        <Text style={styles.settingsTitle}>{t('Companion')}</Text>
         <View style={styles.rows}>
           {parallelModes.filter(mode => mode.value !== 'off').map(mode => {
             const selected = settings.parallel === mode.value;
@@ -1553,7 +1553,7 @@ export default function ReaderScreen() {
         <View style={styles.certificate}>
           <View style={styles.certificateInner}>
             <BrandMark size={44} />
-            <Text style={styles.certificateEyebrow}>{t('READ TO THE END')}</Text>
+            <Text style={styles.certificateEyebrow}>{t('Read to the end')}</Text>
             <Text style={styles.certificateTitle}>{bookTitle}</Text>
             <Text style={styles.certificateMeta}>
               {shelfBook?.author ? `${shelfBook.author} · ` : ''}
@@ -1659,15 +1659,15 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   readerBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, backgroundColor: colors.canvas, borderTopWidth: 1, borderTopColor: colors.line },
   barSpacer: { flex: 1 },
   endPanel: { gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderTopWidth: 1, borderTopColor: colors.line },
-  endPanelText: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
+  endPanelText: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   endContinue: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   pill: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   pillNight: { backgroundColor: darkColors.surface, borderColor: darkColors.border },
   pillActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
   pillActiveNight: { borderColor: darkColors.primary, backgroundColor: darkColors.accentSoft },
   pillPressed: { opacity: 0.75 },
-  pillText: { fontFamily: fonts.sansMedium, fontSize: 13.5 },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: serifLineHeight(22) },
+  pillText: { fontFamily: fonts.sansMedium, fontSize: 14 },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   sheetSubtitle: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12, marginTop: 2 },
   sheetClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   contentsList: { gap: 2 },
@@ -1678,7 +1678,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   contentsCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   contentsRowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   contentsFrame: { flexShrink: 1 },
-  contentsTabs: { alignSelf: 'flex-start', flexDirection: 'row', borderRadius: 30, backgroundColor: colors.track, padding: 3 },
+  contentsTabs: { alignSelf: 'flex-start', flexDirection: 'row', borderRadius: 16, backgroundColor: colors.track, padding: 3 },
   contentsTab: { borderRadius: 24, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   tabPressed: { opacity: 0.65 },
   castHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
@@ -1689,26 +1689,26 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   contentsTitle: { flex: 1, color: colors.ink, fontSize: 15.5 },
   contentsTitleCurrent: { fontFamily: fonts.sansSemibold, color: colors.primary },
   levelTag: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
-  contentsDescription: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
+  contentsDescription: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   backRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   wordsHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  wordsChapter: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20) },
+  wordsChapter: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   arrowButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.border },
   arrowDisabled: { opacity: 0.35 },
-  wordsList: { borderRadius: 20, paddingHorizontal: 4, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
+  wordsList: { borderRadius: 16, paddingHorizontal: 4, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   wordRow: { gap: 5, paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, borderRadius: 14 },
   wordRowFirst: { borderTopWidth: 0 },
   wordHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  wordLemma: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: serifLineHeight(18) },
+  wordLemma: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: titleLineHeight(18) },
   wordSurface: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12 },
-  savedMark: { color: colors.metadata, fontSize: 11.5, fontFamily: fonts.sansMedium },
-  wordExcerpt: { color: colors.muted, fontSize: 13.5, lineHeight: 19 },
+  savedMark: { color: colors.metadata, fontSize: 12, fontFamily: fonts.sansMedium },
+  wordExcerpt: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   wordMatch: { backgroundColor: colors.highlight, color: colors.ink },
   readerHeaderRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   provenanceRow: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingHorizontal: 8 },
   provenance: { flexShrink: 1, color: colors.muted, fontFamily: fonts.sans, fontSize: 11 },
   modeLink: { minHeight: 44, justifyContent: 'center' },
-  modeLinkText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 12.5 },
+  modeLinkText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 13 },
   circle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   circleNight: { backgroundColor: darkColors.surface, borderColor: darkColors.border },
   circleFilled: { borderColor: colors.primary, backgroundColor: colors.primary },
@@ -1730,8 +1730,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   barInk: { backgroundColor: colors.ink },
   barAccent: { backgroundColor: colors.primary },
   readerTitleCopy: { flex: 1, alignItems: 'center', gap: 1 },
-  readerTitle: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 12.5 },
-  readerMeta: { color: colors.metadata, fontSize: 10.5 },
+  readerTitle: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13 },
+  readerMeta: { color: colors.metadata, fontSize: 11 },
   headerTrack: { height: 3, backgroundColor: colors.line },
   headerBar: { height: 3, backgroundColor: colors.primary },
   toolbarNight: { backgroundColor: darkColors.surface },
@@ -1741,11 +1741,11 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   sheetLoading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
   sheetHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sheetHeadingCopy: { flex: 1, gap: 4 },
-  sheetEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30) },
+  sheetEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
   matchedReading: { backgroundColor: colors.highlight, color: colors.primary, fontWeight: '700' },
   sheetMeta: { color: colors.metadata, fontSize: 12 },
   sheetAudio: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
-  senses: { borderRadius: 20, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
+  senses: { borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   sense: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
   senseDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   senseIndex: { width: 16, color: colors.primary, fontSize: 12, paddingTop: 3 },
@@ -1753,23 +1753,23 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   definitionCopy: { flex: 1, gap: 7 },
   definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },
-  senseMarks: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
+  senseMarks: { color: colors.primary, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, fontStyle: 'italic' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
   sheetError: { color: colors.danger, fontSize: 12, lineHeight: 18, textAlign: 'center' },
-  capLine: { color: colors.muted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  capLine: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   capLink: { color: colors.primary, fontWeight: '600' },
   settingsHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  settingsTitle: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
+  settingsTitle: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   done: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   settingGroup: { gap: 4 },
-  settingLabel: { color: colors.metadata, fontSize: 10, fontWeight: '600', letterSpacing: 1.3, paddingBottom: 4 },
+  settingLabel: { color: colors.metadata, fontFamily: fonts.sansMedium, fontSize: 13, paddingBottom: 4 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11 },
   optionSelected: { backgroundColor: colors.accentSoft },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.border },
   dotSelected: { borderWidth: 6, borderColor: colors.primary },
   optionCopy: { flex: 1, gap: 3 },
   optionLabel: { color: colors.ink, fontSize: 15 },
-  optionNote: { color: colors.metadata, fontSize: 11.5, lineHeight: 16 },
+  optionNote: { color: colors.metadata, fontSize: 12, lineHeight: 16 },
   sample: { color: colors.reader, fontSize: 16, lineHeight: 21 },
   sampleSerif: { fontFamily: fonts.serifRegular },
   sampleSans: { fontFamily: fonts.sans },
@@ -1788,7 +1788,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   certificate: { padding: 10, backgroundColor: lightColors.canvas },
   certificateInner: { alignItems: 'center', gap: 10, padding: 22, borderWidth: 1, borderColor: '#612B5E' },
   certificateEyebrow: { color: '#872657', fontFamily: fonts.serifRegular, fontSize: 11, letterSpacing: 2.5 },
-  certificateTitle: { color: lightColors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: serifLineHeight(26), textAlign: 'center' },
+  certificateTitle: { color: lightColors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: titleLineHeight(24), textAlign: 'center' },
   certificateMeta: { color: lightColors.muted, fontFamily: fonts.serifRegular, fontSize: 13, fontStyle: 'italic', textAlign: 'center' },
   certificateRule: { width: 100, height: 1, backgroundColor: '#612B5E', opacity: 0.5, marginVertical: 4 },
   certificateNumbers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16 },

@@ -14,7 +14,7 @@ import { api } from '@/src/api';
 import { appleFirebaseCredential, googleFirebaseCredential, useAuth } from '@/src/auth-context';
 import { auth } from '@/src/firebase';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 type Provider = 'google.com' | 'apple.com' | 'password';
 type Pending = 'email' | 'password' | 'delete' | null;
@@ -119,7 +119,7 @@ export function AccountTab() {
 
   return (
     <View style={styles.tab}>
-      <Section eyebrow={t('EMAIL')}>
+      <Section eyebrow={t('Email')}>
         <Row
           label={profile?.email ?? firebaseUser?.email ?? ''}
           detail={firebaseUser?.emailVerified ? t('✓ Verified') : t('Not verified')}>
@@ -127,7 +127,7 @@ export function AccountTab() {
         </Row>
       </Section>
 
-      <Section eyebrow={t('HOW YOU SIGN IN')}>
+      <Section eyebrow={t('How you sign in')}>
         {providerRows.map((provider) => {
           const linked = has(provider.id);
           const unavailable = provider.id === 'apple.com' && Platform.OS !== 'ios' && !linked;
@@ -225,5 +225,5 @@ const useStyles = createThemedStyles((colors) => ({
   deleteRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
   deleteLabel: { color: colors.muted, fontSize: 14 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24) },
+  sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
 }));

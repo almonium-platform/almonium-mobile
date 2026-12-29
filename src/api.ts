@@ -1,4 +1,5 @@
 import { parseAffixes } from './affixes';
+import { parseCoverArt } from './cover-art';
 import type { Directory } from './directory';
 import type { ResolvedPassage } from './discover';
 import { auth } from '@/src/firebase';
@@ -288,6 +289,7 @@ export const api = {
   followAuthor: (person: string, follow: boolean) =>
     request<void>(`/books/author-follows/${encodeURIComponent(person)}`, { method: follow ? 'PUT' : 'DELETE' }),
   directory: () => publicRequest<Directory>('/public/library'),
+  coverArt: () => publicRequest<unknown>('/public/covers').then(parseCoverArt),
   publicBooks: () =>
     publicRequest<BookSummary[]>('/public/books'),
   book: (bookId: string, language: string) =>

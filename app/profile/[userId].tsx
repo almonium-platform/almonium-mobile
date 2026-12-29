@@ -16,7 +16,7 @@ import { config } from '@/src/config';
 import { useNotice } from '@/src/notice-context';
 import { languageName } from '@/src/languages';
 import { reportUser } from '@/src/moderation';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import type { RelationshipAction, UserProfile } from '@/src/types';
 
 export default function UserProfileScreen() {
@@ -75,14 +75,14 @@ export default function UserProfileScreen() {
             </View>
           ) : (
             <>
-              {!!user.fluentLangs?.length && <ProfileSection label={t('SPEAKS')}><Text style={styles.copy}>{user.fluentLangs.map(languageName).join(', ')}</Text></ProfileSection>}
+              {!!user.fluentLangs?.length && <ProfileSection label={t('Speaks')}><Text style={styles.value}>{user.fluentLangs.map(languageName).join(', ')}</Text></ProfileSection>}
               {!!user.targetLangs?.length && (
-                <ProfileSection label={t('LEARNING')}>
+                <ProfileSection label={t('Learning')}>
                   <View style={styles.chips}>{user.targetLangs.map((target) => <View key={target.language} style={styles.chip}><Text style={styles.chipText}>{languageName(target.language)} · {target.cefrLevel}</Text></View>)}</View>
                 </ProfileSection>
               )}
               {!!user.interests?.length && (
-                <ProfileSection label={t('LIKES')}><View style={styles.chips}>{user.interests.map((interest) => <View key={interest} style={styles.neutralChip}><Text style={styles.neutralChipText}>{interest}</Text></View>)}</View></ProfileSection>
+                <ProfileSection label={t('Likes')}><View style={styles.chips}>{user.interests.map((interest) => <View key={interest} style={styles.neutralChip}><Text style={styles.neutralChipText}>{interest}</Text></View>)}</View></ProfileSection>
               )}
             </>
           )}
@@ -193,17 +193,18 @@ const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 20, paddingBottom: 38, gap: 13 },
   center: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.canvas },
-  card: { alignItems: 'center', gap: 18, borderRadius: 30, padding: 24, backgroundColor: colors.surface, ...shadows.card },
+  card: { alignItems: 'center', gap: 18, borderRadius: 16, padding: 24, backgroundColor: colors.surface, ...shadows.card },
   identity: { alignItems: 'center', gap: 4 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 27, lineHeight: serifLineHeight(27), fontWeight: '600', textAlign: 'center' },
-  subtitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: serifLineHeight(19), fontWeight: '600', textAlign: 'center' },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: titleLineHeight(24), fontWeight: '600', textAlign: 'center' },
+  subtitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: titleLineHeight(19), fontWeight: '600', textAlign: 'center' },
   meta: { color: colors.muted, fontSize: 12, textAlign: 'center' },
   copy: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  value: { color: colors.ink, fontSize: 15, lineHeight: 21 },
   privateBlock: { alignItems: 'center', gap: 8, borderRadius: 18, padding: 17, backgroundColor: colors.canvas },
   section: { width: '100%', gap: 9, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 16 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: colors.accentSoft },
   chipText: { color: colors.primaryDark, fontSize: 12, fontWeight: '600' },
   neutralChip: { borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7, borderWidth: 1, borderColor: colors.line },

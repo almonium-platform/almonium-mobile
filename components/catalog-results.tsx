@@ -8,7 +8,7 @@ import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { type CatalogEntry, type CatalogHit, catalogMeta, isCatalogQuery, planCatalogResults, seriesPlace } from '@/src/catalog';
 import { freeFromLabel } from '@/src/public-domain';
-import { createThemedStyles, fonts, serifLineHeight, shadows } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows } from '@/src/theme';
 import { readersLabel } from '@/src/wanted';
 
 /** Rows shown before "Show N more". */
@@ -174,27 +174,27 @@ const useStyles = createThemedStyles((colors) => ({
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6 },
   kicker: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
-  card: { marginHorizontal: 16, paddingHorizontal: 18, paddingVertical: 4, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
+  card: { marginHorizontal: 16, paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   outline: { width: 30, height: 40, borderRadius: 3, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
   outlineLarge: { width: 44, height: 64 },
   outlineStack: { shadowColor: colors.border, shadowOffset: { width: 3, height: -3 }, shadowOpacity: 1, shadowRadius: 0 },
   seriesBooks: { marginLeft: 14, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.line, marginBottom: 6 },
-  place: { color: colors.metadata, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
+  place: { color: colors.metadata, fontFamily: fonts.sansSemibold, fontSize: 13 },
   rowCopy: { flex: 1, gap: 3 },
-  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
-  rowMeta: { color: colors.metadata, fontSize: 12.5 },
-  muted: { color: colors.muted, fontSize: 12.5 },
+  rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
+  rowMeta: { color: colors.metadata, fontSize: 13 },
+  muted: { color: colors.muted, fontSize: 13 },
   copyrightCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 16 },
   copyrightCopy: { flex: 1, alignItems: 'flex-start', gap: 5 },
-  copyrightTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: serifLineHeight(18) },
+  copyrightTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: titleLineHeight(18) },
   chipRow: { marginTop: 2, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 },
   chip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.cautionSoft },
-  chipText: { color: colors.caution, fontFamily: fonts.sansSemibold, fontSize: 11.5 },
-  countdown: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
-  copyrightText: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
+  chipText: { color: colors.caution, fontFamily: fonts.sansSemibold, fontSize: 12 },
+  countdown: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13 },
+  copyrightText: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   more: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  moreText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13.5 },
+  moreText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
   pressed: { opacity: 0.7 },
 }));

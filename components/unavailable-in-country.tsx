@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
-import { createThemedStyles, fonts, serifLineHeight } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 
 /**
  * What a book screen or the reader shows when the book answered 451: it is still under copyright
@@ -33,6 +33,6 @@ export function UnavailableInCountry({ guest }: { guest: boolean }) {
 const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, alignItems: 'stretch', justifyContent: 'center', gap: 22, paddingHorizontal: 28, paddingVertical: 48, backgroundColor: colors.canvas },
   copy: { gap: 10 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: serifLineHeight(24), textAlign: 'center' },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22), textAlign: 'center' },
   text: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
 }));

@@ -8,7 +8,7 @@ import { BookCover } from './book-cover';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { collectionsOn, discover, tagId, tags } from '@/src/discovery';
-import { createThemedStyles, fonts, serifLineHeight } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 import type { BookSummary } from '@/src/types';
 
 export function useCollections(books: BookSummary[], subject?: string) {
@@ -47,7 +47,7 @@ export function Collections({ shelf }: { shelf: ReturnType<typeof useCollections
   return (
     <View style={styles.group}>
       <Text style={styles.heading}>{t('Collections')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railBox} contentContainerStyle={styles.rail}>
         {rows.map(row => (
           <Pressable key={row.label} accessibilityRole="button" onPress={() => select(row.label)}
             style={({ pressed }) => [styles.row, styles.collection, pressed && styles.pressed]}>
@@ -82,14 +82,14 @@ export function BookDiscovery({ book }: { book: BookSummary }) {
   return (
     <View style={styles.group}>
       <View style={styles.tags}>
-        {links.map(tag => (
-          <Pressable key={tagId(tag)} accessibilityRole="link" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+        {links.slice(0, 6).map(tag => (
+          <Pressable key={tagId(tag)} accessibilityRole="link" hitSlop={5} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
             onPress={() => router.push({ pathname: firebaseUser ? '/library' : '/read', params: { language, subject: tagId(tag) } })}>
             <Text style={styles.label}>{t(tag.label)}</Text>
           </Pressable>
         ))}
       </View>
-      {!!similar.length && <Text style={styles.heading}>{t('More like this')}</Text>}
+      {!!similar.length && <Text style={[styles.heading, styles.more]}>{t('More like this')}</Text>}
       {similar.map(({ book: other, reasons }) => (
         <Pressable key={other.workSlug} accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           onPress={() => router.push({ pathname: '/book/[bookId]', params: { bookId: other.id, slug: other.editionSlug, language } })}>
@@ -97,7 +97,7 @@ export function BookDiscovery({ book }: { book: BookSummary }) {
           <View style={styles.copy}>
             <Text style={styles.title}>{other.title}</Text>
             <Text style={styles.author}>{[other.author, !other.levelProvisional && other.cefrLevel].filter(Boolean).join(' · ')}</Text>
-            <Text style={styles.label}>{reasons.map(reason => t(reason)).join(' · ')}</Text>
+            <Text style={styles.author} numberOfLines={1}>{reasons.map(reason => t(reason)).join(' · ')}</Text>
           </View>
         </Pressable>
       ))}
@@ -108,15 +108,17 @@ export function BookDiscovery({ book }: { book: BookSummary }) {
 
 const useStyles = createThemedStyles(colors => ({
   group: { gap: 10 },
-  rail: { gap: 12 },
+  railBox: { marginHorizontal: -16 },
+  rail: { gap: 12, paddingHorizontal: 16 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, borderRadius: 24, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line },
+  pill: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 34, borderRadius: 999, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border },
   label: { fontFamily: fonts.sansSemibold, fontSize: 13, color: colors.primary },
-  heading: { fontFamily: fonts.serif, fontSize: 20, lineHeight: serifLineHeight(20), color: colors.ink },
+  heading: { fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20), color: colors.ink },
+  more: { paddingTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
-  collection: { width: 225, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.surface },
+  collection: { width: 225, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, backgroundColor: colors.surface },
   copy: { flex: 1, gap: 3 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: serifLineHeight(16) },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
   author: { color: colors.muted, fontSize: 13 },
   credit: { color: colors.muted, fontSize: 11 },
   pressed: { opacity: 0.65 },

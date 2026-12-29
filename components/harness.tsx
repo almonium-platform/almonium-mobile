@@ -21,7 +21,7 @@ import {
   type RhythmWeek,
   type WeeklyTarget,
 } from '@/src/rhythm';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import { useSetRhythmTarget } from '@/src/use-rhythm';
 
 /**
@@ -84,7 +84,7 @@ export function Harness({
     return (
       <View style={styles.card} accessibilityState={{ busy: loading }}>
         <View style={styles.head}>
-          <Text style={styles.eyebrow}>{t('THE RECORD')}</Text>
+          <Text style={styles.eyebrow}>{t('The record')}</Text>
           <Text style={styles.languageLabel}>{name}</Text>
         </View>
         <WeekBand weeks={[]} crest={crest} />
@@ -113,7 +113,7 @@ export function Harness({
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <Text style={styles.eyebrow}>{t('THE RECORD')}</Text>
+        <Text style={styles.eyebrow}>{t('The record')}</Text>
         <Text style={styles.languageLabel}>{rhythm.editable ? name : t('{name} · set aside', { name })}</Text>
       </View>
       <WeekBand weeks={bandWeeks(rhythm)} crest={crest} dimmed={editing} />
@@ -188,7 +188,7 @@ export function Harness({
 const useStyles = createThemedStyles((colors) => ({
   card: { gap: 12, paddingVertical: 6 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   languageLabel: { color: colors.muted, fontSize: 12 },
   band: { flexDirection: 'row', gap: 5 },
   bandDimmed: { opacity: 0.4 },
@@ -200,7 +200,7 @@ const useStyles = createThemedStyles((colors) => ({
   cadenceQuiet: { color: colors.metadata, fontSize: 13 },
   link: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   panel: { gap: 12 },
-  panelTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: serifLineHeight(19) },
+  panelTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 19, lineHeight: titleLineHeight(19) },
   choices: { gap: 4 },
   choice: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   choiceSelected: { backgroundColor: colors.accentSoft },
@@ -209,7 +209,7 @@ const useStyles = createThemedStyles((colors) => ({
   choiceCopy: { flex: 1, gap: 2 },
   choiceLabel: { color: colors.ink, fontSize: 15 },
   choiceNote: { color: colors.metadata, fontSize: 12 },
-  panelNote: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  panelNote: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   panelActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   panelAction: { flex: 1 },
   cancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

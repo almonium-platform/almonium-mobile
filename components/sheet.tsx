@@ -107,8 +107,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   sheet: {
     // The cap lives on the moving frame, so a tall sheet shrinks into it instead of overflowing.
     flexShrink: 1,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     backgroundColor: isDark ? colors.overlay : colors.canvas,
     ...(isDark ? { borderWidth: 1, borderColor: colors.border } : shadows.media),
   },

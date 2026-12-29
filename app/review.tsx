@@ -22,7 +22,6 @@ import { analytics } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import {
   intentInstruction,
-  intentLabel,
   type ReviewAnswer,
   type ReviewSession,
   type ReviewSessionResult,
@@ -30,7 +29,7 @@ import {
 import { lightImpact, successHaptic } from '@/src/haptics';
 import { configureDailyReminder, dismissReviewReminderOffer, shouldOfferReviewReminder } from '@/src/reminders';
 import { useLearningActivity } from '@/src/use-activity';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 
 export default function ReviewScreen() {
   const { t } = useTranslation();
@@ -188,31 +187,11 @@ export default function ReviewScreen() {
           </Pressable>
           {due ? (
             <>
-              <Text style={styles.eyebrow}>{t('REVIEW · {language}', { language })}</Text>
               <Text style={styles.overviewTitle}>{t('{count, plural, one {# word is due} other {# words are due}}', { count: due })}</Text>
               <Text style={styles.overviewCopy}>{t('Ten or fewer make a session. Leaving early never reschedules what you did not answer.')}</Text>
-              <View style={styles.summaryCard}>
-                {/* Three stacked groups, not columns: a phone reads down. */}
-                {[
-                  { label: t('Understand'), value: summary.data?.understandCount ?? 0 },
-                  { label: t('Produce'), value: summary.data?.produceCount ?? 0 },
-                  { label: t('Tell apart'), value: summary.data?.disambiguateCount ?? 0 },
-                ].map((group) => (
-                  <View key={group.label} style={styles.groupRow}>
-                    <Text style={styles.groupCount}>{group.value}</Text>
-                    <Text style={styles.groupLabel}>{group.label}</Text>
-                  </View>
-                ))}
-                <Text style={[styles.sessionCopy, styles.sessionCopySpaced]}>
-                  {t('{count} in this session · about {minutes, plural, one {# minute} other {# minutes}}', {
-                    count: summary.data?.sessionSize ?? 0,
-                    minutes: Math.max(1, Math.ceil((summary.data?.sessionSize ?? 0) * 0.7)),
-                  })}
-                </Text>
-              </View>
               {!!summary.data?.leeches.length && (
                 <View style={styles.leechPanel}>
-                  <Text style={styles.eyebrow}>{t('{count} STOPPED MOVING', { count: summary.data.leechCount })}</Text>
+                  <Text style={styles.eyebrow}>{t('{count} stopped moving', { count: summary.data.leechCount })}</Text>
                   <Text style={styles.leechCopy}>{t('These words need a different prompt shape before they return.')}</Text>
                   {summary.data.leeches.slice(0, 3).map((item) => (
                     <Pressable
@@ -235,7 +214,7 @@ export default function ReviewScreen() {
           ) : (
             <>
               <Almo pose="asleep" height={126} style={styles.almo} />
-              <Text style={styles.eyebrow}>{t('NOTHING DUE')}</Text>
+              <Text style={styles.eyebrow}>{t('Nothing due')}</Text>
               <Text style={styles.overviewTitle}>{t('You are clear for now')}</Text>
               <Text style={styles.stateCopy}>{t('Almo has nothing to ask you today. Reading a page will add more.')}</Text>
               <Button onPress={() => router.replace('/(tabs)/books')}>{t('Open your shelf')}</Button>
@@ -266,14 +245,13 @@ export default function ReviewScreen() {
         ) : (
           <ScrollView contentContainerStyle={styles.questionContent} keyboardShouldPersistTaps="handled">
             <View style={styles.questionHeading}>
-              <Text style={styles.eyebrow}>{intentLabel(current.intent).toUpperCase()}</Text>
               <Text style={styles.instruction}>{intentInstruction(current.intent)}</Text>
               <Text style={styles.prompt}>{current.prompt}</Text>
               {!!current.sourceContext && <Text style={styles.sourceContext}>“{current.sourceContext}”</Text>}
             </View>
             <View style={styles.answerGroup}>
-              <Text style={styles.answerLabel}>{t('Your answer')}</Text>
               <TextInput
+                accessibilityLabel={t('Your answer')}
                 autoFocus
                 value={answer}
                 onChangeText={setAnswer}
@@ -286,7 +264,7 @@ export default function ReviewScreen() {
             </View>
             {!!current.hints.length && (
               <View style={styles.hints}>
-                <Text style={styles.eyebrow}>{t('HINTS')}</Text>
+                <Text style={styles.eyebrow}>{t('Hints')}</Text>
                 <Text style={styles.hintIntro}>{t('Each one you open is recorded as part of this answer.')}</Text>
                 {current.hints.map((hint) => {
                   const opened = openedHints.includes(hint.type);
@@ -350,26 +328,26 @@ function FeedbackState({ feedback, prompt, sourceContext, submitting, mistypeRec
   return (
     <ScrollView contentContainerStyle={styles.feedbackContent}>
       <View style={styles.feedbackHeading}>
-        <Text style={styles.eyebrow}>{confused ? t('CLOSE, BUT THAT WAS THE OTHER ONE') : feedback.outcome === 'CORRECT' ? t('THAT HELD') : t('LET’S NAME THE DIFFERENCE')}</Text>
+        <Text style={styles.eyebrow}>{confused ? t('Close, but that was the other one') : feedback.outcome === 'CORRECT' ? t('That held') : t('Let’s name the difference')}</Text>
         <Text style={styles.feedbackTitle}>{confused ? t('You wrote {entry}', { entry: confused.entry }) : feedback.outcome === 'CORRECT' ? t('You had it.') : t('This one comes back.')}</Text>
       </View>
       <View style={styles.comparisonCard}>
         <View style={styles.comparisonClip}>
           <View style={styles.comparisonMuted}>
-            <Text style={styles.comparisonLabel}>{t('WHAT YOU WROTE')}</Text>
+            <Text style={styles.comparisonLabel}>{t('What you wrote')}</Text>
             <Text style={styles.comparisonEntry}>{confused?.entry || feedback.answer || t('Answer revealed')}</Text>
             {!!confused?.meaning && <Text style={styles.comparisonMeaning}>{confused.meaning}</Text>}
             {!!confused?.example && <Text style={styles.comparisonExample}>“{confused.example}”</Text>}
           </View>
           <View style={styles.comparisonAsked}>
-            <Text style={[styles.comparisonLabel, styles.comparisonLabelAsked]}>{t('WHAT WAS BEING ASKED')}</Text>
+            <Text style={[styles.comparisonLabel, styles.comparisonLabelAsked]}>{t('What was being asked')}</Text>
             <Text style={[styles.comparisonEntry, styles.comparisonEntryAsked]}>{feedback.expectedAnswer}</Text>
             <Text style={styles.comparisonMeaning}>{prompt}</Text>
             {!!sourceContext && <Text style={styles.comparisonExample}>“{sourceContext}”</Text>}
           </View>
           {confused && (
             <View style={styles.contrastPanel}>
-              <Text style={styles.contrastLabel}>{t('TELLING THEM APART')}</Text>
+              <Text style={styles.contrastLabel}>{t('Telling them apart')}</Text>
               <Text style={styles.contrastCopy}>{t('Both words now stay connected in tell-apart practice. The next prompt will keep their meanings in view.')}</Text>
             </View>
           )}
@@ -421,7 +399,7 @@ function CompleteState({ result, onDone }: { result: ReviewSessionResult; onDone
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.completeContent}>
         <View style={styles.completeIcon}><Ionicons name="checkmark" size={38} color={colors.onPrimary} /></View>
-        <Text style={styles.eyebrow}>{t('SESSION COMPLETE')}</Text>
+        <Text style={styles.eyebrow}>{t('Session complete')}</Text>
         <Text style={styles.overviewTitle}>{t('{count, plural, one {# word} other {# words}}', { count: result.total })}</Text>
         <View style={styles.summaryStats}>
           <SummaryStat value={result.straightThrough} label={t('Straight through')} />
@@ -430,7 +408,7 @@ function CompleteState({ result, onDone }: { result: ReviewSessionResult; onDone
         </View>
         {!!result.dessertSentences.length && (
           <View style={styles.dessertCard}>
-            <Text style={styles.dessertEyebrow}>{t('A SHORT RE-ENCOUNTER')}</Text>
+            <Text style={styles.dessertEyebrow}>{t('A short re-encounter')}</Text>
             <Text style={styles.dessertTitle}>{t('Saved sentences around the words that resisted')}</Text>
             {result.dessertSentences.slice(0, 3).map((sentence) => <Text key={sentence} style={styles.dessertCopy}>{sentence}</Text>)}
           </View>
@@ -454,88 +432,85 @@ function CompleteState({ result, onDone }: { result: ReviewSessionResult; onDone
 
 function SummaryStat({ value, label }: { value: number; label: string }) {
   const styles = useStyles();
-  return <View style={styles.summaryStat}><Text style={styles.summaryNumber}>{value}</Text><Text style={styles.summaryLabel}>{label.toUpperCase()}</Text></View>;
+  return <View style={styles.summaryStat}><Text style={styles.summaryNumber}>{value}</Text><Text style={styles.summaryLabel}>{label}</Text></View>;
 }
 
 const useStyles = createThemedStyles((colors, isDark) => ({
   flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.canvas },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, padding: 32, backgroundColor: colors.canvas },
-  stateTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, textAlign: 'center' },
+  stateTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, textAlign: 'center' },
   stateCopy: { maxWidth: 330, color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   overview: { flexGrow: 1, justifyContent: 'center', gap: 14, padding: 20 },
   almo: { alignSelf: 'center' },
   closeOverview: { position: 'absolute', top: 8, right: 12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 1.5 },
-  overviewTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), textAlign: 'center' },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  overviewTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), textAlign: 'center' },
   overviewCopy: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  summaryCard: { gap: 6, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
-  groupRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 8 },
-  groupCount: { width: 32, color: colors.primaryDark, fontFamily: fonts.serif, fontSize: 24 },
-  groupLabel: { color: colors.ink, fontSize: 15 },
+  summaryCard: { gap: 6, padding: 18, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   summaryStats: { width: '100%', flexDirection: 'row', justifyContent: 'space-around', gap: 8 },
   summaryStat: { flex: 1, alignItems: 'center', gap: 3 },
-  summaryNumber: { color: colors.ink, fontFamily: fonts.serif, fontSize: 25 },
-  summaryLabel: { color: colors.primary, fontSize: 9, letterSpacing: 0.7, textAlign: 'center' },
-  sessionCopy: { color: colors.muted, fontSize: 12.5, textAlign: 'center' },
+  summaryNumber: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22 },
+  summaryLabel: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13, textAlign: 'center' },
+  sessionCopy: { color: colors.muted, fontSize: 13, textAlign: 'center' },
   sessionCopySpaced: { paddingTop: 10 },
-  leechPanel: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: colors.surface, ...shadows.card },
+  leechPanel: { gap: 8, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   leechCopy: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   leechRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingTop: 9, borderTopWidth: 1, borderTopColor: colors.line },
   leechEntryCopy: { flex: 1, gap: 2 },
   leechEntry: { flex: 1, color: colors.ink, fontFamily: fonts.serif, fontSize: 16 },
   leechMeta: { color: colors.metadata, fontSize: 11 },
-  leechAction: { alignSelf: 'center', color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 11.5 },
-  error: { color: colors.danger, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+  leechAction: { alignSelf: 'center', color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 12 },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   sessionHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   planks: { flex: 1, flexDirection: 'row', gap: 4 },
   plank: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.disabled },
   plankDone: { backgroundColor: colors.primary },
-  progressText: { color: colors.metadata, fontSize: 11.5 },
+  progressText: { color: colors.metadata, fontSize: 12 },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   questionContent: { flexGrow: 1, justifyContent: 'center', gap: 18, padding: 20, paddingBottom: 32 },
   questionHeading: { alignItems: 'center', gap: 9 },
-  instruction: { color: colors.muted, fontSize: 13.5 },
-  prompt: { color: colors.ink, fontFamily: fonts.serif, fontSize: 29, lineHeight: serifLineHeight(29), textAlign: 'center' },
+  instruction: { color: colors.muted, fontSize: 14 },
+  prompt: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), textAlign: 'center' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 15, lineHeight: 23, fontStyle: 'italic', textAlign: 'center' },
   answerGroup: { gap: 7 },
   answerLabel: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13 },
   answerInput: { minHeight: 54, paddingHorizontal: 18, borderWidth: 1, borderColor: colors.border, borderRadius: 27, backgroundColor: colors.surface, color: colors.ink, fontSize: 16, ...shadows.field },
   hints: { gap: 8 },
-  hintIntro: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+  hintIntro: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   hint: { minHeight: 48, justifyContent: 'center', gap: 8, padding: 13, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.surface },
   hintOpen: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
   hintHeading: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  hintLabel: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13.5 },
+  hintLabel: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 14 },
   hintCost: { color: colors.metadata, fontSize: 11 },
-  hintContent: { color: colors.primaryDark, fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLineHeight(17) },
+  hintContent: { color: colors.primaryDark, fontFamily: fonts.serif, fontSize: 17, lineHeight: titleLineHeight(17) },
   revealAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   revealText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 13 },
   feedbackContent: { flexGrow: 1, justifyContent: 'center', gap: 14, padding: 16, paddingBottom: 30 },
   feedbackHeading: { gap: 6, paddingHorizontal: 4 },
-  feedbackTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: serifLineHeight(26) },
+  feedbackTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: titleLineHeight(24) },
   // Shadow and clipping live on separate views: an Android view that casts a boxShadow and also
   // clips loses its children.
-  comparisonCard: { borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
-  comparisonClip: { overflow: 'hidden', borderRadius: 24 },
+  comparisonCard: { borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
+  comparisonClip: { overflow: 'hidden', borderRadius: 16 },
   comparisonMuted: { gap: 6, padding: 17, backgroundColor: colors.nested },
   comparisonAsked: { gap: 6, padding: 17 },
-  comparisonLabel: { color: colors.metadata, fontSize: 10.5, letterSpacing: 1.2 },
+  comparisonLabel: { color: colors.metadata, fontFamily: fonts.sansMedium, fontSize: 13 },
   comparisonLabelAsked: { color: colors.primary },
   comparisonEntry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 23 },
   comparisonEntryAsked: { color: colors.primary },
-  comparisonMeaning: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
+  comparisonMeaning: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   comparisonExample: { color: colors.reader, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21 },
   contrastPanel: { gap: 5, padding: 15, backgroundColor: isDark ? colors.overlay : colors.ink },
-  contrastLabel: { color: colors.accentBorder, fontSize: 10.5, letterSpacing: 1.2 },
-  contrastCopy: { color: isDark ? colors.ink : colors.canvas, fontSize: 13.5, lineHeight: 20 },
-  confusionNote: { color: colors.muted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
-  leechNotice: { padding: 12, borderRadius: 14, backgroundColor: colors.accentSoft, color: colors.primaryDark, fontSize: 12.5, lineHeight: 18 },
+  contrastLabel: { color: colors.accentBorder, fontFamily: fonts.sansMedium, fontSize: 13 },
+  contrastCopy: { color: isDark ? colors.ink : colors.canvas, fontSize: 14, lineHeight: 20 },
+  confusionNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  leechNotice: { padding: 12, borderRadius: 14, backgroundColor: colors.accentSoft, color: colors.primaryDark, fontSize: 13, lineHeight: 18 },
   completeContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
   completeIcon: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: colors.primary },
   dessertCard: { width: '100%', gap: 9, padding: 20, borderRadius: 24, backgroundColor: isDark ? colors.overlay : colors.reader, ...shadows.card },
-  dessertEyebrow: { color: colors.accentBorder, fontSize: 10, letterSpacing: 1.3 },
-  dessertTitle: { color: colors.canvas, fontFamily: fonts.serif, fontSize: 21, lineHeight: serifLineHeight(21) },
+  dessertEyebrow: { color: colors.accentBorder, fontFamily: fonts.sansMedium, fontSize: 13 },
+  dessertTitle: { color: colors.canvas, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   dessertCopy: { color: colors.canvas, fontFamily: fonts.serifRegular, fontSize: 16, lineHeight: 25, opacity: 0.82 },
   reminderOffer: { width: '100%', alignItems: 'center', gap: 9, borderRadius: 24, padding: 18, backgroundColor: colors.surface, ...shadows.card },
   reminderTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20 },

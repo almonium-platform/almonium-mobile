@@ -28,7 +28,7 @@ describe('Almonium visual system', () => {
   });
 
   it('reserves green for success rather than the brand accent', () => {
-    expect(colors.success).toBe('#16BA7F');
+    expect(colors.success).toBe('#2F7468');
     expect(colors.primary).not.toBe(colors.success);
     expect(colors.successMuted).not.toBe(colors.success);
     expect(darkColors.successMuted).not.toBe(darkColors.success);
@@ -49,7 +49,7 @@ describe('Almonium visual system', () => {
 
   it('uses mobile-safe rounded controls', () => {
     expect(radii.control).toBe(999);
-    expect(radii.panel).toBeGreaterThanOrEqual(20);
+    expect([radii.card, radii.panel, radii.sheet, radii.paper]).toEqual([16, 16, 24, 4]);
   });
 });
 

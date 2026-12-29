@@ -10,7 +10,7 @@ import { config } from '@/src/config';
 import type { Translate } from '@/src/i18n';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 /** Why the sheet opened: it always says so in one line, so the form is never a wall between the reader and the book. */
 export type AuthReason =
@@ -76,7 +76,7 @@ export function AuthSheet({ reason, onClose, onSignedIn }: { reason: AuthReason 
   const title = reasonTitle(reason, t);
   return (
     <Sheet visible={Boolean(reason)} onClose={onClose}>
-      <Text style={styles.eyebrow}>{creating ? t('FREE ACCOUNT') : t('SIGN IN')}</Text>
+      <Text style={styles.eyebrow}>{creating ? t('Free account') : t('Sign in')}</Text>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.subtitle}>{t('100 words and every book, on any device. No card.')}</Text>
       <View style={styles.providers}>
@@ -139,15 +139,15 @@ function reasonTitle(reason: AuthReason | null, t: Translate) {
 }
 
 const useStyles = createThemedStyles((colors) => ({
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: serifLineHeight(26) },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: titleLineHeight(24) },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   providers: { gap: 10, paddingTop: 6 },
   appleButton: { height: 54, width: '100%' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
   or: { color: colors.metadata, fontSize: 12 },
-  toggle: { color: colors.muted, fontSize: 13.5, textAlign: 'center' },
+  toggle: { color: colors.muted, fontSize: 14, textAlign: 'center' },
   toggleLink: { color: colors.primary, fontWeight: '600' },
   legal: { color: colors.metadata, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   legalLink: { color: colors.primary },

@@ -15,7 +15,7 @@ import { config } from '@/src/config';
 import { lightImpact } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
+import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import type { SharedWord, Sharer } from '@/src/types';
 
 /**
@@ -101,7 +101,7 @@ export function SharedLinkScreen({ kind, id }: { kind: 'card' | 'deck'; id: stri
           <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <View style={styles.heading}>
-          <Text style={styles.eyebrow}>{kind === 'card' ? t('A SHARED WORD · {language}', { language: languageName(language).toUpperCase() }) : t('A SHARED PACK · {language}', { language: languageName(language).toUpperCase() })}</Text>
+          <Text style={styles.eyebrow}>{kind === 'card' ? t('A shared word · {language}', { language: languageName(language) }) : t('A shared pack · {language}', { language: languageName(language) })}</Text>
           <Text style={styles.title}>{kind === 'card' ? words[0]?.entry : view.data.title ?? t('Word pack')}</Text>
           {!!sharer && (
             <View style={styles.sharer}>
@@ -198,11 +198,11 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32, backgroundColor: colors.canvas },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   heading: { gap: 8 },
-  eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '600', letterSpacing: 1.5 },
-  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), fontWeight: '600' },
+  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), fontWeight: '600' },
   sharer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   copy: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  list: { borderRadius: 24, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
+  list: { borderRadius: 16, paddingHorizontal: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   word: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   wordDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   wordCopy: { flex: 1, gap: 3 },
