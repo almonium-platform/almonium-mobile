@@ -1,7 +1,7 @@
 import { matchingWorks, type Directory } from './directory';
 import { bookHook } from './book-pitch';
 import type { Translate } from './i18n';
-import type { BookSummary, CefrLevel } from './types';
+import type { Bookshelf, BookSummary, CefrLevel } from './types';
 
 export const cefrLevels: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export type LengthFilter = 'SHORT' | 'MEDIUM' | 'LONG';
@@ -19,21 +19,20 @@ export interface ShelfRow {
   progress: number;
 }
 
-/**
- * The shelf (correction 2): every book started in this language, plus every downloaded one, each
- * once. A downloaded book that was never opened sits at 0%; a started book that is also downloaded
- * says so in its metadata line rather than appearing twice. Started books first, in the order the
- * server gives them, then the unopened downloads.
- */
+export type ShelfTab = 'reading' | 'favourites' | 'finished' | 'recent';
+
+export function shelfBooks(view: Bookshelf | undefined, tab: ShelfTab): BookSummary[] {
+  if (!view) return [];
+  if (tab === 'reading') return view.continueReading;
+  if (tab === 'favourites') return view.favorites;
+  const byId = new Map([...view.available, ...view.favorites, ...view.continueReading].map(book => [book.id, book]));
+  const ids = tab === 'finished' ? view.finished?.map(item => item.bookId) : view.recent;
+  return (ids ?? []).flatMap(id => byId.get(id) ?? []);
+}
+
 export function shelfRows(started: BookSummary[], downloads: BookSummary[], language: string): ShelfRow[] {
   const offlineIds = new Set(downloads.filter((book) => book.language === language).map((book) => book.id));
   const rows: ShelfRow[] = started.map((book) => ({ book, offline: offlineIds.has(book.id), progress: clamp(book.progressPercentage) }));
-  const seen = new Set(started.map((book) => book.id));
-  for (const book of downloads) {
-    if (book.language !== language || seen.has(book.id)) continue;
-    seen.add(book.id);
-    rows.push({ book, offline: true, progress: clamp(book.progressPercentage) });
-  }
   return rows;
 }
 

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { onlineManager, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,13 +10,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/app-header';
 import { BookCover } from '@/components/book-cover';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
+import { Sheet } from '@/components/sheet';
+import { useShelfAction } from '@/src/use-shelf-action';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
 import { useAuth } from '@/src/auth-context';
 import { useNotice } from '@/src/notice-context';
 import { downloadedBooks } from '@/src/offline-books';
-import { libraryEntries, pagesOf, shelfRows, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
+import { libraryEntries, pagesOf, shelfBooks, shelfRows, type ShelfTab, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
 import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 
 const shelfLanguageKey = 'almonium:shelf-language';
@@ -65,35 +67,68 @@ export default function BooksScreen() {
   // Without a connection the shelf is what was cached plus what was downloaded; nothing else changes.
   const offline = !online || (query.isError && Boolean(query.data));
 
-  const rows = useMemo(
-    () => shelfRows(query.data?.continueReading ?? [], downloads.data ?? [], language),
-    [downloads.data, language, query.data?.continueReading],
-  );
+  const [tab, setTab] = useState<ShelfTab>('reading');
+  const [selected, setSelected] = useState<ShelfRow | null>(null);
+  const certificateRequest = useRef(0);
+  const [certificate, setCertificate] = useState<Awaited<ReturnType<typeof api.certificate>> | null>(null);
+  const shelf = useShelfAction(language);
+  const tabs = {
+    reading: [t('Reading'), t('Books you return to or add to your shelf appear here.')],
+    favourites: [t('Favourites'), t('Bookmark a book to keep it here.')],
+    finished: [t('Finished'), t('Your completed books and certificates will appear here.')],
+    recent: [t('Recent'), t('Your last 30 books appear here when you open the reader.')],
+  };
+  const dates = new Map(query.data?.finished?.map(item => [item.bookId, item.finishedAt]));
+  const reading = query.data?.continueReading.some(book => book.id === selected?.book.id);
+  const local = downloads.data?.filter(book => book.language === language) ?? [];
+  const rows = shelfRows(shelfBooks(query.data, tab), local, language);
   const library = useMemo(() => {
     if (!query.data) return [] as LibraryEntry[];
-    const shelfIds = new Set(rows.map((row) => row.book.id));
+    const shelfIds = new Set(query.data.continueReading.map(book => book.id));
     return libraryEntries([...query.data.available, ...query.data.favorites, ...query.data.continueReading], shelfIds);
-  }, [query.data, rows]);
+  }, [query.data]);
   const rail = useMemo(() => library.filter((entry) => !entry.onShelf).slice(0, 8), [library]);
   const { tile } = useTileGrid();
 
-  async function resetProgress(row: ShelfRow) {
-    if (!row.progress) return;
-    Alert.alert(t('Reset reading progress?'), t('{title} will return to the beginning.', { title: row.book.title }), [
+  function act(row: ShelfRow, action: Parameters<typeof shelf.mutate>[0]['action']) {
+    setSelected(null);
+    const id = row.book.id;
+    if (action === 'RESET') {
+      Alert.alert(t('Reset reading progress?'), t('{title} will return to the beginning.', { title: row.book.title }), [
+        { text: t('Cancel'), style: 'cancel' },
+        { text: t('Reset'), style: 'destructive', onPress: () => shelf.mutate({ id, action }) },
+      ]);
+    } else {
+      shelf.mutate({ id, action }, { onSuccess: () => { if (action === 'REREAD') openRow(row); } });
+    }
+  }
+
+  function clearHistory() {
+    Alert.alert(t('Clear history'), t('Clear recent books for this language? Your reading positions will stay saved.'), [
       { text: t('Cancel'), style: 'cancel' },
-      {
-        text: t('Reset'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.deleteProgress(row.book.id);
-            await query.refetch();
-          } catch (error) {
-            showNotice({ title: t('Could not reset progress'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' });
-          }
-        },
-      },
+      { text: t('Clear history'), style: 'destructive', onPress: () => shelf.mutate({ id: '', action: 'CLEAR' }) },
     ]);
+  }
+
+  function showCertificate(row: ShelfRow) {
+    setSelected(row);
+    const request = ++certificateRequest.current;
+    void api.certificate(row.book.id).then(value => {
+      if (request === certificateRequest.current) setCertificate(value);
+    }).catch(() => {
+      showNotice({ title: t('Could not load certificate'), tone: 'error' });
+    });
+  }
+
+  function closeMenu() {
+    setSelected(null);
+    certificateRequest.current++;
+    setCertificate(null);
+  }
+
+  function option(label: string, run: () => void) {
+    return <Pressable accessibilityRole="button" onPress={run} disabled={shelf.isPending}
+      style={({ pressed }) => [styles.option, pressed && styles.pressed]}><Text style={styles.libraryLink}>{label}</Text></Pressable>;
   }
 
   function openRow(row: ShelfRow) {
@@ -148,7 +183,17 @@ export default function BooksScreen() {
 
         {/* Several books read at once are a list, so they lie on the page with hairlines (one book is Home's card). */}
         <View>
-          <Text style={styles.title}>{t('Your shelf')}</Text>
+          <Text style={styles.title}>{t('Your books')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+            {(Object.keys(tabs) as ShelfTab[]).map(key => (
+              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: key === tab }}
+                style={({ pressed }) => [styles.tab, key === tab && styles.activeTab, pressed && styles.pressed]}
+                onPress={() => setTab(key)}>
+                <Text style={key === tab ? styles.libraryLink : styles.subhead}>{tabs[key][0]}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          {tab === 'recent' && !offline && rows.length > 0 && option(t('Clear history'), clearHistory)}
           {rows.map((row, index) => {
             const dim = offline && !row.offline;
             const { place, chapterCount } = row.book;
@@ -159,30 +204,45 @@ export default function BooksScreen() {
               dim ? t('needs connection') : row.offline ? t('offline') : null,
             ].filter(Boolean).join(' · ');
             return (
+              <View key={row.book.id} style={[styles.line, index > 0 && styles.rowRule]}>
               <Pressable
-                key={row.book.id}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: dim }}
                 onPress={() => openRow(row)}
-                onLongPress={() => resetProgress(row)}
-                style={({ pressed }) => [styles.row, index > 0 && styles.rowRule, dim && styles.rowDim, pressed && !dim && styles.pressed]}>
+                onLongPress={offline ? undefined : () => setSelected(row)}
+                style={({ pressed }) => [styles.row, dim && styles.rowDim, pressed && !dim && styles.pressed]}>
                 <BookCover title={row.book.title} author={row.book.author} workSlug={row.book.workSlug} coverUrl={row.book.coverUrl} width={56} height={84} />
                 <View style={styles.rowCopy}>
                   <Text style={styles.rowTitle} numberOfLines={2}>{shortTitle(row.book.title)}</Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>{line}</Text>
+                  {tab === 'finished' ? (
+                    <Text style={styles.rowMeta}>{new Date(dates.get(row.book.id)!).toLocaleDateString()}</Text>
+                  ) : <>
                   <View style={styles.track}><View style={[styles.bar, { width: `${row.progress}%` }]} /></View>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {place && chapterCount
                       ? t('{percentage}% · section {chapter} of {total}', { percentage: row.progress, chapter: place.chapter, total: chapterCount })
                       : t('{percentage}%', { percentage: row.progress })}
                   </Text>
+                  </>}
                 </View>
               </Pressable>
+              {!offline && <Pressable accessibilityRole="button" accessibilityLabel={t('Actions for {title}', { title: row.book.title })}
+                onPress={() => setSelected(row)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                <Ionicons name="ellipsis-horizontal" size={22} color={colors.primary} />
+              </Pressable>}
+              </View>
             );
           })}
-          {!rows.length && <Text style={styles.emptyRowText}>{t('A book you open sits here, with your place kept.')}</Text>}
+          {!rows.length && <Text style={styles.emptyRowText}>{tabs[tab][1]}</Text>}
         </View>
 
+        {local.length > 0 && (
+          <View>
+            <Text style={styles.title}>{t('Downloads')}</Text>
+            {local.map(book => <View key={book.id}>{option(book.title, () => openRow({ book, progress: book.progressPercentage ?? 0, offline: true }))}</View>)}
+          </View>
+        )}
         <View style={styles.library}>
           <View style={styles.libraryHead}>
             <Text style={styles.title}>{t('Library')}</Text>
@@ -211,6 +271,34 @@ export default function BooksScreen() {
           )}
         </View>
       </ScrollView>
+      <Sheet visible={!!selected} onClose={closeMenu}>
+        {selected && (certificate ? (
+          <View style={styles.library}>
+            <Text style={styles.subhead}>{t('Read to the end')}</Text>
+            <Text style={styles.title}>{certificate.title}</Text>
+            <Text style={styles.subhead}>@{certificate.username} · {selected.book.cefrLevel} · {new Date(certificate.finishedAt).toLocaleDateString()}</Text>
+            <Text style={styles.subhead}>{t('{count} words read', { count: certificate.wordsRead })} · {t('{count} saved', { count: certificate.wordsSaved })}</Text>
+            {option(certificate.publicPage ? t('Make certificate private') : t('Make certificate public'), () => {
+              void api.certificateVisibility(selected.book.id, !certificate.publicPage)
+                .then(() => setCertificate(current => current === certificate ? { ...certificate, publicPage: !certificate.publicPage } : current))
+                .catch(() => showNotice({ title: t('Could not update certificate'), tone: 'error' }));
+            })}
+            {option(t('Close'), closeMenu)}
+          </View>
+        ) : (
+          <View>
+            <Text style={styles.title}>{selected.book.title}</Text>
+            {tab === 'finished' && option(t('Certificate'), () => showCertificate(selected))}
+            {tab === 'finished' && option(t('Read again'), () => act(selected, 'REREAD'))}
+            {option(reading ? t('Remove from shelf') : t('Add to shelf'), () => act(selected, reading ? 'REMOVE' : 'ADD'))}
+            {tab === 'recent' && option(t('Remove from Recent'), () => act(selected, 'FORGET'))}
+            {tab === 'favourites' && option(t('Remove from favourites'), () => act(selected, 'UNFAVOURITE'))}
+            {!selected.book.sample && (!dates.has(selected.book.id) || reading) && option(t('Mark as finished'), () => act(selected, 'FINISH'))}
+            {(selected.progress > 0 || selected.book.currentChapter != null) && option(t('Reset reading progress'), () => act(selected, 'RESET'))}
+            {option(t('Cancel'), closeMenu)}
+          </View>
+        ))}
+      </Sheet>
     </View>
   );
 }
@@ -221,7 +309,13 @@ const useStyles = createThemedStyles((colors) => ({
   content: { padding: 16, paddingTop: 20, paddingBottom: 32, gap: 30 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   subhead: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  tabs: { gap: 18, paddingTop: 6 },
+  tab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
+  activeTab: { borderColor: colors.primary },
+  option: { minHeight: 46, justifyContent: 'center' },
+  line: { flexDirection: 'row', alignItems: 'center' },
+  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   rowDim: { opacity: 0.45 },
   pressed: { opacity: 0.7 },

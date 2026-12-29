@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { api } from '@/src/api';
+import { ReadingVisit } from './reading-visit';
 import { ProgressQueue, type ProgressPoint, type ReadingPlace } from '@/src/progress-utils';
 
 export class ReadingProgressSync {
+  readonly visit = new ReadingVisit();
   private readonly queue = new ProgressQueue();
   private flushing: Promise<void> | null = null;
   private pendingWrite: Promise<void> = Promise.resolve();

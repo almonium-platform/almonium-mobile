@@ -131,7 +131,17 @@ async function publicPost<T>(path: string, body: unknown): Promise<T> {
   return decodeJsonBody<T>(await response.text());
 }
 
+export type ShelfAction = 'ADD' | 'REMOVE' | 'FINISH' | 'REREAD' | 'FORGET' | 'QUALIFY';
+
 export const api = {
+  openReader: (id: string) => request<number>(`/books/${id}/opened`, { method: 'POST' }),
+  changeShelf: (id: string, action: ShelfAction) => request<void>(`/books/${id}/shelf?action=${action}`, { method: 'POST' }),
+  clearRecent: (language: string) => request<void>(`/books/language/${language}/recent`, { method: 'DELETE' }),
+  certificate: (id: string) => request<{ title: string; username: string; wordsRead: number; wordsSaved: number; finishedAt: string; publicPage: boolean }>(
+    `/books/${id}/certificate`, { method: 'POST' }),
+  certificateVisibility: (id: string, publicPage: boolean) => request<void>(`/books/${id}/certificate/visibility`, {
+    method: 'PUT', body: JSON.stringify({ publicPage }),
+  }),
   getVoices: (language?: string) =>
     request<VoiceAvailability[]>(`/lang/voices${language ? `/${encodeURIComponent(language)}` : ''}`),
   requestEmailVerification: async () => {

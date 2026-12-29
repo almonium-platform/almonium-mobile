@@ -38,6 +38,7 @@ import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { restInOriginal } from '@/src/book-sample';
 import { isUnavailableInCountry } from '@/src/http-errors';
+import type { ReadingVisit } from '@/src/reading-visit';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
 import {
@@ -98,8 +99,9 @@ const baseProgressScript = `
     function report() {
       const root = document.documentElement;
       const max = Math.max(1, root.scrollHeight - window.innerHeight);
-      const percentage = Math.max(0, Math.min(100, Math.round((window.scrollY / max) * 100)));
-      if (Math.abs(percentage - last) >= 1) {
+      const atEnd = max > 1 && window.scrollY >= max - 1;
+      const percentage = atEnd ? 100 : Math.max(0, Math.min(99.99, (window.scrollY / max) * 100));
+      if (Math.abs(percentage - last) >= 0.01 || (percentage === 100 && last !== 100)) {
         last = percentage;
         window.ReactNativeWebView.postMessage(String(percentage));
       }
@@ -339,6 +341,17 @@ export default function ReaderScreen() {
   );
   const [progress, setProgress] = useState<number | null>(null);
   const progressRef = useRef(0);
+  const visit = sync?.visit;
+  const opened = useRef<ReadingVisit | null>(null);
+  function openReader() {
+    if (!visit || opened.current === visit) return;
+    opened.current = visit;
+    visit.advance(progressRef.current);
+    void api.openReader(bookId).then(seconds => {
+      visit.seconds = seconds;
+      void queryClient.invalidateQueries({ queryKey: ['bookshelf', firebaseUser?.uid] });
+    }).catch(() => { if (opened.current === visit) opened.current = null; });
+  }
   const [settings, setSettings] = useState<ReaderSettings>(defaultReaderSettings);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [fontCss, setFontCss] = useState('');
@@ -636,6 +649,7 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
+      visit?.pause();
       if (state !== 'active') void flush();
     });
     return () => {
@@ -643,7 +657,7 @@ export default function ReaderScreen() {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       void flush();
     };
-  }, [flush]);
+  }, [flush, visit]);
 
   useEffect(() => {
     if (!settingsLoaded) return;
@@ -853,7 +867,12 @@ export default function ReaderScreen() {
   /** The page's place becomes the reader's: shown, kept on the phone and, for an account, sent to the server. */
   function keepPlace(percentage: number) {
     if (!Number.isFinite(percentage) || (!sync && !guest)) return;
-    const next = Math.max(0, Math.min(100, Math.round(percentage)));
+    if (visit && AppState.currentState === 'active' && visit.advance(percentage)) {
+      void api.changeShelf(bookId, 'QUALIFY').then(() =>
+        queryClient.invalidateQueries({ queryKey: ['bookshelf', firebaseUser?.uid] })).catch(() => visit.retry());
+    }
+    const next = Math.max(0, Math.min(percentage < 100 ? 99 : 100, Math.round(percentage)));
+    if (next === progressRef.current && next !== 100 && !readingChapter) return;
     trackBookProgress(String(bookId), progressRef.current, next);
     progressRef.current = next;
     setProgress(next);
@@ -869,7 +888,7 @@ export default function ReaderScreen() {
           chapterTitle: readingChapter ? chapterTitle(readingChapter) : '' });
       }, 800);
     }
-    if (next >= 99 && !sample) void markFinished();
+    if (next === 100 && !sample) void markFinished();
   }
 
   function openWord(next: ReaderLookupSelection) {
@@ -1175,6 +1194,7 @@ export default function ReaderScreen() {
             ref={webView}
             source={{ html: readerHtml(content) }}
             injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : ''}${chapterDiscoveryScript}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
+            onLoad={openReader}
             onLoadStart={() => { setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
             onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom))}
             onMessage={onMessage}

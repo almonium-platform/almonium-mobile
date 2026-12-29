@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels, pagesOf, shelfRows, shortTitle } from './shelf';
+import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels, pagesOf, shelfBooks, shelfRows, shortTitle } from './shelf';
 import type { BookSummary } from './types';
 
 const book = (over: Partial<BookSummary>): BookSummary => ({
@@ -20,11 +20,18 @@ describe('the typographic cover', () => {
 });
 
 describe('the shelf', () => {
+  it('keeps a reread in Finished and orders Recent independently of Reading', () => {
+    const a = book({ id: 'a' });
+    const b = book({ id: 'b' });
+    const view = { available: [b], continueReading: [a], favorites: [a], finished: [{ bookId: 'a', finishedAt: '2026-01-01' }], recent: ['b', 'a'] };
+    expect(shelfBooks(view, 'recent')).toEqual([b, a]);
+    for (const tab of ['reading', 'favourites', 'finished'] as const) expect(shelfBooks(view, tab)).toEqual([a]);
+  });
   it('shows a book once, with offline as a state of the row', () => {
     const started = [book({ id: 'a', progressPercentage: 12 }), book({ id: 'b', progressPercentage: 41 })];
     const downloads = [book({ id: 'a' }), book({ id: 'c', progressPercentage: null }), book({ id: 'd', language: 'DE' })];
     const rows = shelfRows(started, downloads, 'EN');
-    expect(rows.map((row) => [row.book.id, row.offline, row.progress])).toEqual([['a', true, 12], ['b', false, 41], ['c', true, 0]]);
+    expect(rows.map((row) => [row.book.id, row.offline, row.progress])).toEqual([['a', true, 12], ['b', false, 41]]);
   });
 });
 

@@ -150,6 +150,7 @@ export interface BookEditionVariant {
 }
 
 export interface BookDetails extends BookSummary {
+  onShelf?: boolean;
   vocabulary?: VocabularyProfile | null;
   /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one, `pt-BR` or `pt-PT` for a Portuguese one; read it through `spellingLabel`. */
   spelling?: string | null;
@@ -175,6 +176,8 @@ export interface Bookshelf {
   continueReading: BookSummary[];
   available: BookSummary[];
   favorites: BookSummary[];
+  recent?: string[];
+  finished?: { bookId: string; finishedAt: string }[];
 }
 
 /** One request for a missing alignment. `fulfilledBookId` is set only once it is READY. */

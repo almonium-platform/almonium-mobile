@@ -23,7 +23,7 @@ import { bookPitch } from '@/src/book-pitch';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { languageName } from '@/src/languages';
-import { useNotice } from '@/src/notice-context';
+import { useShelfAction } from '@/src/use-shelf-action';
 import { spellingLabel, spellingNote } from '@/src/edition-spelling';
 import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedBook } from '@/src/offline-books';
 import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
@@ -45,7 +45,6 @@ export default function BookDetailsScreen() {
   const validBookId = isUuid(bookId);
   const { firebaseUser, profile, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
-  const showNotice = useNotice();
   // Without an account the book is its public edition: addressed by slug, read without a token.
   const guest = !authLoading && !firebaseUser;
   const slug = params.slug;
@@ -66,6 +65,7 @@ export default function BookDetailsScreen() {
     enabled: guest ? Boolean(slug) : Boolean(firebaseUser) && validBookId && Boolean(language),
   });
 
+  const shelf = useShelfAction(language);
   const favoriteMutation = useMutation({
     mutationFn: async () => {
       if (!query.data) return;
@@ -100,17 +100,6 @@ export default function BookDetailsScreen() {
     mutationFn: () => removeDownloadedBook(bookId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offline-books'] }),
   });
-  // Reset has its visible home here (design 4a, correction 6); the shelf's long-press is only a shortcut to the same alert.
-  const resetMutation = useMutation({
-    mutationFn: () => api.deleteProgress(bookId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['book', firebaseUser?.uid, bookId] }),
-        queryClient.invalidateQueries({ queryKey: ['bookshelf', firebaseUser?.uid] }),
-      ]);
-    },
-    onError: (error) => showNotice({ title: t('Could not reset progress'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' }),
-  });
   function confirmRemoveDownload() {
     Alert.alert(t('Remove the offline copy?'), t('The book stays on your shelf and needs a connection to open.'), [
       { text: t('Cancel'), style: 'cancel' },
@@ -120,7 +109,7 @@ export default function BookDetailsScreen() {
   function confirmReset(title: string) {
     Alert.alert(t('Reset reading progress?'), t('{title} will return to the beginning.', { title }), [
       { text: t('Cancel'), style: 'cancel' },
-      { text: t('Reset'), style: 'destructive', onPress: () => resetMutation.mutate() },
+      { text: t('Reset'), style: 'destructive', onPress: () => shelf.mutate({ id: bookId, action: 'RESET' }) },
     ]);
   }
 
@@ -216,6 +205,9 @@ export default function BookDetailsScreen() {
         </Button>
         {!guest && (
           <View style={styles.quietActions}>
+            <QuietAction icon={book.onShelf ? 'remove-circle-outline' : 'add-circle-outline'}
+              label={book.onShelf ? t('Remove from shelf') : t('Add to shelf')} disabled={shelf.isPending}
+              onPress={() => shelf.mutate({ id: book.id, action: book.onShelf ? 'REMOVE' : 'ADD' })} />
             {ownCompanion?.editionSlug && (
               <QuietAction icon="language-outline" label={t('Read with {language}', { language: languageName(ownCompanion.language) })}
                 onPress={() => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel: ownCompanion.editionSlug! } })} />
@@ -270,8 +262,8 @@ export default function BookDetailsScreen() {
       {!guest && !!book.progressPercentage && (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ busy: resetMutation.isPending }}
-          disabled={resetMutation.isPending}
+          accessibilityState={{ busy: shelf.isPending }}
+          disabled={shelf.isPending}
           onPress={() => confirmReset(book.title)}
           style={({ pressed }) => [styles.resetAction, pressed && styles.resetActionPressed]}>
           <Text style={styles.resetActionText}>{t('Reset reading progress')}</Text>
