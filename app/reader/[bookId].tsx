@@ -42,6 +42,7 @@ import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
 import {
   entryPhase,
+  initialSenseIndex,
   missCopy,
   normalizedLookupEntry,
   senseMeanings,
@@ -354,7 +355,7 @@ export default function ReaderScreen() {
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
   const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
-  const [senseIndex, setSenseIndex] = useState(0);
+  const [chosenSense, setChosenSense] = useState<number | null>(null);
   const [plainLetters] = usePlainLetters();
   const [savingWord, setSavingWord] = useState(false);
   const [wordSaved, setWordSaved] = useState(false);
@@ -789,7 +790,7 @@ export default function ReaderScreen() {
             const open = (entry: string) => {
               setWordSaved(false);
               setWordSaveError('');
-              setSenseIndex(0);
+              setChosenSense(null);
               const context = payload.context || entry;
               setSelection({ entry, senseId: payload.senseId, context, wordStart: selectedWordStart(context, entry, payload.offset), ...(language ? { language } : {}) });
             };
@@ -855,7 +856,7 @@ export default function ReaderScreen() {
   function openWord(next: ReaderLookupSelection) {
     setWordSaved(false);
     setWordSaveError('');
-    setSenseIndex(0);
+    setChosenSense(null);
     setSelection(next);
   }
 
@@ -957,7 +958,7 @@ export default function ReaderScreen() {
 
   async function keepSelectedWord() {
     const lookup = selectionQuery.data;
-    const sense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
+    const sense = lookup?.senses[senseIndex];
     // A lexicon sense may have no translation yet: its definition is kept as the meaning then.
     const meanings = senseMeanings(sense);
     if (!lookup || !sense || !meanings.length || savingWord) return;
@@ -1011,7 +1012,8 @@ export default function ReaderScreen() {
   const content = parallelActive ? parallelQuery.data : textQuery.data;
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
-  const selectedSense = lookup?.senses[senseIndex] ?? lookup?.senses[0];
+  const senseIndex = chosenSense ?? (lookup ? initialSenseIndex(lookup, selection?.context, selection?.senseId) : -1);
+  const selectedSense = lookup?.senses[senseIndex];
   const learnerVariety = profile?.learners.find(learner => learner.language === lookup?.language)?.variety;
   const saved = savedLemmas(itemsQuery.data);
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
@@ -1045,7 +1047,7 @@ export default function ReaderScreen() {
                 premium={!!profile?.premium}
                 onPremium={() => { closeWords(); setPaywallContext('word-context'); }}
                 onResolve={async () => {
-                  setSenseIndex(0);
+                  setChosenSense(null);
                   await api.requestResolution(lookupLanguage, selection.context, selection.entry, selection.wordStart);
                   await queryClient.invalidateQueries({queryKey: ['discover', selection.entry]});
                 }}
@@ -1055,17 +1057,18 @@ export default function ReaderScreen() {
               {lookup.senses.length ? (
                 lookup.senses.map((sense, index) => {
                   const selected = index === senseIndex;
+                  const muted = senseIndex >= 0 && !selected;
                   return (
                     <Pressable
                       key={`${sense.index}-${sense.headword}`}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
                       disabled={wordSaved}
-                      onPress={() => setSenseIndex(index)}
+                      onPress={() => setChosenSense(index)}
                       style={[styles.sense, index > 0 && styles.senseDivider]}>
-                      <Text style={[styles.senseIndex, !selected && styles.senseIndexMuted]}>{sense.index}</Text>
+                      <Text style={[styles.senseIndex, muted && styles.senseIndexMuted]}>{sense.index}</Text>
                       <View style={styles.definitionCopy}>
-                        <Text style={[styles.definitionText, !selected && styles.definitionMuted]}>
+                        <Text style={[styles.definitionText, muted && styles.definitionMuted]}>
                           {senseMeanings(sense).join(', ') || t('Meaning not supplied')}
                         </Text>
                         {senseMarks(sense.labels, sense.regions, t).length > 0 && (
@@ -1089,7 +1092,9 @@ export default function ReaderScreen() {
               )}
               <EntryDraft wanted={lookup.wanted} />
             </View>
-            {guest ? (
+            {lookup.senses.length > 0 && !selectedSense ? (
+              <Text style={styles.capLine}>{t('Choose a meaning to save.')}</Text>
+            ) : guest ? (
               <>
                 <Button onPress={() => askAccount({ kind: 'save', word: selectedSense?.headword || lookup.entry, book: bookTitle },
                   senseMeanings(selectedSense).length ? () => void keepSelectedWord() : undefined)}>

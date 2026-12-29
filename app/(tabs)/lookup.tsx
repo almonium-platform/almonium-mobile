@@ -32,6 +32,7 @@ import { createCardDraft } from '@/src/card-utils';
 import { config } from '@/src/config';
 import {
   entryPhase,
+  initialSenseIndex,
   missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
@@ -192,8 +193,9 @@ export default function LookupScreen() {
       setLookup(result);
       const group = variables.targetLexemeId ? result.lexemes.find(word => word.id === variables.targetLexemeId)?.index ?? null : null;
       setFocusedGroup(group);
-      setSenseIndex(Math.max(0, result.senses.findIndex(sense =>
-        variables.senseId ? sense.key === variables.senseId : group !== null && sense.lexeme === group)));
+      setSenseIndex(group !== null
+        ? Math.max(0, result.senses.findIndex(sense => sense.lexeme === group))
+        : initialSenseIndex(result, variables.sourceContext, variables.senseId, variables.resolved));
       setTranscriptionOpen(false);
       setMoreFromBooks([]);
       setSaved(false);
@@ -730,18 +732,18 @@ export default function LookupScreen() {
                       )}
                     </View>
                   )}
-                  <Pressable testID="sense"
+                  <Pressable testID="sense" accessibilityState={{selected: index === senseIndex}}
                     onPress={() => {
                       setSenseIndex(index);
                       setSaved(false);
                     }}
                     style={[styles.sense, index > 0 && !word && index !== senseIndex && index - 1 !== senseIndex && styles.senseDivider, index === senseIndex && lookup.senses.length > 1 && styles.senseChosen]}>
-                    <Text style={[styles.senseNumber, index !== senseIndex && styles.senseNumberMuted]}>
+                    <Text style={[styles.senseNumber, senseIndex >= 0 && index !== senseIndex && styles.senseNumberMuted]}>
                       {sense.index}
                     </Text>
                     <View style={styles.senseCopy}>
                       <View style={styles.meaningRow}>
-                        <Text style={[styles.meaning, index !== senseIndex && styles.meaningMuted]}>
+                        <Text style={[styles.meaning, senseIndex >= 0 && index !== senseIndex && styles.meaningMuted]}>
                           {sense.translations.join(', ') || sense.definition || t('Meaning not supplied')}
                         </Text>
                         {!!sense.cefr && (
@@ -758,7 +760,7 @@ export default function LookupScreen() {
                         </Text>
                       )}
                       {!!sense.definition && sense.translations.length > 0 && (
-                        <Text style={[styles.definition, index !== senseIndex && styles.definitionMuted]}>
+                        <Text style={[styles.definition, senseIndex >= 0 && index !== senseIndex && styles.definitionMuted]}>
                           {sense.definition}
                         </Text>
                       )}
@@ -953,11 +955,15 @@ export default function LookupScreen() {
               <EntryDraft wanted={lookup.wanted} />
             </View>
 
-            <Button
-              disabled={!senseMeanings(selectedSense).length || saveMutation.isPending || saved}
-              onPress={keepWord}>
-              {saved ? t('Kept') : saveMutation.isPending ? t('Keeping…') : t('Keep this word')}
-            </Button>
+            {lookup.senses.length > 0 && !selectedSense ? (
+              <Text style={styles.hint}>{t('Choose a meaning to save.')}</Text>
+            ) : (
+              <Button
+                disabled={!senseMeanings(selectedSense).length || saveMutation.isPending || saved}
+                onPress={keepWord}>
+                {saved ? t('Kept') : saveMutation.isPending ? t('Keeping…') : t('Keep this word')}
+              </Button>
+            )}
             {saveMutation.isError && (
               <Text style={styles.saveError}>{t('The word could not be kept. Please try again.')}</Text>
             )}

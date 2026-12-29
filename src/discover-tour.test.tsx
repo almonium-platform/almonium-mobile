@@ -136,6 +136,10 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
       await act(async () => token.props.onPress());
       await settle();
       const sheet = () => screen.root.findByProps({testID: 'word-sheet'});
+      if (plan === 'Premium') {
+        expect(sheet().findAllByProps({testID: 'sense'}).every(row => !row.props.accessibilityState.selected)).toBe(true);
+        expect(visible(sheet())).toContain('Choose a meaning to save.');
+      }
       const request = async () => {
         const action = sheet().find(node => String(node.type) === 'Button' && /attempt|meaning in (context|this sentence)/.test(visible(node)));
         await act(async () => action.props.onPress());
@@ -172,6 +176,7 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
       }
       expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read', 13);
       expect(visible(sheet())).toContain('Contextual meaning shown first');
+      expect(sheet().findAllByProps({testID: 'sense'})[0].props.accessibilityState.selected).toBe(true);
       const check = await openMenu();
       await act(async () => check.props.onPress());
       expect(visible(sheet())).toContain('to follow written words');

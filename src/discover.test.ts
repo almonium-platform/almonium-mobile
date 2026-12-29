@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   clipUri,
+  initialSenseIndex,
   missCopy,
   normalizedLookupEntry,
   orderedPronunciations,
@@ -502,4 +503,20 @@ describe('readings for the selected meaning', () => {
     expect(readingSelection(readings, senses, 1).highlighted).toEqual([music]);
     expect(readingSelection([form], [senses[0]], 4).highlighted).toEqual([form]);
   });
+});
+
+it('waits for a contextual choice unless a sense is known or unique', () => {
+  const entry = parseDiscoverLookup({entry: 'bank', language: 'EN', senses: [
+    {index: 1, key: 'a', headword: 'bank', translations: ['lender']},
+    {index: 2, key: 'b', headword: 'bank', translations: ['shore']},
+  ]});
+  const text = 'On the bank.';
+  expect(initialSenseIndex(entry, text)).toBe(-1);
+  expect(initialSenseIndex(entry, text, 'retired')).toBe(-1);
+  expect(initialSenseIndex(entry, text, 'b')).toBe(1);
+  expect(initialSenseIndex({...entry, resolutionStatus: 'matched'}, text)).toBe(0);
+  const single = {...entry, senses: entry.senses.slice(0, 1)};
+  expect(initialSenseIndex(single, text)).toBe(0);
+  expect(initialSenseIndex({...single, resolutionStatus: 'unmatched'}, text)).toBe(-1);
+  expect(initialSenseIndex(entry)).toBe(0);
 });

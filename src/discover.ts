@@ -338,6 +338,22 @@ function parseLexeme(value: unknown): DiscoverLexeme | null {
   };
 }
 
+/** Keep dictionary order separate from what the sentence actually establishes. */
+export function initialSenseIndex(
+  lookup: Pick<DiscoverLookup, 'entry' | 'senses' | 'resolutionStatus'>,
+  context?: string,
+  senseId?: string,
+  resolved = false,
+): number {
+  const linked = senseId ? lookup.senses.findIndex(sense => sense.key === senseId) : -1;
+  if (linked >= 0) return linked;
+  if (!lookup.senses.length) return -1;
+  if (lookup.resolutionStatus === 'matched') return 0;
+  if (resolved || lookup.resolutionStatus === 'unmatched') return -1;
+  if (context?.trim() && context.trim().toLowerCase() !== lookup.entry.toLowerCase() && lookup.senses.length > 1) return -1;
+  return 0;
+}
+
 /**
  * What a sense means, as the lines a card keeps: its translations, or, for a lexicon sense that has none yet, its
  * definition in the word's own language. Empty when the sense says neither.
@@ -541,6 +557,7 @@ export function readingSelection(
   senses: Pick<DiscoverSense, 'index'>[],
   selected: number | undefined,
 ) {
+  if (selected === undefined) return {applicable: readings, highlighted: readings.filter(reading => reading.matchesContext)};
   const applicable = readings.filter(reading =>
     !reading.senses?.length || (selected !== undefined && reading.senses.includes(selected)));
   const matched = applicable.filter(reading => reading.matchesContext);
