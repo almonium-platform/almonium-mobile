@@ -602,7 +602,7 @@ export function normalizedLookupEntry(value: string) {
 
 export interface ResolvedPassage {
   status: 'pending' | 'completed' | 'failed' | 'unresolved';
-  sentences?: {text: string; units: {headword: string; status: string; parts: [number, number][]; senseId?: string}[]}[];
+  sentences?: {text: string; units: {headword: string; status: string; parts: [number, number][]; senseId?: string; definition?: string; meaning?: string}[]}[];
 }
 
 export function passageTokens(passage?: ResolvedPassage) {
@@ -611,7 +611,11 @@ export function passageTokens(passage?: ResolvedPassage) {
     return sentence.units.map(unit => ({
       wordStart: unit.parts.length === 1 ? unit.parts[0][0] : undefined,
       word: unit.parts.length === 1 ? points.slice(...unit.parts[0]).join('') : unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
-      label: unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' … '),
+      label: unit.parts.map(([a, b], index) => {
+        const gap = index ? points.slice(unit.parts[index - 1][1], a).join('') : '';
+        return (gap.trim() ? ' … ' : gap) + points.slice(a, b).join('');
+      }).join(''),
+      unit,
     }));
   });
 }

@@ -88,6 +88,8 @@ export default function LookupScreen() {
   const [affix, setAffix] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [passage, setPassage] = useState('');
+  const [expandedPassage, setExpandedPassage] = useState('');
+  const showBreakdown = !!passage && expandedPassage === passage;
   const resolution = useQuery({
     queryKey: ['discover-resolution', language, passage],
     enabled: Boolean(passage),
@@ -102,7 +104,7 @@ export default function LookupScreen() {
   const resolvingHere = resolve.variables?.passage === passage && resolve.variables.language === language;
   const unresolved = resolution.data?.status === 'unresolved';
   const tokens = unresolved
-    ? sentenceWords(passage).map(({word, wordStart}) => ({word, wordStart, label: word, context: passage, senseId: undefined}))
+    ? sentenceWords(passage).map(({word, wordStart}) => ({word, wordStart, label: word, context: passage, senseId: undefined, unit: undefined}))
     : passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const scroll = useRef<ScrollView>(null);
@@ -239,6 +241,7 @@ export default function LookupScreen() {
     }
     const multiword = tokenizeSentence(text).length > 1 || /[.!?…。！？]$/u.test(text);
     const showPassage = () => {
+      setExpandedPassage('');
       if (passage === text) void refetchPassage();
       else setPassage(text);
       setLookup(null);
@@ -462,17 +465,37 @@ export default function LookupScreen() {
         )}
         {(unresolved || resolution.data?.status === 'completed') && (
           <View style={styles.card}>
-            <Text style={styles.eyebrow}>{t('Your sentence')}</Text>
+            <Text style={styles.eyebrow}>{unresolved ? t('Your sentence') : t('Meanings in context')}</Text>
             <Text style={styles.subhead}>{passage}</Text>
-            <View style={styles.tokens}>
+            {!unresolved && (
+              <Pressable accessibilityRole="button" accessibilityState={{expanded: showBreakdown}} style={styles.breakdownToggle}
+                onPress={() => setExpandedPassage(showBreakdown ? '' : passage)}>
+                <Text style={styles.breakdownTitle}>{showBreakdown ? t('Hide breakdown') : t('Show full breakdown')}</Text>
+                <Ionicons name={showBreakdown ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+              </Pressable>
+            )}
+            <View style={!unresolved && showBreakdown ? undefined : styles.tokens}>
               {tokens.map((token, index) => {
                 const active = wordTarget?.tokenIndex === index && wordTarget.sourceContext === token.context;
                 return (
                   <Pressable
                     key={`${token.word}-${index}`}
-                    onPress={() => openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index)}
-                    style={[styles.token, active && styles.tokenActive]}>
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setExpandedPassage('');
+                      openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index);
+                    }}
+                    style={[showBreakdown && token.unit ? styles.breakdownRow : styles.token, active && styles.tokenActive]}>
                     <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
+                    {showBreakdown && token.unit && <>
+                      <Text style={styles.subhead}>
+                        {token.unit.definition || token.unit.meaning || (
+                          token.unit.status === 'matched' ? t('Open dictionary entry') :
+                          token.unit.status === 'skip' ? t('Not analyzed') : t('No exact meaning found in this context.')
+                        )}
+                      </Text>
+                      {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
+                    </>}
                   </Pressable>
                 );
               })}
@@ -482,8 +505,13 @@ export default function LookupScreen() {
               <Button onPress={() => {
                 routeVersion.current++;
                 setLookup(null);
-                resolve.mutate({language, passage});
-              }}>{t('Find meanings in context')}</Button>
+                resolve.mutate({language, passage}, {onSuccess: () => setExpandedPassage(passage)});
+              }}>{t('Find meanings for the whole text')}</Button>
+            )}
+            {unresolved && !profile?.premium && (
+              <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => setPaywallContext('general')}>
+                <Text style={styles.breakdownTitle}>{t('Find meanings for the whole text with Premium')}</Text>
+              </Pressable>
             )}
             {unresolved && resolvingHere && resolve.isError && (
               <Text style={styles.errorText}>{t('Could not find meanings in context. Try again.')}</Text>
@@ -1019,6 +1047,9 @@ const useStyles = createThemedStyles((colors) => ({
   submitOff: { backgroundColor: 'transparent' },
   submitPressed: { opacity: 0.8 },
   card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
+  breakdownToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  breakdownTitle: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15, flexShrink: 1 },
+  breakdownRow: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.border },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   token: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 5, borderBottomWidth: 1.5, borderBottomColor: colors.metadata },
   tokenActive: { borderBottomColor: colors.primary, backgroundColor: colors.accentSoft, borderRadius: 5 },

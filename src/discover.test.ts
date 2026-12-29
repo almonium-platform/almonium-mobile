@@ -451,7 +451,7 @@ it('maps separated parts to one contextual dictionary sense', () => {
   const tokens = passageTokens({status:'completed', sentences:[{text:'🙂 Turn it down.', units:[
     {headword:'turn down', status:'matched', senseId:'chosen', parts:[[2,6],[10,14]]},
   ]}]});
-  expect(tokens).toEqual([{label:'Turn … down', word:'turn down', senseId:'chosen', context:'🙂 Turn it down.'}]);
+  expect(tokens).toMatchObject([{label:'Turn … down', word:'turn down', senseId:'chosen', context:'🙂 Turn it down.'}]);
 });
 
 it('keeps written pronunciation, relation explanations and the structure of a phrase and its slots', () => {
