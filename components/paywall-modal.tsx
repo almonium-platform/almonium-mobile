@@ -15,6 +15,7 @@ export type PaywallContext =
   | 'audio'
   | 'private-import'
   | 'alignment-request'
+  | 'word-context'
   | 'general';
 
 const wallCopy: Record<PaywallContext, { eyebrow: string; title: string; body: string }> = {
@@ -42,6 +43,11 @@ const wallCopy: Record<PaywallContext, { eyebrow: string; title: string; body: s
     eyebrow: msg('ASK FOR A LANGUAGE'),
     title: msg('You have used this month’s request.'),
     body: msg('Free covers one translation request a month; Premium covers three, and they are read first. A withdrawn request refunds the count, so you can spend it elsewhere.'),
+  },
+  'word-context': {
+    eyebrow: msg('WORD MEANINGS'),
+    title: msg('You’ve used your free attempts.'),
+    body: msg('Premium lets you find more meanings in context. You can still look up words and read existing matches for free.'),
   },
   general: {
     eyebrow: msg('PREMIUM'),

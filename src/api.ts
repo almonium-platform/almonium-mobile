@@ -171,6 +171,7 @@ export const api = {
     publicRequest<boolean>(`/public/lexicon/${language.toLowerCase()}/recognized?${new URLSearchParams({text})}`),
   requestEntry: (entry: string, language: string) =>
     request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
+  contextAllowance: () => request<{premium: boolean; remaining: number}>('/discover/context-allowance'),
   requestResolution: async (language: string, text: string, entry?: string) => {
     const path = `/discover/resolve/${encodeURIComponent(language)}`;
     for (let attempt = 0; attempt < 60; attempt++) {

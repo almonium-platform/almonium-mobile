@@ -29,7 +29,7 @@ import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
-import { api } from '@/src/api';
+import { api, ApiError } from '@/src/api';
 import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
@@ -460,6 +460,13 @@ export default function ReaderScreen() {
     },
   });
   const resolvingSelection = resolveWord.variables === selection;
+  const allowance = useMutation({
+    mutationFn: async (word: ReaderLookupSelection) => ({word, ...await api.contextAllowance()}),
+  });
+  const checkingSelection = allowance.variables === selection;
+  const offer = allowance.data?.word === selection ? allowance.data : undefined;
+  const exhausted = !profile?.premium && ((offer && !offer.premium && offer.remaining === 0)
+    || (resolvingSelection && resolveWord.error instanceof ApiError && resolveWord.error.status === 403));
   const wordAwaited = wantedPolls(selectionQuery.data);
   useEffect(() => {
     setWordWaitOver(false);
@@ -1060,15 +1067,30 @@ export default function ReaderScreen() {
               <Text style={styles.status}>{t('Contextual meaning shown first')}</Text>
             ) : lookup.resolutionStatus === 'unmatched' ? (
               <Text style={styles.status}>{t('No exact meaning found in this context.')}</Text>
-            ) : profile?.premium && selection?.context && !selection.senseId && !wordSaved &&
+            ) : !authLoading && selection?.context && !selection.senseId && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
-              resolvingSelection && resolveWord.isPending ? <ActivityIndicator color={colors.primary} /> :
-              <Button onPress={() => {
-                setSenseIndex(0);
-                resolveWord.mutate(selection);
-              }}>{t('Find meaning in context')}</Button>
+              guest ? <Button onPress={() => askAccount({ kind: 'signin' })}>{t('Sign in to find the meaning in context')}</Button> :
+              (checkingSelection && allowance.isPending) || (resolvingSelection && resolveWord.isPending) ?
+                <ActivityIndicator color={colors.primary} /> :
+              exhausted ? (
+                <Text style={styles.capLine}>
+                  {t('You’ve used your free attempts.')}{' '}
+                  <Text style={styles.capLink} onPress={() => { closeWords(); setPaywallContext('word-context'); }}>{t('See Premium')}</Text>
+                </Text>
+              ) : (
+                <Button onPress={() => {
+                  if (!profile?.premium && !offer) {
+                    allowance.mutate(selection);
+                    return;
+                  }
+                  setSenseIndex(0);
+                  resolveWord.mutate(selection);
+                }}>{!profile?.premium && offer && !offer.premium
+                    ? t('Use one free attempt ({remaining} left)', {remaining: offer.remaining})
+                    : t('Find meaning in context')}</Button>
+              )
             ) : null}
-            {resolvingSelection && resolveWord.isError && (
+            {!exhausted && ((resolvingSelection && resolveWord.isError) || (checkingSelection && allowance.isError)) && (
               <Text style={styles.status}>{t('Could not find meanings in context. Try again.')}</Text>
             )}
             <View style={styles.senses}>

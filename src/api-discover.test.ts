@@ -121,6 +121,20 @@ it('lets a held request run for thirty seconds, and gives it up when the sheet s
   await stopped;
 });
 
+it('checks a member’s remaining attempts without starting a resolution', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({premium: false, remaining: 2})));
+  vi.stubGlobal('fetch', fetchMock);
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    expect(await api.contextAllowance()).toEqual({premium: false, remaining: 2});
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/v1/discover/context-allowance');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer test-token');
+  } finally {
+    member.mockRestore();
+  }
+});
+
 it('reads shared passages publicly and sends explicit requests with the member token', async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({status: 'unresolved'})))
