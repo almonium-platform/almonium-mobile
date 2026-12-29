@@ -199,3 +199,40 @@ it('checks the public cache for late answers without spending another attempt', 
     member.mockRestore();
   }
 });
+
+it('recovers a whole-text poll after a disconnect and a gateway error', async () => {
+  vi.useFakeTimers();
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    const text = 'I sat on the river bank opposite the bank where I keep my money';
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({status: 'pending'}), {status: 202}))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce(new Response(null, {status: 502}))
+      .mockResolvedValueOnce(new Response(JSON.stringify({status: 'completed'})));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = api.requestResolution('EN', text);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await result).status).toBe('completed');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    for (const [url, init] of fetchMock.mock.calls) {
+      expect(url).toBe('https://api.example.test/v1/discover/resolve/EN');
+      expect(JSON.parse(init.body)).toEqual({text});
+    }
+  } finally { member.mockRestore(); }
+});
+
+it('stops polling on an access denial', async () => {
+  vi.useFakeTimers();
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({status: 'pending'})))
+      .mockResolvedValueOnce(new Response(null, {status: 403}));
+    vi.stubGlobal('fetch', fetchMock);
+    const failure = expect(api.requestResolution('EN', 'A bank.')).rejects.toMatchObject({status: 403});
+    await vi.advanceTimersByTimeAsync(2000);
+    await failure;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  } finally { member.mockRestore(); }
+});

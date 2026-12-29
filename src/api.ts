@@ -177,12 +177,28 @@ export const api = {
     const path = `/discover/resolve/${encodeURIComponent(language)}`;
     const started = Date.now();
     const payload = {text, entry, wordStart};
+    let accepted = false;
+    let failures = 0;
     while (Date.now() - started < 300_000) {
       // Stay inside the trial's three-minute reservation even when a poll is slow.
       const readOnly = Date.now() - started >= 120_000;
-      const result = readOnly
-        ? await publicPost<ResolvedPassage>(`/public${path}`, payload)
-        : await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify(payload)});
+      let result: ResolvedPassage;
+      try {
+        result = readOnly
+          ? await publicPost<ResolvedPassage>(`/public${path}`, payload)
+          : await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify(payload)});
+      } catch (error) {
+        // Only repeat status checks on an accepted job. Recheck the trial cutoff each time.
+        const temporary = error instanceof ApiError
+          ? [0, 408, 500, 502, 503, 504].includes(error.status)
+          : error instanceof TypeError;
+        if (!accepted || !temporary || failures >= 3) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** failures));
+        failures++;
+        continue;
+      }
+      accepted = true;
+      failures = 0;
       if (result.status === 'completed') return result;
       if (result.status !== 'pending' && result.status !== 'unresolved') break;
       await new Promise(resolve => setTimeout(resolve, readOnly ? 5000 : 2000));
