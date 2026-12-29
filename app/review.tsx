@@ -22,6 +22,7 @@ import { analytics } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import {
   intentInstruction,
+  questionSentence,
   type ReviewAnswer,
   type ReviewSession,
   type ReviewSessionResult,
@@ -227,6 +228,7 @@ export default function ReviewScreen() {
 
   const completed = feedback?.completedCount ?? currentIndex;
   const position = feedback?.completedCount ?? currentIndex + 1;
+  const sentence = questionSentence(current);
   return (
     <SafeAreaView style={styles.safe}>
       <SessionHeader completed={completed} position={position} total={session.items.length} onClose={leave} />
@@ -247,7 +249,7 @@ export default function ReviewScreen() {
             <View style={styles.questionHeading}>
               <Text style={styles.instruction}>{intentInstruction(current.intent)}</Text>
               <Text style={styles.prompt}>{current.prompt}</Text>
-              {!!current.sourceContext && <Text style={styles.sourceContext}>“{current.sourceContext}”</Text>}
+              {!!sentence && <Text style={styles.sourceContext}>“{sentence}”</Text>}
             </View>
             <View style={styles.answerGroup}>
               <TextInput
