@@ -181,8 +181,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
       async signIn(email, password) {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (!credential.user.emailVerified) {
-          await api.requestEmailVerification();
-          await signOut(auth);
+          try {
+            await api.requestEmailVerification();
+          } finally {
+            await signOut(auth);
+          }
           throw new Error(t('Verify your email first. We sent you a fresh verification link.'));
         }
         await loadProfile(credential.user);
