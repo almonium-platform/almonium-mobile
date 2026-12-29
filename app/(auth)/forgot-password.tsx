@@ -22,16 +22,12 @@ export default function ForgotPasswordScreen() {
   const [cooldown] = useState(() => new PasswordResetCooldown());
   const [seconds, setSeconds] = useState(0);
 
+  const counting = seconds > 0;
   useEffect(() => {
-    const update = () => setSeconds(cooldown.remaining(email));
-    update();
-    if (!cooldown.remaining(email)) return;
-    const timer = setInterval(() => {
-      update();
-      if (!cooldown.remaining(email)) clearInterval(timer);
-    }, 1000);
+    if (!counting) return;
+    const timer = setInterval(() => setSeconds(cooldown.remaining(email)), 1000);
     return () => clearInterval(timer);
-  }, [cooldown, email, loading]);
+  }, [cooldown, email, counting]);
 
   async function submit() {
     if (!cooldown.begin(email)) return;
@@ -44,6 +40,7 @@ export default function ForgotPasswordScreen() {
       cooldown.finish(email, error instanceof ApiError && error.status === 429);
       showNotice({ title: t('Could not send email'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' });
     } finally {
+      setSeconds(cooldown.remaining(email));
       setLoading(false);
     }
   }
@@ -55,13 +52,17 @@ export default function ForgotPasswordScreen() {
       <Card>
         <Field
           value={email}
-          onChangeText={setEmail}
+          editable={!loading}
+          onChangeText={value => {
+            setEmail(value);
+            setSeconds(cooldown.remaining(value));
+          }}
           placeholder={t('Email')}
           keyboardType="email-address"
           autoComplete="email"
         />
         <Button loading={loading} disabled={!email.trim() || seconds > 0} onPress={submit}>
-          {seconds > 0 ? t('Resend in {{seconds}}s', { seconds }) : t('Send reset link')}
+          {seconds > 0 ? t('Resend in {seconds}s', { seconds }) : t('Send reset link')}
         </Button>
       </Card>
       <Link href="/(auth)/sign-in" style={styles.link}>

@@ -1,3 +1,4 @@
+import ForgotPasswordScreen from '../app/(auth)/forgot-password';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 import SignInScreen from '../app/(auth)/sign-in';
@@ -20,11 +21,14 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@/components/ui', () => ({ Button: 'Button', Field: 'Field', Card: 'View', Title: 'Text' }));
 vi.mock('@/components/brand-mark', () => ({ BrandMark: () => null }));
+vi.mock('@/components/screen', () => ({ Screen: 'View' }));
+vi.mock('@/src/api', () => ({ ApiError: Error }));
 vi.mock('@/components/sheet', () => ({ Sheet: 'View' }));
 vi.mock('@/src/theme', () => ({ createThemedStyles: () => () => ({}), useTheme: () => ({}), gradients: {} }));
 vi.mock('@/src/config', () => ({ config: {} }));
 vi.mock('@/src/notice-context', () => ({ useNotice: () => vi.fn() }));
 vi.mock('@/src/auth-context', () => ({ isExpoGo: false, useAuth: () => ({
+  resetPassword: async () => undefined,
   firebaseUser: { email, providerData: [{ providerId: 'password' }] },
   signIn: () => passwordAttempts.check(email, async () => {
     throw Object.assign(new Error('Wrong password'), { code: 'auth/invalid-credential' });
@@ -57,6 +61,23 @@ it('shows a single error, carries the wait from sign-in to the confirmation shee
     expect(JSON.stringify(screen.toJSON())).toContain('Try again in 5s.');
     await act(async () => { vi.advanceTimersByTime(5000); });
     expect(findButton('Save').props.disabled).toBe(false);
+  } finally {
+    await act(async () => { screen?.unmount(); });
+    vi.useRealTimers();
+  }
+});
+
+it('renders the actual seconds remaining on the reset button', async () => {
+  vi.useFakeTimers();
+  let screen!: ReactTestRenderer;
+  try {
+    await act(async () => { screen = create(<ForgotPasswordScreen />); });
+    await act(async () => { screen.root.findByProps({ placeholder: 'Email' }).props.onChangeText(email); });
+    await act(async () => { await screen.root.findByProps({ children: 'Send reset link' }).props.onPress(); });
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(screen.root.findByProps({ children: 'Resend in 59s' }).props.disabled).toBe(true);
+    await act(async () => { vi.advanceTimersByTime(59000); });
+    expect(screen.root.findByProps({ children: 'Send reset link' }).props.disabled).toBe(false);
   } finally {
     await act(async () => { screen?.unmount(); });
     vi.useRealTimers();
