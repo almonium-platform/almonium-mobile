@@ -343,7 +343,6 @@ export default function ReaderScreen() {
   const [savingWord, setSavingWord] = useState(false);
   const [wordSaved, setWordSaved] = useState(false);
   const [wordSaveError, setWordSaveError] = useState('');
-  const [produceSelected, setProduceSelected] = useState(false);
   const [finished, setFinished] = useState(false);
   const finishedShown = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -771,7 +770,6 @@ export default function ReaderScreen() {
             const open = (entry: string) => {
               setWordSaved(false);
               setWordSaveError('');
-              setProduceSelected(false);
               setSenseIndex(0);
               setSelection({ entry, senseId: payload.senseId, context: payload.context || entry, ...(language ? { language } : {}) });
             };
@@ -837,7 +835,6 @@ export default function ReaderScreen() {
   function openWord(next: ReaderLookupSelection) {
     setWordSaved(false);
     setWordSaveError('');
-    setProduceSelected(false);
     setSenseIndex(0);
     setSelection(next);
   }
@@ -949,7 +946,6 @@ export default function ReaderScreen() {
       draft.sourceBookTitle = editionTitle;
       draft.sourceChapter = selection?.source?.chapter ?? readingSequence;
     }
-    draft.learningIntents = produceSelected ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];
     setSavingWord(true);
     setWordSaveError('');
     try {
@@ -1119,17 +1115,6 @@ export default function ReaderScreen() {
               </>
             ) : (
             <>
-            <View style={styles.sheetIntents}>
-              <View style={styles.sheetIntentActive}><Text style={styles.sheetIntentActiveText}>{t('Understand it')}</Text></View>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: produceSelected, disabled: wordSaved }}
-                disabled={wordSaved}
-                onPress={() => setProduceSelected((value) => !value)}
-                style={[produceSelected ? styles.sheetIntentActive : styles.sheetIntent, wordSaved && styles.sheetIntentDisabled]}>
-                <Text style={produceSelected ? styles.sheetIntentActiveText : styles.sheetIntentText}>{t('Say it too')}</Text>
-              </Pressable>
-            </View>
             <Button disabled={savingWord || wordSaved || !senseMeanings(selectedSense).length} onPress={() => void keepSelectedWord()}>
               {wordSaved ? t('Kept') : savingWord ? t('Keeping…') : t('Keep this word')}
             </Button>
@@ -1770,12 +1755,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },
   senseMarks: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
-  sheetIntents: { flexDirection: 'row', gap: 8 },
-  sheetIntentActive: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.accentSoft },
-  sheetIntent: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22, backgroundColor: colors.surface },
-  sheetIntentActiveText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
-  sheetIntentText: { color: colors.muted, fontSize: 14 },
-  sheetIntentDisabled: { opacity: 0.55 },
   sheetError: { color: colors.danger, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   capLine: { color: colors.muted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   capLink: { color: colors.primary, fontWeight: '600' },

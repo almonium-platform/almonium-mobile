@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
@@ -13,15 +13,11 @@ import { useAuth } from '@/src/auth-context';
 import { createCardDraft } from '@/src/card-utils';
 import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
-import { intentLabel } from '@/src/review';
 import { createThemedStyles, fonts, serifLineHeight, useTheme } from '@/src/theme';
-import type { LearningIntent } from '@/src/types';
-
-const intents: LearningIntent[] = ['UNDERSTAND', 'PRODUCE', 'DISAMBIGUATE', 'PRONOUNCE', 'CHUNK'];
 
 /**
  * An item is read on the phone and edited on the web: editing senses and translations wants a
- * keyboard and two panes. Here the detail shows what is known, the intents can be adjusted, and
+ * keyboard and two panes. Here the detail shows what is known and
  * the item can be removed. Creating a word by hand keeps the small form.
  */
 export default function LearningItemScreen() {
@@ -36,7 +32,6 @@ export default function LearningItemScreen() {
   const queryClient = useQueryClient();
   const [entry, setEntry] = useState('');
   const [translations, setTranslations] = useState('');
-  const [learningIntents, setLearningIntents] = useState<LearningIntent[]>(['UNDERSTAND']);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -52,14 +47,8 @@ export default function LearningItemScreen() {
     enabled: Boolean(!editing && firebaseUser && language),
   });
 
-  useEffect(() => {
-    const card = cardQuery.data;
-    if (card) setLearningIntents(card.learningIntents?.length ? card.learningIntents : ['UNDERSTAND']);
-  }, [cardQuery.data]);
-
   async function create() {
     const draft = createCardDraft(entry, language, translations, '', '');
-    draft.learningIntents = learningIntents;
     if (!draft.entry || !draft.translations.length) return;
     if (!profile?.premium && (itemsQuery.data?.length ?? 0) >= freeSavedItemLimit) {
       setShowItemCap(true);
@@ -75,18 +64,6 @@ export default function LearningItemScreen() {
       setErrorMessage(error instanceof Error ? error.message : t('The item could not be saved. Try again.'));
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function saveIntents(next: LearningIntent[]) {
-    const card = cardQuery.data;
-    if (!card) return;
-    setLearningIntents(next);
-    try {
-      await api.updateCard(card.id, card.language, { learningIntents: next });
-      await queryClient.invalidateQueries({ queryKey: ['cards'] });
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : t('The intent could not be changed.'));
     }
   }
 
@@ -138,7 +115,6 @@ export default function LearningItemScreen() {
             <Text style={styles.caption}>{t('One translation per line.')}</Text>
             <Field value={translations} onChangeText={setTranslations} placeholder={t('to leave\nto abandon')} autoCapitalize="sentences" multiline textAlignVertical="top" style={styles.multiline} />
           </View>
-          <IntentRow value={learningIntents} onChange={setLearningIntents} />
         </Card>
         {!!errorMessage && <View accessibilityRole="alert" style={styles.errorSurface}><Text style={styles.errorText}>{errorMessage}</Text></View>}
         <Button loading={saving} disabled={!valid} onPress={() => void create()}>{t('Keep this word')}</Button>
@@ -184,11 +160,6 @@ export default function LearningItemScreen() {
             </View>
           )}
 
-          <View style={styles.section}>
-            <Text style={styles.eyebrow}>{t('WHAT YOU WANT FROM IT')}</Text>
-            <IntentRow value={learningIntents} onChange={(next) => void saveIntents(next)} />
-          </View>
-
           {(card.falseFriend || card.irregularPlural || card.irregularSpelling) && (
             <View style={styles.section}>
               <Text style={styles.eyebrow}>{t('WATCH OUT')}</Text>
@@ -218,30 +189,6 @@ export default function LearningItemScreen() {
   );
 }
 
-function IntentRow({ value, onChange }: { value: LearningIntent[]; onChange(next: LearningIntent[]): void }) {
-  useTranslation();
-  const styles = useStyles();
-  return (
-    <View style={styles.intents}>
-      {intents.map((intent) => {
-        const selected = value.includes(intent);
-        return (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: selected }}
-            key={intent}
-            onPress={() =>
-              onChange(selected ? (value.length === 1 ? value : value.filter((entry) => entry !== intent)) : [...value, intent])
-            }
-            style={[styles.intent, selected && styles.intentActive]}>
-            <Text style={[styles.intentText, selected && styles.intentTextActive]}>{intentLabel(intent)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const useStyles = createThemedStyles((colors, isDark) => ({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   heading: { gap: 6, paddingVertical: 3 },
@@ -260,11 +207,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   senseNote: { color: colors.metadata, fontSize: 12, paddingBottom: 10 },
   section: { gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 },
   context: { color: colors.reader, fontFamily: fonts.serifRegular, fontSize: 15, lineHeight: 23 },
-  intents: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  intent: { minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 12 },
-  intentActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  intentText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  intentTextActive: { color: colors.primary },
   errorSurface: { borderRadius: 16, padding: 14, backgroundColor: colors.dangerSoft },
   errorText: { color: colors.danger, fontSize: 13, lineHeight: 19 },
   deleteConfirm: { gap: 10, borderRadius: 20, padding: 16, backgroundColor: colors.nested },

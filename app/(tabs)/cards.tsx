@@ -9,7 +9,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -22,11 +21,9 @@ import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { createThemedStyles, fonts, serifLineHeight, shadows, useTheme } from '@/src/theme';
-import { intentLabel } from '@/src/review';
-import type { LearningIntent, LearningItem } from '@/src/types';
+import type { LearningItem } from '@/src/types';
 
 const cardLanguageKey = 'almonium:card-language';
-const intentFilters: ('ALL' | LearningIntent)[] = ['ALL', 'UNDERSTAND', 'PRODUCE', 'DISAMBIGUATE', 'PRONOUNCE', 'CHUNK'];
 
 export default function CardsScreen() {
   const { t } = useTranslation();
@@ -39,7 +36,6 @@ export default function CardsScreen() {
   );
   const [language, setLanguage] = useState(activeLanguages[0] ?? '');
   const [search, setSearch] = useState('');
-  const [intent, setIntent] = useState<'ALL' | LearningIntent>('ALL');
 
   useEffect(() => {
     void AsyncStorage.getItem(cardLanguageKey).then((saved) => {
@@ -60,15 +56,13 @@ export default function CardsScreen() {
   const filtered = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
     return (query.data ?? []).filter((item) => {
-      const matchesIntent = intent === 'ALL' || item.learningIntents?.includes(intent);
-      const matchesSearch = !needle ||
+      return !needle ||
         item.entry.toLocaleLowerCase().includes(needle) ||
         item.translations.some((translation) => translation.translation.toLocaleLowerCase().includes(needle)) ||
         item.tags?.some((tag) => tag.text?.toLocaleLowerCase().includes(needle)) ||
         item.sourceContext?.toLocaleLowerCase().includes(needle);
-      return matchesIntent && matchesSearch;
     });
-  }, [intent, query.data, search]);
+  }, [query.data, search]);
   const due = review.data?.dueCount ?? 0;
 
   function chooseLanguage(code: string) {
@@ -117,21 +111,6 @@ export default function CardsScreen() {
             {review.isLoading ? t('Your schedule is kept across every device.') : due ? t('{count} make a session. Nothing is lost by stopping.', { count: review.data?.sessionSize ?? Math.min(10, due) }) : t('Reading a page will give Almo more to ask you.')}
           </Text>
           {review.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : due ? <View style={styles.actions}>
-            {/* Three stacked groups, not columns. */}
-            <View style={styles.groups}>
-              {[
-                { label: intentLabel('UNDERSTAND'), value: review.data?.understandCount ?? 0 },
-                { label: intentLabel('PRODUCE'), value: review.data?.produceCount ?? 0 },
-                { label: intentLabel('DISAMBIGUATE'), value: review.data?.disambiguateCount ?? 0 },
-              ]
-                .filter((group) => group.value > 0)
-                .map((group) => (
-                  <View key={group.label} style={styles.groupRow}>
-                    <Text style={styles.groupCount}>{group.value}</Text>
-                    <Text style={styles.groupLabel}>{group.label}</Text>
-                  </View>
-                ))}
-            </View>
             <Pressable
               style={styles.reviewAction}
               onPress={() => router.push({ pathname: '/review', params: { language } })}>
@@ -177,20 +156,6 @@ export default function CardsScreen() {
               style={styles.searchInput}
             />
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-            {intentFilters.map((value) => (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected: intent === value }}
-                key={value}
-                onPress={() => setIntent(value)}
-                style={[styles.filter, intent === value && styles.filterActive]}>
-                <Text style={[styles.filterText, intent === value && styles.filterTextActive]}>
-                  {value === 'ALL' ? t('All saved') : intentLabel(value)}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
           {(query.isError || review.isError) && (query.data || review.data) && (
             <Text style={styles.offline}>{t('Showing available review details. Reconnect to refresh the schedule.')}</Text>
           )}
@@ -222,13 +187,13 @@ export default function CardsScreen() {
         ) : (
           <View style={styles.emptyInline}>
             <Ionicons name="layers-outline" size={38} color={colors.primary} />
-            <Text style={styles.emptyTitle}>{search || intent !== 'ALL' ? t('No matching items') : t('Your first word goes here')}</Text>
+            <Text style={styles.emptyTitle}>{search ? t('No matching items') : t('Your first word goes here')}</Text>
             <Text style={styles.emptyText}>
               {query.isError && !query.data
                 ? query.error instanceof Error ? query.error.message : t('Could not load your saved items.')
-                : search || intent !== 'ALL' ? t('Try a different search or learning intent.') : t('Keep a word, then begin a short review.')}
+                : search ? t('Try a different search.') : t('Keep a word, then begin a short review.')}
             </Text>
-            {!search && intent === 'ALL' && <Button onPress={() => router.push({ pathname: '/item/new', params: { language } })}>{t('Keep a word')}</Button>}
+            {!search && <Button onPress={() => router.push({ pathname: '/item/new', params: { language } })}>{t('Keep a word')}</Button>}
           </View>
         )
       }
@@ -245,10 +210,6 @@ const useStyles = createThemedStyles((colors) => ({
   hero: { color: colors.ink, fontFamily: fonts.serif, fontSize: 30, lineHeight: serifLineHeight(30), fontWeight: '600' },
   subhead: { color: colors.muted, fontSize: 13.5, lineHeight: 20 },
   actions: { gap: 9 },
-  groups: { paddingBottom: 4 },
-  groupRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingVertical: 4 },
-  groupCount: { width: 32, color: colors.primaryDark, fontFamily: fonts.serif, fontSize: 22 },
-  groupLabel: { color: colors.ink, fontSize: 14 },
   caughtUp: { alignItems: 'center', gap: 11, padding: 18, borderRadius: 24, backgroundColor: colors.surface, ...shadows.card },
   caughtUpCopy: { alignItems: 'center', gap: 3 },
   caughtUpTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22 },
@@ -261,11 +222,6 @@ const useStyles = createThemedStyles((colors) => ({
   actionCaption: { color: colors.onPrimary, fontSize: 12, opacity: 0.84 },
   search: { minHeight: 50, borderRadius: 999, paddingHorizontal: 16, gap: 9, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, ...shadows.field },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15 },
-  filters: { gap: 7, paddingRight: 4 },
-  filter: { minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 13, backgroundColor: colors.surface },
-  filterActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
-  filterText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  filterTextActive: { color: colors.primary },
   offline: { color: colors.primaryDark, fontSize: 12, fontWeight: '600', backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 20, padding: 15, backgroundColor: colors.surface, ...shadows.card },
   cardIcon: { width: 45, height: 45, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },

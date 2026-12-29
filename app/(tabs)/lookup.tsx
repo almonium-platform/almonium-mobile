@@ -119,7 +119,6 @@ export default function LookupScreen() {
   /** Where the language does not lead with its transcription, the reader opened it on this sheet. */
   const [transcriptionOpen, setTranscriptionOpen] = useState(false);
   const [plainLetters, togglePlainLetters] = usePlainLetters();
-  const [produce, setProduce] = useState(false);
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
@@ -208,7 +207,6 @@ export default function LookupScreen() {
       setTranscriptionOpen(false);
       setMoreFromBooks([]);
       setSaved(false);
-      setProduce(false);
       if (result.language === language) {
         setHistory((current) => [result.entry, ...current.filter((item) => item !== result.entry)].slice(0, 6));
       }
@@ -341,7 +339,6 @@ export default function LookupScreen() {
       draft.partOfSpeech = selectedSense.partOfSpeech || undefined;
       draft.selectedSense = `${selectedSense.index}: ${meanings.join(', ')}`;
       draft.sourceContext = lookup.sourceContext || undefined;
-      draft.learningIntents = produce ? ['UNDERSTAND', 'PRODUCE'] : ['UNDERSTAND'];
       await api.createCard(draft);
     },
     onSuccess: async () => {
@@ -1023,17 +1020,6 @@ export default function LookupScreen() {
               <EntryDraft wanted={lookup.wanted} />
             </View>
 
-            <View style={styles.intentRow}>
-              <View style={styles.intentSelected}><Text style={styles.intentSelectedText}>{t('Understand it')}</Text></View>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: produce, disabled: saved }}
-                disabled={saved}
-                onPress={() => setProduce((value) => !value)}
-                style={[produce ? styles.intentSelected : styles.intent, saved && styles.intentDisabled]}>
-                <Text style={produce ? styles.intentSelectedText : styles.intentText}>{t('Say it too')}</Text>
-              </Pressable>
-            </View>
             <Button
               disabled={!senseMeanings(selectedSense).length || saveMutation.isPending || saved}
               onPress={keepWord}>
@@ -1167,12 +1153,6 @@ const useStyles = createThemedStyles((colors) => ({
   bookSource: { color: colors.primary, fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
   moreFromBooks: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
   moreFromBooksText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 12.5 },
-  intentRow: { flexDirection: 'row', gap: 8 },
-  intentSelected: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, borderRadius: 22, backgroundColor: colors.accentSoft },
-  intent: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 22 },
-  intentSelectedText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
-  intentText: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14 },
-  intentDisabled: { opacity: 0.55 },
   saveError: { color: colors.danger, fontSize: 12, textAlign: 'center' },
   provider: { color: colors.metadata, fontSize: 10.5, textAlign: 'center' },
   history: { gap: 9, marginTop: 3 },
