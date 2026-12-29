@@ -175,11 +175,17 @@ export const api = {
   contextAllowance: () => request<{premium: boolean; remaining: number}>('/discover/context-allowance'),
   requestResolution: async (language: string, text: string, entry?: string, wordStart?: number) => {
     const path = `/discover/resolve/${encodeURIComponent(language)}`;
-    for (let attempt = 0; attempt < 60; attempt++) {
-      const result = await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text, entry, wordStart})});
+    const started = Date.now();
+    const payload = {text, entry, wordStart};
+    while (Date.now() - started < 300_000) {
+      // Stay inside the trial's three-minute reservation even when a poll is slow.
+      const readOnly = Date.now() - started >= 120_000;
+      const result = readOnly
+        ? await publicPost<ResolvedPassage>(`/public${path}`, payload)
+        : await request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify(payload)});
       if (result.status === 'completed') return result;
-      if (result.status !== 'pending') break;
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      if (result.status !== 'pending' && result.status !== 'unresolved') break;
+      await new Promise(resolve => setTimeout(resolve, readOnly ? 5000 : 2000));
     }
     throw new Error('Could not resolve this passage.');
   },

@@ -173,3 +173,29 @@ it('asks for book sentences without a token, and a refusal is an error for the s
   expect(await api.bookExamples('kind of', 'EN')).toEqual([]);
   await expect(api.bookExamples('kind of', 'EN')).rejects.toThrow();
 });
+
+it('checks the public cache for late answers without spending another attempt', async () => {
+  vi.useFakeTimers();
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(async () => {
+        vi.setSystemTime(Date.now() + 119000);
+        return new Response(JSON.stringify({status: 'pending'}));
+      })
+      .mockResolvedValueOnce(new Response(JSON.stringify({status: 'unresolved'})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({status: 'completed'})));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = api.requestResolution('EN', 'bank and bank', 'bank', 9);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect((await result).status).toBe('completed');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [url, init] of fetchMock.mock.calls.slice(1)) {
+      expect(url).toBe('https://api.example.test/v1/public/discover/resolve/EN');
+      expect(JSON.parse(init.body)).toEqual({text: 'bank and bank', entry: 'bank', wordStart: 9});
+      expect(init.headers.Authorization).toBeUndefined();
+    }
+  } finally {
+    member.mockRestore();
+  }
+});
