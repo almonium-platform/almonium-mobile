@@ -1,3 +1,5 @@
+import { isolated } from './translation-line';
+
 /** Optional information on the dictionary sheet. Keep the original frame beside its expanded slots. */
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields => value && typeof value === 'object' ? value as Fields : {};
@@ -122,7 +124,7 @@ export function senseDetails(sense: Fields): SenseDetails {
   });
   // the reader's language has no word for this sense: what it does instead, in that language
   const noWord = text(sense['noWord']);
-  if (noWord) glossNotes.unshift(join(['no word', noWord]));
+  if (noWord) glossNotes.unshift(join(['no word', isolated(noWord)]));
   return {
     ...(senseSpellings.length && {senseSpellings}),
     ...(Object.keys(patterns).length && {patterns}),

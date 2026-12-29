@@ -58,6 +58,7 @@ import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
+import { translationLine } from '@/src/translation-line';
 
 const lookupLanguageKey = 'almonium:lookup-language';
 
@@ -744,7 +745,7 @@ export default function LookupScreen() {
                     <View style={styles.senseCopy}>
                       <View style={styles.meaningRow}>
                         <Text style={[styles.meaning, senseIndex >= 0 && index !== senseIndex && styles.meaningMuted]}>
-                          {sense.translations.join(', ') || sense.definition || t('Meaning not supplied')}
+                          {translationLine(sense.translations) || sense.definition || t('Meaning not supplied')}
                         </Text>
                         {!!sense.cefr && (
                           <View style={styles.cefr}>
@@ -1023,7 +1024,8 @@ const useStyles = createThemedStyles((colors) => ({
   tokenActive: { borderBottomColor: colors.primary, backgroundColor: colors.accentSoft, borderRadius: 5 },
   tokenText: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 18 },
   tokenTextActive: { color: colors.primary },
-  hint: { color: colors.metadata, fontSize: 12 },
+  // A note in Arabic or Persian still starts under its sense, where every other line of the sheet starts.
+  hint: { color: colors.metadata, fontSize: 12, textAlign: 'left' },
   saidAs: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, paddingTop: 2 },
   saidAsChoice: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
   loading: { minHeight: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
@@ -1060,7 +1062,7 @@ const useStyles = createThemedStyles((colors) => ({
   senseNumberMuted: { color: colors.metadata },
   senseCopy: { flex: 1, gap: 5 },
   meaningRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  meaning: { flex: 1, color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
+  meaning: { flex: 1, color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22, textAlign: 'left' },
   meaningMuted: { color: colors.muted, fontFamily: fonts.sans },
   cefr: { marginTop: 2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   cefrText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11 },

@@ -16,6 +16,7 @@ import { lightImpact } from '@/src/haptics';
 import { languageName } from '@/src/languages';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
+import { translationLine } from '@/src/translation-line';
 import type { SharedWord, Sharer } from '@/src/types';
 
 /**
@@ -186,7 +187,7 @@ function WordBody({ word }: { word: SharedWord }) {
         <Text style={styles.entry}>{word.entry}</Text>
         {!!word.partOfSpeech && <Text style={styles.meta}>{word.partOfSpeech.toLowerCase()}</Text>}
       </View>
-      <Text style={styles.translation}>{word.translations.join(', ')}</Text>
+      <Text style={styles.translation}>{translationLine(word.translations)}</Text>
       {!!word.sourceContext && <Text style={styles.context}>„{word.sourceContext}“</Text>}
     </View>
   );
@@ -209,7 +210,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   wordLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   entry: { color: colors.primaryDark, fontFamily: fonts.serif, fontSize: 19 },
   meta: { color: colors.metadata, fontSize: 11 },
-  translation: { color: colors.ink, fontSize: 14, lineHeight: 20 },
+  translation: { color: colors.ink, fontSize: 14, lineHeight: 20, textAlign: 'left' },
   context: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 13, lineHeight: 19, fontStyle: 'italic' },
   held: { color: colors.success, fontSize: 12, fontWeight: '600' },
   inlineAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },

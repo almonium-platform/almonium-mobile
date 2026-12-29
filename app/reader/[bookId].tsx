@@ -90,6 +90,7 @@ import {
   excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
+import { translationLine } from '@/src/translation-line';
 
 const baseProgressScript = `
   (function () {
@@ -1069,7 +1070,7 @@ export default function ReaderScreen() {
                       <Text style={[styles.senseIndex, muted && styles.senseIndexMuted]}>{sense.index}</Text>
                       <View style={styles.definitionCopy}>
                         <Text style={[styles.definitionText, muted && styles.definitionMuted]}>
-                          {senseMeanings(sense).join(', ') || t('Meaning not supplied')}
+                          {translationLine(senseMeanings(sense)) || t('Meaning not supplied')}
                         </Text>
                         {senseMarks(sense.labels, sense.regions, t).length > 0 && (
                           <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
@@ -1743,7 +1744,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   senseIndex: { width: 16, color: colors.primary, fontSize: 12, paddingTop: 3 },
   senseIndexMuted: { color: colors.metadata },
   definitionCopy: { flex: 1, gap: 7 },
-  definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
+  definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22, textAlign: 'left' },
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },
   senseMarks: { color: colors.primary, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, fontStyle: 'italic' },
   sourceContext: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },

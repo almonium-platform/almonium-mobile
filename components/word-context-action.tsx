@@ -8,6 +8,7 @@ import { Button } from '@/components/ui';
 import { api, ApiError } from '@/src/api';
 import type { DiscoverLookup } from '@/src/discover';
 import { createThemedStyles, useTheme } from '@/src/theme';
+import { translationLine } from '@/src/translation-line';
 
 type Props = {
   target: object;
@@ -81,7 +82,7 @@ export function WordContextAction({ target, lookup, senseId, resolved, premium, 
       {open && !busy && (
         <View style={styles.menu}>
           {review === target && completed ? (
-            <Text style={styles.line}>{match ? match.definition || match.translations.join(', ') : result}</Text>
+            <Text style={styles.line}>{match ? match.definition || translationLine(match.translations) : result}</Text>
           ) : (
             <Pressable accessibilityRole="button" style={styles.item} onPress={request}>
               <Text style={styles.link}>{t('Check meaning in context')}</Text>
