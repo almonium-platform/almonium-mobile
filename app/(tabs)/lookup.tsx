@@ -89,6 +89,7 @@ export default function LookupScreen() {
   const [search, setSearch] = useState('');
   const [passage, setPassage] = useState('');
   const [expandedPassage, setExpandedPassage] = useState('');
+  const [showTranslations, setShowTranslations] = useState(false);
   const showBreakdown = !!passage && expandedPassage === passage;
   const resolution = useQuery({
     queryKey: ['discover-resolution', language, passage],
@@ -142,6 +143,16 @@ export default function LookupScreen() {
 
   const translationLanguageFor = (target: string) =>
     profile?.fluentLangs.find((code) => code !== target) ?? (target === 'EN' ? 'UK' : 'EN');
+  const fluent = translationLanguageFor(language);
+  const matchedIds = [...new Set(tokens.flatMap(token =>
+    token.unit?.status === 'matched' && token.senseId ? [token.senseId] : []))];
+  const translations = useQuery({
+    queryKey: ['passage-translations', language, fluent, matchedIds],
+    enabled: showBreakdown && showTranslations && matchedIds.length > 0,
+    queryFn: () => api.senseTranslations(language, fluent, matchedIds),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const sheetLanguage = lookup?.language || language;
   const selectedSense = lookup?.senses[senseIndex];
   const wordShare = lookup ? entryShareMessage(config.webBaseUrl, lookup.language, selectedSense, false) : null;
@@ -242,6 +253,7 @@ export default function LookupScreen() {
     const multiword = tokenizeSentence(text).length > 1 || /[.!?…。！？]$/u.test(text);
     const showPassage = () => {
       setExpandedPassage('');
+      setShowTranslations(false);
       if (passage === text) void refetchPassage();
       else setPassage(text);
       setLookup(null);
@@ -474,8 +486,32 @@ export default function LookupScreen() {
                 <Ionicons name={showBreakdown ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
               </Pressable>
             )}
+            {!unresolved && showBreakdown && <>
+              <View style={styles.breakdownModes}>
+                {[true, false].map(translate => (
+                  <Pressable key={String(translate)} accessibilityRole="button" accessibilityState={{selected: showTranslations === translate}}
+                    onPress={() => setShowTranslations(translate)}
+                    style={[styles.breakdownChoice, showTranslations === translate && styles.breakdownSelected]}>
+                    <Text style={[styles.breakdownTitle, showTranslations === translate && styles.breakdownSelectedText]}>
+                      {translate ? t('Translations') : t('Definitions')}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {showTranslations && translations.isFetching && <ActivityIndicator color={colors.primary} />}
+              {showTranslations && translations.isError && (
+                <View>
+                  <Text style={styles.hint}>{t('Translations are unavailable. Showing definitions.')}</Text>
+                  <Pressable accessibilityRole="button" onPress={() => void translations.refetch()} style={styles.breakdownToggle}>
+                    <Text style={styles.breakdownTitle}>{t('Try again')}</Text>
+                  </Pressable>
+                </View>
+              )}
+            </>}
             <View style={!unresolved && showBreakdown ? undefined : styles.tokens}>
               {tokens.map((token, index) => {
+                const translation = showTranslations && token.senseId && token.unit?.status === 'matched'
+                  ? translationLine(translations.data?.[token.senseId] ?? []) : '';
                 const active = wordTarget?.tokenIndex === index && wordTarget.sourceContext === token.context;
                 return (
                   <Pressable
@@ -489,11 +525,13 @@ export default function LookupScreen() {
                     <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
                     {showBreakdown && token.unit && <>
                       <Text style={styles.subhead}>
-                        {token.unit.definition || token.unit.meaning || (
+                        {translation || token.unit.definition || token.unit.meaning || (
                           token.unit.status === 'matched' ? t('Open dictionary entry') :
                           token.unit.status === 'skip' ? t('Not analyzed') : t('No exact meaning found in this context.')
                         )}
                       </Text>
+                      {showTranslations && translations.isSuccess && !translation && !!token.unit.definition &&
+                        <Text style={styles.hint}>{t('No translation available')}</Text>}
                       {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
                     </>}
                   </Pressable>
@@ -1047,6 +1085,10 @@ const useStyles = createThemedStyles((colors) => ({
   submitOff: { backgroundColor: 'transparent' },
   submitPressed: { opacity: 0.8 },
   card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
+  breakdownModes: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  breakdownChoice: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 22 },
+  breakdownSelected: { backgroundColor: colors.primary },
+  breakdownSelectedText: { color: colors.onPrimary },
   breakdownToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   breakdownTitle: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15, flexShrink: 1 },
   breakdownRow: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.border },

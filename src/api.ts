@@ -183,6 +183,10 @@ export const api = {
   requestEntry: (entry: string, language: string) =>
     request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
   contextAllowance: () => request<{premium: boolean; remaining: number}>('/discover/context-allowance'),
+  senseTranslations: (language: string, fluent: string, ids: string[]) =>
+    publicPost<Record<string, string[]>>(
+      `/public/discover/translations/${encodeURIComponent(language)}/${encodeURIComponent(fluent)}`, ids,
+    ),
   requestResolution: async (language: string, text: string, entry?: string, wordStart?: number) => {
     const path = `/discover/resolve/${encodeURIComponent(language)}`;
     const started = Date.now();

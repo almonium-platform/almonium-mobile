@@ -236,3 +236,11 @@ it('stops polling on an access denial', async () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   } finally { member.mockRestore(); }
 });
+
+it('reads saved sense translations in a single public request without sending passage text', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({shore: ['берег']})));
+  vi.stubGlobal('fetch', fetchMock);
+  expect(await api.senseTranslations('EN', 'UK', ['shore', 'finance'])).toEqual({shore: ['берег']});
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://api.example.test/v1/public/discover/translations/EN/UK',
+    expect.objectContaining({method: 'POST', body: JSON.stringify(['shore', 'finance'])}));
+});

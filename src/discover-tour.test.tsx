@@ -14,7 +14,7 @@ import { parseDiscoverLookup } from './discover';
 // primitives and device services have no implementation in the Node test environment.
 const route = vi.hoisted(() => ({
   text: '', language: '', response: {}, recognized: false, premium: false,
-  allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(),
+  allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translations: vi.fn(),
   // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
   examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
 }));
@@ -44,6 +44,7 @@ vi.mock('@/src/auth-context', () => ({
 vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
 vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
+  senseTranslations: route.translations,
   resolvePassage: async () => route.cached() ?? {status: 'unresolved'},
   contextAllowance: route.allowance,
   requestResolution: route.resolveWord,
@@ -116,6 +117,7 @@ it('shows a saved whole-text breakdown with a single row per expression without 
   const text = 'A river bank opposite the bank.';
   Object.assign(route, {text, language: 'EN', recognized: false, premium: false});
   route.resolveWord.mockReset();
+  route.translations.mockReset().mockResolvedValue({shore: ['берег', 'узбережжя']});
   route.cached.mockReturnValue({status: 'completed', sentences: [{text, units: [
     {headword: 'riverbank', parts: [[2, 7], [8, 12]], status: 'matched', senseId: 'shore', definition: 'Land by water'},
     {headword: 'bank', parts: [[26, 30]], status: 'matched', senseId: 'finance', definition: 'A financial institution'},
@@ -130,6 +132,17 @@ it('shows a saved whole-text breakdown with a single row per expression without 
     expect(visible(screen.root)).toContain('river bank');
     expect(visible(screen.root)).toContain('Land by water');
     expect(visible(screen.root)).toContain('A financial institution');
+    expect(route.translations).not.toHaveBeenCalled();
+    const mode = (label: string) => screen.root.find(node => String(node.type) === 'Pressable' && visible(node) === label);
+    await act(async () => mode('Translations').props.onPress());
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });
+    expect(visible(screen.root)).toContain('берег, узбережжя');
+    expect(visible(screen.root)).toContain('A financial institution');
+    expect(visible(screen.root)).toContain('No translation available');
+    await act(async () => mode('Definitions').props.onPress());
+    expect(visible(screen.root)).toContain('Land by water');
+    await act(async () => mode('Translations').props.onPress());
+    expect(route.translations).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['shore', 'finance']);
     expect(route.resolveWord).not.toHaveBeenCalled();
   } finally {
     route.cached.mockReset();
