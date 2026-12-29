@@ -12,6 +12,7 @@ export type AnalyticsEvent =
   | 'review_session_completed'
   | 'book_opened'
   | 'book_progress'
+  | 'book_rest_asked'
   | 'share_link_created'
   | 'share_link_opened'
   | 'subscribe_started';

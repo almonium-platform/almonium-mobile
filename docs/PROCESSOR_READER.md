@@ -267,3 +267,21 @@ Checked by `book-examples.test.ts`, `reader-passage.test.ts` (the page script
 against a stand-in page), the book-sentence tests in `discover-tour.test.tsx`
 and `api-discover.test.ts`, and a headless Chromium run of the page script over
 the local backend's real book text. Not run on a device or simulator.
+
+## A level published as its first chapter
+
+An edition can hold only the first chapter of its level; it then carries
+`sample` (`{chapters, of, next}`), and the shelf, the book page and the lists of
+editions say "first chapter". The website is the reference
+(`almonium-fe/docs/PROCESSOR_READER.md`, same heading).
+
+- The end of that chapter does not finish the book: no "Read to the end" sheet.
+  The panel at the bottom (`components/rest-ask.tsx`) says how much was read and
+  that the rest is written when readers ask for it.
+- A guest is asked for a free account; once they are signed in the ask is made
+  for them. A member asks in one tap and can take it back
+  (`PUT` / `DELETE /books/{id}/rest`).
+- Both can read on in the original at `next`.
+
+Checked by `book-sample.test.ts` and `rest-ask.test.tsx`. Not run on a device or
+simulator.

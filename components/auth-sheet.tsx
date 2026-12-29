@@ -17,6 +17,7 @@ export type AuthReason =
   | { kind: 'save'; word: string; book: string }
   | { kind: 'place'; book: string }
   | { kind: 'translation'; book: string; language: string }
+  | { kind: 'rest'; book: string }
   | { kind: 'signin' }
   | { kind: 'start' };
 
@@ -133,6 +134,7 @@ function reasonTitle(reason: AuthReason | null, t: Translate) {
     case 'save': return t('Keep {word} and your place in {book}', { word: reason.word, book: reason.book });
     case 'place': return t('Keep your place in {book}', { book: reason.book });
     case 'translation': return t('Ask for {book} in {language}', { book: reason.book, language: languageName(reason.language) });
+    case 'rest': return t('Ask for the rest of {book}', { book: reason.book });
     case 'signin': return t('Welcome back');
     default: return t('Keep your place in every book');
   }

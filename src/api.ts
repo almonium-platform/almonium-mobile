@@ -369,6 +369,9 @@ export const api = {
     request<void>(`/books/${bookId}/progress?percentage=${Math.round(percentage)}${place ? `&chapter=${place.chapter}` : ''}`, {
       method: 'POST',
     }),
+  restAsked: (bookId: string) => request<{ asked: boolean }>(`/books/${bookId}/rest`),
+  askForRest: (bookId: string) => request<{ asked: boolean }>(`/books/${bookId}/rest`, { method: 'PUT' }),
+  takeBackRest: (bookId: string) => request<{ asked: boolean }>(`/books/${bookId}/rest`, { method: 'DELETE' }),
   deleteProgress: (bookId: string) =>
     request<void>(`/books/${bookId}/progress`, { method: 'DELETE' }),
   setFavorite: (bookId: string, language: string, favorite: boolean) =>

@@ -12,6 +12,7 @@ import { BookCover } from '@/components/book-cover';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
+import { sampleLabel } from '@/src/book-sample';
 import { useAuth } from '@/src/auth-context';
 import { useNotice } from '@/src/notice-context';
 import { downloadedBooks } from '@/src/offline-books';
@@ -154,6 +155,7 @@ export default function BooksScreen() {
             const line = [
               row.book.author,
               row.book.cefrLevel,
+              sampleLabel(t, row.book),
               dim ? t('needs connection') : row.offline ? t('offline') : null,
             ].filter(Boolean).join(' · ');
             return (

@@ -11,6 +11,7 @@ import { Chip } from '@/components/library-controls';
 import { Screen } from '@/components/screen';
 import { WantButton } from '@/components/want-button';
 import { api } from '@/src/api';
+import { sampleLabel } from '@/src/book-sample';
 import { useAuth } from '@/src/auth-context';
 import { config } from '@/src/config';
 import { lifeOf, openingLanguage, sequence, shelfLanguages, shelfRow, startingPoint, type Volume } from '@/src/directory';
@@ -149,7 +150,7 @@ function WorkRow({ row: { book, editions }, number, start, language }: { row: { 
               <Pressable key={edition.id} accessibilityRole="link" hitSlop={{ top: 5, bottom: 5 }} onPress={() => openEdition(edition)} style={({ pressed }) => [styles.edition, pressed && styles.pressed]}>
                 <Text style={styles.editionText}>
                   {!edition.levelProvisional && <Text style={styles.editionLevel}>{edition.cefrLevel} </Text>}
-                  {kindName(t, editionKind(edition.editionType, edition.isTranslation, edition.literaryRegister))}
+                  {[kindName(t, editionKind(edition.editionType, edition.isTranslation, edition.literaryRegister)), sampleLabel(t, edition)].filter(Boolean).join(', ')}
                 </Text>
               </Pressable>
             ))}

@@ -63,7 +63,18 @@ export interface Interest {
   name: string;
 }
 
+/** A level published as its first chapter alone; the rest is written when readers ask for it. */
+export interface BookSample {
+  /** How many chapters are here: nearly always one. */
+  chapters: number;
+  of: number;
+  /** The piece of the original where the story goes on. */
+  next: number | null;
+}
+
 export interface BookSummary {
+  /** Only the first chapter of this level is here; absent for a whole book. */
+  sample?: BookSample | null;
   levelProvisional?: boolean;
   id: string;
   /** The public edition identity; the guest lane addresses books by it. */
@@ -129,6 +140,7 @@ export interface BookEditionVariant {
   literaryRegister?: string;
   cefrLevel?: CefrLevel | null;
   sourceEditionSlug?: string | null;
+  sample?: BookSample | null;
   /** Null until the processor has counted the edition's words. */
   vocabulary?: VocabularyProfile | null;
   /** `en-GB`, `en-US` or `mixed` for an English text that can say, `de-1996` or `de-1901` for a German one, `pt-BR` or `pt-PT` for a Portuguese one; read it through `spellingLabel`. */

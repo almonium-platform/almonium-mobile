@@ -18,6 +18,7 @@ import { LevelChip } from '@/components/book-tile';
 import { Button, SectionLabel } from '@/components/ui';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { api } from '@/src/api';
+import { sampleLabel } from '@/src/book-sample';
 import { bookPitch } from '@/src/book-pitch';
 import { useAuth } from '@/src/auth-context';
 import { isUnavailableInCountry } from '@/src/http-errors';
@@ -198,6 +199,7 @@ export default function BookDetailsScreen() {
           <Byline book={book} />
           <View style={styles.facts}>
             <LevelChip>{book.cefrLevel}</LevelChip>
+            {!!book.sample && <Text style={styles.meta}>{t('{count, plural, one {First chapter of {of}} other {First # chapters of {of}}}', { count: book.sample.chapters, of: book.sample.of })}</Text>}
             <Text style={styles.meta}>{[languageName(book.language), t('{count} pages', { count: pagesOf(book.wordCount) }), book.publicationYear || null].filter(Boolean).join(' · ')}</Text>
           </View>
           {credit ? <Text style={styles.meta}>{credit}</Text> : null}
@@ -331,7 +333,7 @@ function Editions({ book, others, note, onOpen }: { book: BookDetails; others: B
             return (
               <Pressable key={edition.id} accessibilityRole="button" accessibilityState={{ selected: current }} disabled={current} onPress={() => onOpen(edition)}
                 style={({ pressed }) => [styles.edition, current && rows.length > 1 && styles.editionOn, pressed && styles.pressed]}>
-                <Text style={[styles.editionName, current && styles.editionTextOn]} numberOfLines={2}>{kindName(t, editionKind(edition.editionType, false, edition.literaryRegister))}</Text>
+                <Text style={[styles.editionName, current && styles.editionTextOn]} numberOfLines={2}>{[kindName(t, editionKind(edition.editionType, false, edition.literaryRegister)), sampleLabel(t, edition)].filter(Boolean).join(', ')}</Text>
                 <Text style={styles.editionLevel}>{edition.cefrLevel}</Text>
                 <View style={styles.editionTrack}>
                   {!!row && rows.length > 1 && <View style={[styles.editionBar, current && styles.editionBarOn, { width: `${Math.round(row.share * 100)}%` }]} />}
@@ -354,7 +356,7 @@ function Editions({ book, others, note, onOpen }: { book: BookDetails; others: B
           <View style={styles.variants}>
             {others.map((variant) => (
               <Pressable key={variant.id} accessibilityRole="button" onPress={() => onOpen(variant)} style={({ pressed }) => [styles.variant, pressed && styles.pressed]}>
-                <Text style={styles.variantText}>{[languageName(variant.language), variant.cefrLevel].filter(Boolean).join(' · ')}</Text>
+                <Text style={styles.variantText}>{[languageName(variant.language), variant.cefrLevel, sampleLabel(t, variant)].filter(Boolean).join(' · ')}</Text>
               </Pressable>
             ))}
           </View>

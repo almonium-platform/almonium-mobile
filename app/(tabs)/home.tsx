@@ -10,6 +10,7 @@ import { BookCover } from '@/components/book-cover';
 import { Harness } from '@/components/harness';
 import { Button, SectionLabel } from '@/components/ui';
 import { api } from '@/src/api';
+import { sampleLabel } from '@/src/book-sample';
 import { useAuth } from '@/src/auth-context';
 import { useCrest } from '@/src/crest-context';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -117,7 +118,7 @@ export default function HomeScreen() {
                   <View style={styles.continueCopy}>
                     <SectionLabel>{t('Continue reading')}</SectionLabel>
                     <Text style={styles.bookTitle} numberOfLines={3}>{shortTitle(continueBook.title)}</Text>
-                    <Text style={styles.meta}>{continueBook.author} · {continueBook.cefrLevel}</Text>
+                    <Text style={styles.meta}>{[continueBook.author, continueBook.cefrLevel, sampleLabel(t, continueBook)].filter(Boolean).join(' · ')}</Text>
                     <View style={styles.progressTrack}>
                       <View style={[styles.progress, { width: `${continueBook.progressPercentage ?? 0}%` }]} />
                     </View>

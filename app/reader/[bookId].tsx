@@ -25,6 +25,7 @@ import { BrandMark } from '@/components/brand-mark';
 import { EntryDraft } from '@/components/entry-draft';
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { GuestHeader } from '@/components/guest-header';
+import { RestAsk } from '@/components/rest-ask';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
@@ -34,6 +35,7 @@ import { api } from '@/src/api';
 import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
+import { restInOriginal } from '@/src/book-sample';
 import { isUnavailableInCountry } from '@/src/http-errors';
 import { ReadingProgressSync } from '@/src/reading-progress';
 import { createCardDraft } from '@/src/card-utils';
@@ -60,6 +62,7 @@ import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { downloadedBooks, readDownloadedBook } from '@/src/offline-books';
 import { guestTranslationLanguage, readGuestProgress, writeGuestLastRead, writeGuestProgress } from '@/src/guest';
+import { useNotice } from '@/src/notice-context';
 import { faceStacks, readerFaceCss } from '@/src/reader-fonts';
 import {
   defaultReaderSettings,
@@ -289,6 +292,7 @@ export default function ReaderScreen() {
   const canOpen = validBookId && !authLoading && (guest ? Boolean(slug) : true);
   // Sign-in is a sheet over the reader; what it was opened for runs once the account exists.
   const [auth, setAuth] = useState<AuthReason | null>(null);
+  const showNotice = useNotice();
   const afterAuth = useRef<(() => void) | null>(null);
   // A guest who signs in mid-book keeps the place: it goes to the account instead of the server's zero.
   const carried = useRef<number | null>(null);
@@ -372,7 +376,7 @@ export default function ReaderScreen() {
         return {
           progressPercentage: downloaded.progressPercentage ?? 0,
           language: downloaded.language,
-          languageVariants: [{ id: downloaded.id, language: downloaded.language }],
+          languageVariants: [{ id: downloaded.id, language: downloaded.language, cefrLevel: downloaded.cefrLevel, sample: downloaded.sample }],
         };
       }
     },
@@ -382,6 +386,9 @@ export default function ReaderScreen() {
   const variants = infoQuery.data?.languageVariants ?? [];
   const primaryEdition = variants.find(variant => variant.id === bookId);
   const primarySlug = primaryEdition?.editionSlug;
+  // Only the first chapter of this level is here: its end asks for the rest, and the book is not finished by it.
+  const sample = primaryEdition?.sample;
+  const original = restInOriginal(variants, primaryEdition);
   // Chapters that can carry a list: processor anchors only. The arrows in the Words sheet walk these.
   const wordChapters = useMemo(() => chapters.filter(chapter => vocabularySequence(chapter)), [chapters]);
   const readingChapter = chapters[currentChapter] as ReaderChapter | undefined;
@@ -829,7 +836,7 @@ export default function ReaderScreen() {
           chapterTitle: readingChapter ? chapterTitle(readingChapter) : '' });
       }, 800);
     }
-    if (next >= 99) void markFinished();
+    if (next >= 99 && !sample) void markFinished();
   }
 
   function openWord(next: ReaderLookupSelection) {
@@ -863,6 +870,17 @@ export default function ReaderScreen() {
   function askAccount(reason: AuthReason, then?: () => void) {
     afterAuth.current = then ?? null;
     setAuth(reason);
+  }
+
+  /** A guest wants the rest of the book: the ask is made for them as soon as they are signed in. */
+  function signUpForRest() {
+    askAccount({ kind: 'rest', book: bookTitle }, () => {
+      api.askForRest(bookId).then(() => {
+        analytics.track('book_rest_asked', { book_id: bookId });
+        void queryClient.invalidateQueries({ queryKey: ['book-rest'] });
+        showNotice({ title: t('You asked for the rest'), message: t('We’ll let you know when the whole book is here.'), tone: 'success' });
+      }, () => showNotice({ title: t('That did not go through'), message: t('Ask again at the end of the chapter.'), tone: 'error' }));
+    });
   }
 
   function selectContentsTab(characters: boolean) {
@@ -1228,7 +1246,12 @@ export default function ReaderScreen() {
           <Animated.View
             onLayout={event => setBottomHeight(event.nativeEvent.layout.height)}
             style={[styles.bottomChrome, { transform: [{ translateY: bottomTravel }] }]}>
-            {guest && endChapter !== null ? (
+            {sample && endChapter !== null && endChapter === chapters.length - 1 ? (
+              <SafeAreaView edges={['bottom']} style={[styles.endPanel, night && styles.toolbarNight]}>
+                <RestAsk bookId={bookId} sample={sample} level={primaryEdition?.cefrLevel} night={night} onSignUp={signUpForRest}
+                  onOriginal={original ? () => router.push({ pathname: '/reader/[bookId]', params: original }) : undefined} />
+              </SafeAreaView>
+            ) : guest && endChapter !== null ? (
               <SafeAreaView edges={['bottom']} style={[styles.endPanel, night && styles.toolbarNight]}>
                 <Text style={[styles.endPanelText, night && styles.nightText]}>{t('Your place is kept on this phone. A free account keeps it everywhere and lets you save words.')}</Text>
                 <Button onPress={() => askAccount({ kind: 'place', book: bookTitle })}>{t('Read free')}</Button>
