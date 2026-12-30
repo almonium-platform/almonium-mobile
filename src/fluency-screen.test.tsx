@@ -20,9 +20,14 @@ vi.mock('@/components/ui', () => ({Body: 'Body', Card: 'Card', Button: 'Button',
 it('keeps the draft on failure, hides the example and checks imitation against it', async () => {
   const first = {source: 'Я зробив фото.', example: 'I took a photo.'};
   api.fluencyPrompts.mockResolvedValue({exercises: [first, {source: 'More', example: 'More'}]});
-  api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockResolvedValue({
-    natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
-    casual: {text: 'Shot', why: 'Short'}, formal: {text: 'Photograph', why: 'Full'},
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => finish = resolve);
+  api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockImplementation(async () => {
+    await pending;
+    return {
+      natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
+      casual: {text: 'Shot', why: 'Short'}, formal: {text: 'Photograph', why: 'Full'},
+    };
   });
   let screen!: ReactTestRenderer;
   await act(async () => {screen = create(<FluencyScreen />);});
@@ -45,6 +50,13 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   expect(output()).toContain('Please try again');
   await press('Check phrasing');
   expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text, bridge: 'UK', ...first});
+  expect(output()).toContain('Checking your phrasing');
+  expect(output()).toContain(first.example);
+  await act(async () => finish());
+  expect(output()).toContain('Collocation');
+  await press('Edit and retry');
+  await press('Check phrasing');
+  expect(api.fluencyFeedback).toHaveBeenCalledTimes(2);
   expect(output()).toContain('Collocation');
   await press('Next sentence');
   expect(screen.root.findAllByProps({children: 'More'})).toHaveLength(1);

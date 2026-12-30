@@ -31,16 +31,18 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
   const [tasks, setTasks] = useState<FluencyExercise[]>([]);
   const [drafts, setDrafts] = useState({write: '', translate: '', imitate: ''});
   const [feedback, setFeedback] = useState<FluencyFeedback>();
+  const [lastCheck, setLastCheck] = useState<{key: string; result: FluencyFeedback}>();
   const [hidden, setHidden] = useState(false);
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState<'prepare' | 'check' | ''>('');
   const [error, setError] = useState('');
   const task = mode === 'write' ? undefined : tasks[0];
   const text = drafts[mode].trim();
+  const checking = busy === 'check';
 
-  async function run(message: string, work: () => Promise<void>) {
+  async function run(operation: 'prepare' | 'check', work: () => Promise<void>) {
     if (busy) return;
     setError('');
-    setBusy(message);
+    setBusy(operation);
     try {
       await work();
     } catch (e) {
@@ -60,14 +62,17 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
       setError('');
     }
     if (tasks.length > 1) advance(tasks.slice(1));
-    else void run(t('Preparing three sentences…'), async () => advance((await api.fluencyPrompts(language, bridge)).exercises));
+    else void run('prepare', async () => advance((await api.fluencyPrompts(language, bridge)).exercises));
   }
 
   function check() {
     if (!text) return setError(t('Write a phrase first.'));
-    void run(t('Checking your phrasing…'), async () => {
-      setFeedback(await api.fluencyFeedback(language, {text, bridge, source: task?.source,
-        example: mode === 'imitate' ? task?.example : undefined}));
+    const body = {text, bridge, source: task?.source, example: mode === 'imitate' ? task?.example : undefined};
+    const key = JSON.stringify([level, body]);
+    void run('check', async () => {
+      const result = lastCheck?.key === key ? lastCheck.result : await api.fluencyFeedback(language, body);
+      setLastCheck({key, result});
+      setFeedback(result);
     });
   }
 
@@ -100,9 +105,13 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         : t('Read it, hide it, then say it your way')}</Body>
       {(mode === 'translate' || task.source.trim() !== task.example.trim()) &&
         <Text style={styles.phrase}>{task.source}</Text>}
+      {mode === 'translate' && checking && task.source.trim() !== task.example.trim() && <>
+        <SectionLabel>{t('Model translation')}</SectionLabel>
+        <Text style={styles.phrase}>{task.example}</Text>
+      </>}
       {mode === 'imitate' && <>
-        {(!hidden || feedback) && <Text style={styles.phrase}>{task.example}</Text>}
-        {!feedback && <Button variant="text" onPress={() => setHidden(!hidden)}>{hidden ? t('Show example') : t('Hide example')}</Button>}
+        {(!hidden || feedback || checking) && <Text style={styles.phrase}>{task.example}</Text>}
+        {!feedback && !busy && <Button variant="text" onPress={() => setHidden(!hidden)}>{hidden ? t('Show example') : t('Hide example')}</Button>}
       </>}
     </View>}
     {feedback ? <>
@@ -138,7 +147,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
       <Button loading={!!busy} onPress={check}>{t('Check phrasing')}</Button>
       {task && !busy && <Button variant="text" onPress={next}>{t('Skip')}</Button>}
     </Card> : !busy && <Button onPress={next}>{t('Try again')}</Button>}
-    {!!busy && <Body>{busy}</Body>}
+    {!!busy && <Body>{checking ? t('Checking your phrasing…') : t('Preparing three sentences…')}</Body>}
     {!!error && <Text accessibilityRole="alert" style={styles.link}>{error}</Text>}
     <Body muted>{t('AI feedback in {language} can contain mistakes. Leave out private details.', {language: languageName(bridge)})}</Body>
   </ScrollView>;
