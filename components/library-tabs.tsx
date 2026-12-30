@@ -6,11 +6,14 @@ import { useAuth } from '@/src/auth-context';
 import { createThemedStyles, fonts } from '@/src/theme';
 
 /** The library's shelves, one tap apart: the tabs the web has over the same pages. */
-export function LibraryTabs({ current, language }: { current: 'books' | 'authors' | 'wanted'; language?: string }) {
+export function LibraryTabs({ current, language, browse }: { current: 'books' | 'authors' | 'wanted'; language?: string; browse?: string }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const { firebaseUser } = useAuth();
-  const params = language ? { language } : {};
+  const params = {
+    ...(language ? { language } : {}),
+    ...(browse !== undefined ? { browse: browse || 'all' } : {}),
+  };
   const tabs = [
     { key: 'books', label: t('Books'), open: () => router.replace({ pathname: firebaseUser ? '/library' : '/read', params }) },
     { key: 'authors', label: t('Authors'), open: () => router.replace({ pathname: '/authors', params }) },

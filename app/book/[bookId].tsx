@@ -54,6 +54,7 @@ export default function BookDetailsScreen() {
     profile?.learners.find((learner) => learner.active)?.language ||
     '';
 
+  const publicEdition = guest || (!!slug && !!profile && !profile.learners.some(learner => learner.language === language));
   const [auth, setAuth] = useState<AuthReason | null>(null);
   const [devicePosition, setDevicePosition] = useState(0);
   const [reporting, setReporting] = useState(false);
@@ -61,9 +62,9 @@ export default function BookDetailsScreen() {
     if (guest && slug) void readGuestProgress(slug).then(setDevicePosition);
   }, [guest, slug]);
   const query = useQuery({
-    queryKey: guest ? ['public-book', slug] : ['book', firebaseUser?.uid, bookId, language],
-    queryFn: () => (guest ? api.publicBook(slug!) : api.book(bookId, language)),
-    enabled: guest ? Boolean(slug) : Boolean(firebaseUser) && validBookId && Boolean(language),
+    queryKey: publicEdition ? ['public-book', slug] : ['book', firebaseUser?.uid, bookId, language],
+    queryFn: () => (publicEdition ? api.publicBook(slug!) : api.book(bookId, language)),
+    enabled: publicEdition ? Boolean(slug) : Boolean(firebaseUser) && validBookId && Boolean(language),
   });
 
   const shelf = useShelfAction(language);
@@ -178,7 +179,7 @@ export default function BookDetailsScreen() {
 
   return (
     <Screen contentStyle={styles.page}>
-      <Stack.Screen options={{ title: '', headerRight: () => guest ? <View style={styles.headerGuest}><GuestHeaderActions onSignIn={() => setAuth({ kind: 'signin' })} /></View> : (
+      <Stack.Screen options={{ title: '', headerRight: () => guest ? <View style={styles.headerGuest}><GuestHeaderActions onSignIn={() => setAuth({ kind: 'signin' })} /></View> : publicEdition ? null : (
         <Pressable accessibilityRole="button" accessibilityState={{ selected: book.favorite }} accessibilityLabel={book.favorite ? t('Saved to favorites') : t('Save to favorites')}
           disabled={favoriteMutation.isPending} onPress={() => favoriteMutation.mutate()} style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
           <Ionicons name={book.favorite ? 'bookmark' : 'bookmark-outline'} size={22} color={colors.primary} />
@@ -215,9 +216,9 @@ export default function BookDetailsScreen() {
         </Button>
         {!guest && (
           <View style={styles.quietActions}>
-            <QuietAction icon={book.onShelf ? 'remove-circle-outline' : 'add-circle-outline'}
+            {!publicEdition && <QuietAction icon={book.onShelf ? 'remove-circle-outline' : 'add-circle-outline'}
               label={book.onShelf ? t('Remove from shelf') : t('Add to shelf')} disabled={shelf.isPending}
-              onPress={() => shelf.mutate({ id: book.id, action: book.onShelf ? 'REMOVE' : 'ADD' })} />
+              onPress={() => shelf.mutate({ id: book.id, action: book.onShelf ? 'REMOVE' : 'ADD' })} />}
             {ownCompanion?.editionSlug && (
               <QuietAction icon="language-outline" label={t('Read with {language}', { language: languageName(ownCompanion.language) })}
                 onPress={() => router.push({ pathname: '/reader/[bookId]', params: { ...readerParams, parallel: ownCompanion.editionSlug! } })} />

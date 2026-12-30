@@ -44,6 +44,14 @@ export interface EditionLevel {
   level: CefrLevel;
 }
 
+/** Merge by edition so the learner's progress wins over the public copy. */
+export function libraryBooks(catalogue: BookSummary[], shelf?: Bookshelf): BookSummary[] {
+  if (!shelf) return catalogue;
+  const editions = new Map(catalogue.map(book => [book.id, book]));
+  for (const book of [...shelf.available, ...shelf.favorites, ...shelf.continueReading]) editions.set(book.id, book);
+  return [...editions.values()];
+}
+
 export interface LibraryEntry {
   /** The edition a tap opens: the one on the shelf if any, else the easiest. */
   book: BookSummary;

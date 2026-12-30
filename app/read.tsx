@@ -5,13 +5,14 @@ import { getLocales } from 'expo-localization';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { LibraryTabs } from '@/components/library-tabs';
 import { useDirectory } from '@/components/book-connections';
-import { Chip, LibraryControls } from '@/components/library-controls';
+import { LibraryLanguages } from '@/components/library-languages';
+import { LibraryControls } from '@/components/library-controls';
 import { allEditions, filterLibrary, libraryEntries, pagesOf, presentLevels } from '@/src/shelf';
 import { GuestHeader } from '@/components/guest-header';
 import { Button } from '@/components/ui';
@@ -32,8 +33,8 @@ export default function GuestLibraryScreen() {
   const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
   const { data: directory } = useDirectory();
   const [filters, setFilters] = useState(allEditions);
-  const params = useLocalSearchParams<{ language?: string; subject?: string }>();
-  const [language, setLanguage] = useState<string | null>(params.language ?? null);
+  const params = useLocalSearchParams<{ language?: string; browse?: string; subject?: string }>();
+  const [language, setLanguage] = useState<string | null>(params.browse === 'all' ? '' : params.browse ?? params.language ?? null);
   const [lastRead, setLastRead] = useState<GuestLastRead | null>(null);
   const [auth, setAuth] = useState<AuthReason | null>(null);
 
@@ -49,8 +50,8 @@ export default function GuestLibraryScreen() {
     return map;
   }, [books.data]);
   const languages = useMemo(() => [...counts.keys()].sort((a, b) => languageName(a).localeCompare(languageName(b))), [counts]);
-  const selected = language && counts.has(language) ? language : defaultGuestLanguage(counts, getLocales().map((locale) => locale.languageTag));
-  const editions = useMemo(() => (books.data ?? []).filter(book => book.language === selected), [books.data, selected]);
+  const selected = language ?? defaultGuestLanguage(counts, getLocales().map((locale) => locale.languageTag)) ?? '';
+  const editions = useMemo(() => (books.data ?? []).filter(book => !selected || book.language === selected), [books.data, selected]);
   const levels = useMemo(() => presentLevels(libraryEntries(editions)), [editions]);
   const shelf = useCollections(editions, params.subject);
   const filtering = Boolean(shelf.active || filters.author || filters.search.trim() || filters.type !== 'all' || filters.level || filters.length || filters.parallel);
@@ -103,17 +104,12 @@ export default function GuestLibraryScreen() {
                 <Text style={styles.subtitle}>{t('Tap any word for its meaning. Every book here is free to read.')}</Text>
               </View>
             )}
-            <LibraryTabs current="books" language={selected ?? undefined} />
-            {languages.length > 1 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {languages.map((code) => {
-                  const active = code === selected;
-                  return (
-                    <Chip key={code} label={languageName(code)} selected={active} onPress={() => { shelf.select(undefined); setLanguage(code); setFilters({ ...filters, level: null }); }} />
-                  );
-                })}
-              </ScrollView>
-            )}
+            <LibraryTabs current="books" browse={selected} />
+            <LibraryLanguages languages={languages} selected={selected} onChange={code => {
+              shelf.select(undefined);
+              setLanguage(code);
+              setFilters({ ...filters, level: null });
+            }} />
             {!!languages.length && <LibraryControls directory={directory} filters={filters} levels={levels} onChange={setFilters} />}
             <Collections shelf={shelf} />
           </View>
@@ -153,7 +149,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   libraryTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20), paddingHorizontal: 4 },
-  chips: { gap: 8 },
   tiles: { gap: tileGap },
   continueCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 16, backgroundColor: isDark ? colors.surface : colors.ink },
   continueCopy: { flex: 1, gap: 5 },

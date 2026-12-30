@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -7,6 +8,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDirectory } from '@/components/book-connections';
 import { Chip } from '@/components/library-controls';
+import { LibraryLanguages } from '@/components/library-languages';
+import { api } from '@/src/api';
+import { useAuth } from '@/src/auth-context';
 import { LibraryTabs } from '@/components/library-tabs';
 import { Button } from '@/components/ui';
 import { config } from '@/src/config';
@@ -17,13 +21,18 @@ export default function AuthorsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
-  const { language } = useLocalSearchParams<{ language?: string }>();
+  const { language, browse } = useLocalSearchParams<{ language?: string; browse?: string }>();
+  const { profile } = useAuth();
+  const [choice, setChoice] = useState(browse === 'all' ? '' : browse);
+  const selected = choice ?? language ?? profile?.learners.find(learner => learner.active)?.language ?? '';
+  const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
+  const languages = useMemo(() => [...new Set(books.data?.map(book => book.language))], [books.data]);
   const directory = useDirectory();
   const [query, setQuery] = useState('');
   const [mostBooks, setMostBooks] = useState(false);
   const list = useRef<FlatList<Author>>(null);
-  const authors = useMemo(() => authorShelf(directory.data?.authors ?? [], query, mostBooks),
-    [directory.data, query, mostBooks]);
+  const authors = useMemo(() => authorShelf(directory.data?.authors ?? [], query, mostBooks, books.data, selected),
+    [directory.data, query, mostBooks, books.data, selected]);
 
   const filter = (text: string, byCount: boolean) => {
     setQuery(text);
@@ -34,12 +43,16 @@ export default function AuthorsScreen() {
   return (
     <SafeAreaView edges={['left', 'bottom', 'right']} style={styles.screen}>
       <Stack.Screen options={{ title: t('Library') }} />
-      <View style={styles.tabs}><LibraryTabs current="authors" language={language} /></View>
-      {!directory.data ? (
+      <View style={styles.tabs}><LibraryTabs current="authors" language={language} browse={selected} /></View>
+      <LibraryLanguages languages={languages} selected={selected} onChange={code => {
+        setChoice(code);
+        list.current?.scrollToOffset({ offset: 0, animated: false });
+      }} />
+      {!directory.data || (selected && !books.data) ? (
         <View style={styles.message}>
-          {directory.isError ? <>
+          {directory.isError || books.isError ? <>
             <Text accessibilityRole="alert" style={styles.note}>{t('We couldn’t load the authors.')}</Text>
-            <Button onPress={() => directory.refetch()}>{t('Try again')}</Button>
+            <Button onPress={() => { void directory.refetch(); void books.refetch(); }}>{t('Try again')}</Button>
           </> : <ActivityIndicator accessibilityLabel={t('Loading…')} color={colors.primary} />}
         </View>
       ) : <>
@@ -64,7 +77,7 @@ export default function AuthorsScreen() {
         </View>
         <FlatList ref={list} data={authors} keyExtractor={item => item.slug}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-          renderItem={({ item }) => <AuthorRow author={item} />}
+          renderItem={({ item }) => <AuthorRow author={item} language={selected} />}
           ListEmptyComponent={<View style={styles.message}>
             <Text style={styles.note}>{directory.data.authors.length ? t('No authors found.') : t('No authors are available here yet.')}</Text>
           </View>} />
@@ -73,13 +86,13 @@ export default function AuthorsScreen() {
   );
 }
 
-function AuthorRow({ author }: { author: Author }) {
+function AuthorRow({ author, language }: { author: Author; language: string }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const [broken, setBroken] = useState(false);
   return (
     <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      onPress={() => router.push({ pathname: '/collection', params: { author: author.slug } })}>
+      onPress={() => router.push({ pathname: '/collection', params: { author: author.slug, language } })}>
       {author.portrait && !broken
         ? <Image style={styles.photo} onError={() => setBroken(true)}
             source={{ uri: config.apiBaseUrl + '/public/library/portraits/' + encodeURIComponent(author.portrait) }} />

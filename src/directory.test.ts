@@ -14,6 +14,9 @@ describe('Library connections', () => {
     expect(authorShelf(authors, '', true)).toEqual([verne, dumas]);
     for (const term of ['VERNE', ' júlio ', 'жюль']) expect(authorShelf(authors, term, false)).toEqual([verne]);
     expect(authorShelf(authors, 'absent', false)).toEqual([]);
+    const editions = [{...original, workSlug: 'a'}, {...adapted, workSlug: 'a'}, {...original, language: 'FR', workSlug: 'c'}] as Book[];
+    expect(authorShelf(authors, '', true, editions, 'EN')).toEqual([{...verne, works: ['a']}]);
+    expect(authorShelf(authors, '', true, editions, '')).toEqual([verne, dumas]);
     expect(authors).toEqual([verne, dumas]);
   });
 

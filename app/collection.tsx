@@ -24,7 +24,7 @@ import type { BookSummary } from '@/src/types';
 
 /** An author or a series (as on the web): who it is, one language for the whole shelf, one row a work. */
 export default function CollectionScreen() {
-  const params = useLocalSearchParams<{ author?: string; series?: string }>();
+  const params = useLocalSearchParams<{ author?: string; series?: string; language?: string }>();
   const directory = useDirectory();
   const shelf = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 60000 });
   const [chosen, setChosen] = useState('');
@@ -37,7 +37,9 @@ export default function CollectionScreen() {
   const group = author ?? series;
   const books = useMemo(() => shelf.data?.filter((book) => group?.works.includes(book.workSlug)) ?? [], [shelf.data, group]);
   const languages = shelfLanguages(books);
-  const language = chosen || openingLanguage(books, profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? []);
+  const language = chosen || openingLanguage(books, [
+    params.language ?? '', ...(profile?.learners.filter(learner => learner.active).map(learner => learner.language) ?? []),
+  ]);
   const signIn = () => setAuth({ kind: 'signin' });
   const wanted = useQuery({
     queryKey: ['wanted', firebaseUser?.uid, true], queryFn: () => api.wanted(true),

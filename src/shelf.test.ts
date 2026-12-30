@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { allEditions, editionLabel, editionLevels, filterLibrary, libraryEntries, presentLevels, pagesOf, shelfBooks, shelfRows, shortTitle } from './shelf';
+import { allEditions, editionLabel, editionLevels, filterLibrary, libraryBooks, libraryEntries, presentLevels, pagesOf, shelfBooks, shelfRows, shortTitle } from './shelf';
 import type { BookSummary } from './types';
 
 const book = (over: Partial<BookSummary>): BookSummary => ({
@@ -43,6 +43,13 @@ describe('the library', () => {
     book({ id: 'fr-c1', workSlug: 'frank', title: 'Frankenstein', author: 'Mary Shelley', cefrLevel: 'C1', wordCount: 75_000 }),
     book({ id: 'fr-b2', workSlug: 'frank', title: 'Frankenstein', author: 'Mary Shelley', cefrLevel: 'B2', wordCount: 74_000 }),
   ];
+  it('keeps progress once and lets a search reach a work outside the learner language', () => {
+    const maias = book({ id: 'pt', workSlug: 'os-maias', title: 'Os Maias', language: 'PT' });
+    const started = { ...books[0], progressPercentage: 42 };
+    const catalogue = libraryBooks([books[0], maias], { available: [], favorites: [], continueReading: [started] });
+    expect(catalogue).toEqual([started, maias]);
+    expect(filterLibrary(catalogue, { ...allEditions, search: 'maias' })).toEqual([maias]);
+  });
   it('folds level editions into one entry, sorted by level then title', () => {
     const entries = libraryEntries(books, new Set(['fr-c1']));
     expect(entries.map((entry) => [entry.title, entry.levels.join(' · '), entry.book.id, entry.onShelf])).toEqual([

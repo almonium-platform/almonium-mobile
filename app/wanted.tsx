@@ -30,7 +30,7 @@ export default function WantedScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const { firebaseUser, profile } = useAuth();
-  const params = useLocalSearchParams<{ language?: string }>();
+  const params = useLocalSearchParams<{ language?: string; browse?: string }>();
   const language = params.language || profile?.learners.find((learner) => learner.active)?.language || '';
   const showNotice = useNotice();
   const [mine, setMine] = useState(false);
@@ -63,7 +63,7 @@ export default function WantedScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: t('Library'), headerShadowVisible: false }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.tabs}><LibraryTabs current="wanted" language={language} /></View>
+        <View style={styles.tabs}><LibraryTabs current="wanted" language={language} browse={params.browse} /></View>
         <View accessibilityRole="radiogroup" style={styles.toggle}>
           <Segment label={t('Everyone’s')} selected={!mine} onPress={() => setMine(false)} />
           <Segment label={t('Yours · {count}', { count: data?.mineCount ?? 0 })} selected={mine} onPress={() => setMine(true)} />
