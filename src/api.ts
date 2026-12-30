@@ -1,3 +1,4 @@
+import type { Deck, DeckPage, Library, Rules } from './decks';
 import { parseAffixes, parseFormations } from './affixes';
 import { parseCoverArt } from './cover-art';
 import type { Directory } from './directory';
@@ -436,6 +437,17 @@ export const api = {
     request<void>(`/books/${bookId}/language/${language}/orders`, { method: 'DELETE' }),
   cards: (language: string) => request<LearningCard[]>(`/cards/lang/${language}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
+  decks: (language: string) => request<Library>(`/study-decks/${language}`),
+  deckPage: (language: string, fluent: string, rules: Rules, offset: number) =>
+    request<DeckPage>(`/study-decks/${language}/search`, {
+      method: 'POST', body: JSON.stringify({ fluent, rules, offset }),
+    }),
+  saveDeck: (language: string, { id, title, rules }: Deck) =>
+    request<Deck>(`/study-decks/${language}${id ? '/' + id : ''}`, {
+      method: id ? 'PUT' : 'POST', body: JSON.stringify({ title, rules }),
+    }),
+  deleteDeck: (language: string, id: string) =>
+    request<void>(`/study-decks/${language}/${id}`, { method: 'DELETE' }),
   startReview: (language: string) =>
     request<ReviewSession>(`/review/sessions/${language}`, { method: 'POST' }),
   answerReview: (

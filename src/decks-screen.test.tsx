@@ -1,0 +1,85 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { expect, it, vi } from 'vitest';
+import DecksScreen from '../app/decks';
+
+const api = vi.hoisted(() => ({
+  decks: vi.fn(), deckPage: vi.fn(), saveDeck: vi.fn(), createCard: vi.fn(),
+}));
+vi.mock('@/src/api', () => ({ api }));
+vi.mock('@/src/auth-context', () => ({ useAuth: () => ({
+  firebaseUser: {uid: 'learner'}, profile: {learners: [{language: 'ES', active: true}], fluentLangs: ['EN']},
+}) }));
+vi.mock('react-native', () => ({
+  Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View', ActivityIndicator: 'Spinner',
+}));
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
+vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({language: 'ES'}) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({t: (key: string) => key}) }));
+vi.mock('@/src/languages', () => ({ languageName: () => 'Spanish' }));
+vi.mock('@/src/theme', () => ({ useTheme: () => ({colors: {}}), createThemedStyles: () => () => ({}) }));
+vi.mock('@/components/sheet', () => ({ Sheet: 'Sheet' }));
+vi.mock('@/components/ui', () => ({
+  Button: 'Button', Field: 'Field', Title: 'Title', Body: 'Body', SectionLabel: 'SectionLabel',
+}));
+
+const library = {
+  saved: [], active: true, catalogue: {
+    starters: [{title: 'Greetings', rules: {function: ['greet']}}],
+    facets: [{id: 'function', name: 'Conversation', options: [{id: 'greet', name: 'Greeting'}]}],
+  },
+};
+
+async function renderDecks() {
+  const client = new QueryClient({defaultOptions: { queries: {retry: false} }});
+  let screen!: ReactTestRenderer;
+  await act(async () => { screen = create(<QueryClientProvider client={client}><DecksScreen /></QueryClientProvider>); });
+  const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  const press = async (text: string) => {
+    await act(async () => {
+      let control = screen.root.find(node => node.children.length === 1 && node.children[0] === text);
+      while (!control.props.onPress && control.parent) control = control.parent;
+      control.props.onPress();
+    });
+    await settle();
+  };
+  await settle();
+  return {press, screen, close: () => act(() => { screen.unmount(); client.clear(); })};
+}
+
+it('opens the selected language, previews a rule, keeps a revealed sense and saves the deck', async () => {
+  api.decks.mockResolvedValue(library);
+  api.deckPage.mockResolvedValue({total: 1, kept: [], items: [
+    {word: 'hola', key: 'hello', pos: 'INTJ', definition: 'un saludo', translation: 'hello', example: '¡Hola, Ana!'},
+  ]});
+  api.saveDeck.mockResolvedValue({...library.catalogue.starters[0], id:'mine'});
+  api.createCard.mockResolvedValue(undefined);
+  const {press, screen, close} = await renderDecks();
+  await press('Greetings');
+  expect(api.deckPage).toHaveBeenCalledWith('ES', 'EN', {function: ['greet']}, 0);
+  await press('Edit filters');
+  await press('See matches');
+  await press('Save deck');
+  expect(api.saveDeck).toHaveBeenCalledWith('ES', library.catalogue.starters[0]);
+  await press('Practise');
+  expect(JSON.stringify(screen.toJSON())).not.toContain('un saludo');
+  await press('Show meaning');
+  expect(JSON.stringify(screen.toJSON())).toContain('un saludo');
+  await press('Keep for review');
+  expect(api.createCard).toHaveBeenCalledWith(expect.objectContaining({language: 'ES', senseKey: 'hello'}));
+  await press('Finish');
+  expect(JSON.stringify(screen.toJSON())).toContain('Kept');
+  await close();
+});
+
+it('offers a retry after an error and shows an empty result without practice controls', async () => {
+  api.decks.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(library);
+  api.deckPage.mockResolvedValue({total: 0, kept: [], items: []});
+  const {press, screen, close} = await renderDecks();
+  await press('Try again');
+  await press('Greetings');
+  expect(JSON.stringify(screen.toJSON())).toContain('No meanings match yet');
+  expect(JSON.stringify(screen.toJSON())).not.toContain('Practise');
+  await close();
+});

@@ -162,6 +162,7 @@ export default function HomeScreen() {
               </View>
             )}
 
+            {!!language && <Button variant="text" onPress={() => router.push({ pathname: '/decks', params: { language } })}>{t('Explore decks')}</Button>}
             {savedCount > 0 && (
               <View style={styles.section}>
                 <View style={styles.sectionHead}>

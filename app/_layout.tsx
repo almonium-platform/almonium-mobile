@@ -120,6 +120,7 @@ function ThemedRootLayout() {
                   <Stack.Screen name="card/new" options={{ title: t('Add a word') }} />
                   <Stack.Screen name="card/[cardId]" options={{ title: '' }} />
                   <Stack.Screen name="review" options={{ headerShown: false }} />
+                  <Stack.Screen name="decks" options={{ headerShown: false }} />
                   <Stack.Screen name="profile/[userId]" options={{ headerShown: false }} />
                   <Stack.Screen name="language/[code]" options={{ headerShown: false }} />
                   <Stack.Screen name="membership" options={{ headerShown: false }} />

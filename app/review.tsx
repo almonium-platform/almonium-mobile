@@ -221,6 +221,7 @@ export default function ReviewScreen() {
               <Button onPress={() => router.replace('/(tabs)/books')}>{t('Open your shelf')}</Button>
             </>
           )}
+          <Button variant="text" onPress={() => router.push({ pathname: '/decks', params: { language } })}>{t('Explore decks')}</Button>
         </ScrollView>
       </SafeAreaView>
     );
