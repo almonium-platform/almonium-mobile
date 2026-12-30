@@ -1,6 +1,7 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {act, create, type ReactTestRenderer} from 'react-test-renderer';
 import {expect, it, vi} from 'vitest';
+import {ApiError} from '@/src/api';
 import DailyReadScreen from '../app/daily-read';
 
 const env = vi.hoisted(() => ({
@@ -20,7 +21,7 @@ vi.mock('@/src/languages', () => ({languageName: () => 'English'}));
 vi.mock('@/src/auth-context', () => ({
   useAuth: () => ({firebaseUser: {uid: 'learner'}, profile: {learners: [{language: 'EN', active: true}], fluentLangs: ['UK']}}),
 }));
-vi.mock('@/src/api', () => ({api: env.api, ApiError: class extends Error {}}));
+vi.mock('@/src/api', () => ({api: env.api, ApiError: class extends Error {readonly status = 503;}}));
 vi.mock('@/components/ui', () => ({Title: 'Title', Body: 'Body', Card: 'Card', Toggle: 'Toggle', Button: 'Button', SectionLabel: 'Label'}));
 vi.mock('@/components/sheet', () => ({Sheet: 'Sheet'}));
 vi.mock('@/components/paywall-modal', () => ({PaywallModal: 'Paywall'}));
@@ -33,7 +34,7 @@ it('starts on demand, retries, opens new words in context and separates bookmark
   }};
   let ready = false;
   env.api.dailyRead.mockImplementation(async () => ({day: story.day, interests: ['Travel'], candidates: 2, today: ready ? story : null}));
-  env.api.createDailyRead.mockRejectedValueOnce(new Error()).mockImplementation(async () => {ready = true; return story;});
+  env.api.createDailyRead.mockRejectedValueOnce(new ApiError("unavailable", 503)).mockImplementation(async () => {ready = true; return story;});
   env.api.discover.mockResolvedValue({entry: 'Maya', language: 'EN', senses: []});
   env.api.recordEncounter.mockResolvedValue(undefined);
   env.api.dailyHistory.mockResolvedValue({items: [], more: false});
@@ -55,7 +56,7 @@ it('starts on demand, retries, opens new words in context and separates bookmark
     const tab = screen.root.findAllByProps({accessibilityRole: 'tab'})[2];
     expect(tab.props.style({pressed: true})[2]).toEqual({opacity: 0.65});
     await press('Create today’s read');
-    expect(output()).toContain('Couldn’t write');
+    expect(output()).toContain('This didn’t use an attempt');
     env.dark = true;
     await press('Create today’s read');
     expect(env.api.createDailyRead).toHaveBeenCalledWith('EN', true);

@@ -98,7 +98,8 @@ function Daily({uid, language}: {uid: string; language: string}) {
                 <Body muted>{queue ? t('Due and difficult words help shape the topic.') : t('Only your level and interests will guide the story.')}</Body>
               </> : <Body muted>{t('No review words yet. We’ll use your level and interests.')}</Body>}
             </Card>
-            {create.error && <Body>{create.error instanceof ApiError && create.error.status === 429
+            {create.error && <Body>{create.error instanceof ApiError && create.error.status === 503
+              ? t('Daily Read is temporarily unavailable. This didn’t use an attempt. Please try again later.') : create.error instanceof ApiError && create.error.status === 429
               ? t('Couldn’t finish today’s story. Come back tomorrow.') : create.error instanceof ApiError && create.error.status === 409
                 ? t('Your story is still being written. Try again in a moment.') : t('Couldn’t write your story. Please try again.')}</Body>}
             {create.isPending ? <Body>{t('Writing your story…')}</Body>
