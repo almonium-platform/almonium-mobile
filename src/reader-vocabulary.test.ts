@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerHighlight, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable,
 } from './reader-vocabulary';
 
@@ -11,6 +11,17 @@ it('preserves a selected sentence for translation without intercepting entries',
   expect(readerPassage(' I sat on the river\n bank ')).toBe('I sat on the river bank');
   expect(readerPassage('😀'.repeat(2000))).toHaveLength(4000);
   expect(readerPassage('a'.repeat(2001))).toBeNull();
+});
+
+it('offers translation throughout native selection and lookup only for entries', () => {
+  const word = {entry: 'spite', context: 'in spite of it all', wordStart: 3};
+  expect(readerHighlight('spite', 'EN', word)).toEqual({text: 'spite', language: 'EN', word});
+  expect(readerHighlight(word.context, 'EN', word)?.word).toBeUndefined();
+  const tagged = {...word, entry: word.context, senseId: 'expression'};
+  expect(readerHighlight(word.context, 'EN', tagged)?.word).toBe(tagged);
+  expect(readerHighlight('ここです。', 'JA')).toEqual({text: 'ここです。', language: 'JA'});
+  expect(readerHighlight('', 'EN')).toBeNull();
+  expect(readerHighlight('x'.repeat(2001), 'EN')).toBeNull();
 });
 
 const word = { lemma: 'endeavour', surface: 'endeavoured', context: 'I had endeavoured to form it.', blockId: 'c11.p4' };

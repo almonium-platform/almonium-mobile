@@ -93,7 +93,7 @@ import {
 } from '@/src/reader-chapters';
 import { chapterPlace, groupReaderChapters, groupTitle, placeTitle, type ChapterGroup } from '@/src/chapter-outline';
 import {
-  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, passageSenseFirst, readerHighlight, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
 import { useMeaningMode } from '@/components/meaning-mode';
@@ -141,7 +141,10 @@ const selectionScript = `
     function reportSelection(tapped, word, wider, tappedRange) {
       const selection = window.getSelection();
       const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
-      if (!text || (tapped ? text.length > 80 : Array.from(text).length > 2000)) return;
+      if (!text || (tapped ? text.length > 80 : Array.from(text).length > 2000)) {
+        if (!tapped) window.ReactNativeWebView.postMessage(JSON.stringify({type: 'selection-cleared'}));
+        return;
+      }
       const range = tappedRange || (tapped ? document.createRange() : selection.getRangeAt(0));
       if (tapped && !tappedRange) range.selectNodeContents(tapped);
       let node = tapped || range.startContainer;
@@ -168,7 +171,7 @@ const selectionScript = `
       }
       const mark = node?.closest('[data-sense-id]');
       const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', manual: !tapped && !sameUnit, text, context, offset, companion, wider,
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', manual: !tapped, text, context, offset, companion, wider,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
     // A tapped piece of an expression other words come between ("turned the job down") lights every piece.
@@ -187,6 +190,7 @@ const selectionScript = `
       const mark = event.target.closest?.('[data-sense-id]');
       const target = event.target;
       if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
+      if (Date.now() - lastSelection < 350) return;
       window.__almoniumLightExpression(mark);
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
@@ -194,9 +198,11 @@ const selectionScript = `
         if (tapped) reportSelection(target, tapped.word, tapped.wider, tapped.range);
       }
     });
+    let lastSelection = 0;
     document.addEventListener('selectionchange', function () {
+      lastSelection = Date.now();
       clearTimeout(window.__almoniumSelectionTimer);
-      window.__almoniumSelectionTimer = setTimeout(reportSelection, 280);
+      window.__almoniumSelectionTimer = setTimeout(reportSelection, 60);
     });
   })();
 `;
@@ -385,6 +391,7 @@ export default function ReaderScreen() {
   const contentsListTop = useRef(0);
   const contentsScrolled = useRef(false);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
+  const [highlight, setHighlight] = useState<ReturnType<typeof readerHighlight>>(null);
   const [passage, setPassage] = useState<{ text: string; language: string } | null>(null);
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
   const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
@@ -567,6 +574,7 @@ export default function ReaderScreen() {
     setWordsChapterIndex(null);
     setWordsVisible(false);
     setContentsVisible(false);
+    setHighlight(null);
     setPassage(null);
     setSelection(null);
     void AsyncStorage.getItem(finishedKey(bookId)).then((value) => {
@@ -705,6 +713,32 @@ export default function ReaderScreen() {
   const chapterGroups = useMemo(() => groupReaderChapters(chapters, enrichment), [chapters, enrichment]);
   const displayChapter = chapterPlace(chapterGroups, item => selection?.source
     ? vocabularySequence(item) === selection.source.chapter : item.index === currentChapter)?.group.number;
+  const online = useOnline();
+  const targetFor = (language: string) => language === sourceLanguage ? translationLanguage : sourceLanguage;
+  const translation = useMutation({
+    mutationFn: ({text, language}: {text: string; language: string}) =>
+      api.translatePassage(language, targetFor(language), [text], 'reader'),
+    onSuccess: (lines, {text, language}) => {
+      if (lines.length) void api.recordEncounter({language, source: 'READER', kind: 'TRANSLATED',
+        entries: [text], bookTitle: editionTitle, chapter: displayChapter}).catch(() => {});
+    },
+    retry: false,
+  });
+
+  function clearHighlight() {
+    setHighlight(null);
+    webView.current?.injectJavaScript('window.getSelection()?.removeAllRanges(); true;');
+  }
+
+  function translateHighlight() {
+    if (!highlight) return;
+    const {text, language} = highlight;
+    clearHighlight();
+    translation.reset();
+    setPassage({text, language});
+    if (online && !guest) translation.mutate({text, language});
+  }
+
   const recorded = useRef<ReaderLookupSelection | null>(null);
   useEffect(() => {
     const word = selectionQuery.data;
@@ -855,24 +889,26 @@ export default function ReaderScreen() {
           setWordsVisible(true);
           return;
         }
-        if (payload.type === 'selection' && payload.text) {
+        if (payload.type === 'selection-cleared') {
+          setHighlight(null);
+          return;
+        }
+        if (payload.type === 'selection' && typeof payload.text === 'string' && payload.text) {
           const language = payload.companion === true && parallelActive ? parallelLanguage : undefined;
-          const sentence = payload.manual && readerPassage(payload.text);
-          if (sentence) {
-            setSelection(null);
-            setPassage({ text: sentence, language: language ?? sourceLanguage });
+          const text = payload.text.trim().replace(/\s+/g, ' ');
+          const word = normalizedLookupEntry(text);
+          const context = payload.context || text;
+          const lookupFor = (entry: string): ReaderLookupSelection => ({
+            entry, senseId: payload.senseId, context, wordStart: selectedWordStart(context, entry, payload.offset), language,
+          });
+          if (payload.manual) {
+            // Keep the native selection handles and menu usable until the reader chooses an action.
+            setHighlight(readerHighlight(text, language ?? sourceLanguage, word ? lookupFor(word) : undefined));
             return;
           }
-          const word = normalizedLookupEntry(payload.text);
           if (word) {
-            setPassage(null);
-            const open = (entry: string) => {
-              setWordSaved(false);
-              setWordSaveError('');
-              setChosenSense(null);
-              const context = payload.context || entry;
-              setSelection({ entry, senseId: payload.senseId, context, wordStart: selectedWordStart(context, entry, payload.offset), ...(language ? { language } : {}) });
-            };
+            setHighlight(null);
+            const open = (entry: string) => openWord(lookupFor(entry));
             // A tap on one part of "z. B.", of "и т. д." or on the n of "n°": the whole abbreviation when the
             // dictionary knows it, the widest it knows, and the word alone when it knows none ("No. Yes." looks the
             // same) or cannot be asked.
@@ -1245,7 +1281,7 @@ export default function ReaderScreen() {
             source={{ html: readerHtml(content) }}
             injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : ''}${chapterDiscoveryScript}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
             onLoad={openReader}
-            onLoadStart={() => { setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
+            onLoadStart={() => { setHighlight(null); setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
             onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom))}
             onMessage={onMessage}
             onShouldStartLoadWithRequest={(request) => {
@@ -1308,8 +1344,18 @@ export default function ReaderScreen() {
           </Animated.View>
           <Animated.View
             onLayout={event => setBottomHeight(event.nativeEvent.layout.height)}
-            style={[styles.bottomChrome, { transform: [{ translateY: bottomTravel }] }]}>
-            {sample && endChapter !== null && endChapter === chapters.length - 1 ? (
+            style={[styles.bottomChrome, { transform: [{ translateY: highlight ? 0 : bottomTravel }] }]}>
+            {highlight ? (
+              <SafeAreaView edges={['bottom']} style={[styles.readerBar, night && styles.toolbarNight]}>
+                {highlight.word && <ChromePill icon="book-outline" label={t('Look up')} night={night} active={false}
+                  onPress={() => { if (highlight.word) openWord(highlight.word); clearHighlight(); }} />}
+                <View style={styles.barSpacer} />
+                <ChromePill icon="language-outline" label={highlight.word ? t('Translate') : t('Translate with Google')} night={night} active={false} onPress={translateHighlight} />
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={clearHighlight} style={styles.toolButton}>
+                  <Ionicons name="close" size={22} color={night ? colors.white : colors.primary} />
+                </Pressable>
+              </SafeAreaView>
+            ) : sample && endChapter !== null && endChapter === chapters.length - 1 ? (
               <SafeAreaView edges={['bottom']} style={[styles.endPanel, night && styles.toolbarNight]}>
                 <RestAsk bookId={bookId} sample={sample} level={primaryEdition?.cefrLevel} night={night} onSignUp={signUpForRest}
                   onOriginal={original ? () => router.push({ pathname: '/reader/[bookId]', params: original }) : undefined} />
@@ -1517,11 +1563,22 @@ export default function ReaderScreen() {
       </Sheet>
 
       <Sheet visible={Boolean(passage) && !auth} onClose={() => setPassage(null)}>
-        {passage && !authLoading && <ReaderTranslation
-          key={JSON.stringify([passage, translationLanguage, firebaseUser?.uid])}
-          text={passage.text} source={passage.language} bookTitle={editionTitle} chapter={displayChapter}
-          target={passage.language === sourceLanguage ? translationLanguage : sourceLanguage}
-          signIn={guest ? () => askAccount({ kind: 'signin' }) : undefined} />}
+        {passage && !authLoading && <>
+          <Text style={styles.sheetTitle}>{passage.text}</Text>
+          {translation.data ? <>
+            <Text selectable style={styles.sheetTitle}>{translation.data[0]}</Text>
+            <GoogleTranslateCredit />
+          </> : !online ? <Text style={styles.status}>{t('You’re offline.')}</Text>
+            : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
+              {translation.isError && <Text style={styles.status}>{translation.error instanceof ApiError && translation.error.status === 429
+                ? t('Translation limit reached. Try again later.') : t('Translation unavailable. Try again.')}</Text>}
+              <Button onPress={() => guest ? askAccount({kind: 'signin'}) : translation.mutate(passage)}>
+                {guest ? t('Sign in to translate with Google') : t('Translate into {language} with Google', {
+                  language: languageName(targetFor(passage.language)),
+                })}
+              </Button>
+            </>}
+        </>}
       </Sheet>
 
       {/* The word sheet: Discover's plate, with the reader dimmed behind it and never dismissed. */}
@@ -1693,36 +1750,6 @@ export default function ReaderScreen() {
 }
 
 /** A bottom-bar toggle: icon and label in a pill, tinted while its sheet is open. */
-function ReaderTranslation({ text, source, target, signIn, bookTitle, chapter }: {
-  bookTitle?: string; chapter?: number;
-  text: string; source: string; target: string; signIn?: () => void;
-}) {
-  const { t } = useTranslation();
-  const styles = useStyles();
-  const online = useOnline();
-  const translation = useMutation({
-    mutationFn: () => api.translatePassage(source, target, [text], 'reader'),
-    onSuccess: lines => {
-      if (!signIn && lines.length) void api.recordEncounter({language: source, source: 'READER', kind: 'TRANSLATED',
-        entries: [text], bookTitle, chapter}).catch(() => {});
-    },
-    retry: false,
-  });
-  return <>
-    <Text style={styles.sheetTitle}>{text}</Text>
-    {translation.data ? <>
-      <Text selectable style={styles.sheetTitle}>{translation.data[0]}</Text>
-      <GoogleTranslateCredit />
-    </> : !online ? <Text style={styles.status}>{t('You’re offline.')}</Text> : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
-      {translation.isError && <Text style={styles.status}>{translation.error instanceof ApiError && translation.error.status === 429
-        ? t('Translation limit reached. Try again later.') : t('Translation unavailable. Try again.')}</Text>}
-      <Button onPress={signIn ?? (() => translation.mutate())}>
-        {signIn ? t('Sign in to translate with Google') : t('Translate into {language} with Google', { language: languageName(target) })}
-      </Button>
-    </>}
-  </>;
-}
-
 function ChromePill({ icon, label, active, night, onPress }: {
   icon: React.ComponentProps<typeof Ionicons>['name']; label: string; active: boolean; night: boolean; onPress(): void;
 }) {

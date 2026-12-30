@@ -31,6 +31,12 @@ export interface ReaderLookupSelection {
   source?: { book: string; bookTitle: string; chapter: number; chapterTitle: string; block: string };
 }
 
+/** Moving native selection handles only offers actions. Even a tagged word waits for an explicit tap. */
+export function readerHighlight(text: string, language: string, word?: ReaderLookupSelection) {
+  if (!text || Array.from(text).length > 2000) return null;
+  return {text, language, word: word?.senseId || !readerPassage(text) ? word : undefined};
+}
+
 export function vocabularySequence(chapter: ReaderChapter): number | undefined {
   const match = /^chapter-(\d+)$/.exec(chapter.anchor);
   const sequence = match ? Number(match[1]) : 0;
