@@ -54,7 +54,7 @@ export function ChatPreview({ link, allowRematch = false }: { link: ChatEmbed; a
   const { t, i18n } = useTranslation();
   const [failed, setFailed] = useState<string>();
   const labels = {
-    card: t('Shared card'), deck: t('Shared deck'), game: t('Game invite'),
+    quiz: t('Quick quiz'), card: t('Shared card'), deck: t('Shared deck'), game: t('Game invite'),
     passage: t('Book passage'), result: t('Game results'),
     word: t('Dictionary'), sense: t('Meaning'), book: t('Book'),
   };

@@ -5,6 +5,7 @@ import { i18next } from './i18n';
 import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import type { BookDetails } from './types';
+import { ChatQuiz } from '@/components/chat-quiz';
 import { ChatPreview, openEmbed } from '@/components/chat-embed';
 import { api } from './api';
 
@@ -15,7 +16,7 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
 vi.mock('@/components/book-cover', () => ({ BookCover: 'Cover' }));
 vi.mock('@/components/game-invite-art', () => ({ GameInviteArt: 'GameArt' }));
-vi.mock('@/src/api', () => ({ api: { createCardgameRoom: vi.fn(), publicPassage: vi.fn(), publicBook: vi.fn(), publicSharedCard: vi.fn(), publicSharedDeck: vi.fn(), cardgameRoom: vi.fn() } }));
+vi.mock('@/src/api', () => ({ api: { publicCardQuiz: vi.fn(), addSharedCard: vi.fn(), createCardgameRoom: vi.fn(), publicPassage: vi.fn(), publicBook: vi.fn(), publicSharedCard: vi.fn(), publicSharedDeck: vi.fn(), cardgameRoom: vi.fn() } }));
 
 it.each([true, false])('prints a book without a cover URL and only shows a confirmed level (provisional %s)', async provisional => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
@@ -136,6 +137,39 @@ it('creates a rematch only on tap and retries opening the same table', async () 
     await act(async () => { tap(); });
     expect(api.createCardgameRoom).toHaveBeenCalledExactlyOnceWith(4);
     expect(Linking.openURL).toHaveBeenCalledWith('https://almonium.com/play/cardgame/next');
+  } finally {
+    await act(async () => { view.unmount(); client.clear(); });
+  }
+});
+
+it('waits for a guess before looking up the correct choice and saves only on request', async () => {
+  const client = new QueryClient();
+  const link = { kind: 'quiz' as const, id: 'card', caption: '', round: 42, url: 'https://almonium.com/c/card?quiz=42' };
+  vi.mocked(api.publicCardQuiz).mockResolvedValueOnce({ language: 'FR', prompt: 'mer', reverse: false, choices: ['tide', 'sea', 'bay', 'sand'] });
+  vi.mocked(api.publicSharedCard).mockClear().mockResolvedValueOnce({
+    language: 'FR', word: { entry: 'mer', translations: ['sea'] },
+  } as Awaited<ReturnType<typeof api.publicSharedCard>>);
+  vi.mocked(api.addSharedCard).mockResolvedValueOnce({ added: 1, alreadyHeld: 0, firstDueAt: null });
+  let view!: ReactTestRenderer;
+  const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  await act(async () => {
+    view = create(<QueryClientProvider client={client}><ChatQuiz link={link} /></QueryClientProvider>);
+  });
+  try {
+    await settle();
+    expect(api.publicCardQuiz).toHaveBeenCalledWith('card', 42);
+    expect(api.publicSharedCard).not.toHaveBeenCalled();
+    const buttons = () => view.root.findAllByProps({ accessibilityRole: 'button' });
+    expect(buttons()).toHaveLength(4);
+    await act(async () => { buttons()[0].props.onPress(); });
+    await settle();
+    expect(api.publicSharedCard).toHaveBeenCalledWith('card');
+    expect(JSON.stringify(view.toJSON())).toContain('The answer is sea.');
+    expect(api.addSharedCard).not.toHaveBeenCalled();
+    await act(async () => { buttons()[4].props.onPress(); });
+    await settle();
+    expect(api.addSharedCard).toHaveBeenCalledWith('card');
+    expect(JSON.stringify(view.toJSON())).toContain('Added to my words');
   } finally {
     await act(async () => { view.unmount(); client.clear(); });
   }

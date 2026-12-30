@@ -8,7 +8,9 @@ const stream = vi.hoisted(() => ({
   send: vi.fn(), notice: vi.fn(), push: vi.fn(), channel: vi.fn(),
 }));
 vi.mock('@/src/analytics', () => ({ analytics: { track: vi.fn() } }));
-vi.mock('@/src/api', () => ({ api: { friends: async () => [
+vi.mock('@/src/api', () => ({ api: {
+  publicCardQuiz: async () => ({ language: 'FR', prompt: 'mer', reverse: false, choices: ['sea', 'boat', 'beach', 'wave'] }),
+  friends: async () => [
   { id: 'friend', relationshipId: '123', username: 'Pat', relationshipStatus: 'FRIENDS', avatarUrl: null },
 ] } }));
 vi.mock('@/src/chat-client', () => ({ useChat: () => ({
@@ -26,6 +28,7 @@ vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' 
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
 vi.mock('@/components/ui', () => ({ Button: 'Button' }));
 vi.mock('@/components/chat-avatar', () => ({ ChatAvatar: 'Avatar' }));
+vi.mock('@/components/chat-quiz', () => ({ ChatQuiz: 'Quiz' }));
 vi.mock('@/components/chat-embed', () => ({ ChatPreview: 'Preview' }));
 
 it('searches friends, preserves the caption on failure and opens the chat only on request', async () => {
@@ -59,5 +62,31 @@ it('searches friends, preserves the caption on failure and opens the chat only o
     expect(stream.push).toHaveBeenCalledWith({ pathname: '/chat/[type]/[id]', params: { type: 'private', id: 'private_123', title: 'Pat' } });
   } finally {
     await act(async () => { screen.unmount(); query.clear(); });
+  }
+});
+
+it('previews a quiz before sending only its link to Saved Messages', async () => {
+  const client = new QueryClient();
+  const url = 'https://almonium.com/c/0198f1c2-8590-4000-8000-0123456789ab';
+  stream.channel.mockReturnValue({ create: vi.fn(), sendMessage: stream.send });
+  stream.send.mockResolvedValueOnce({});
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<QueryClientProvider client={client}><ChatShareSheet url={url} onClose={vi.fn()} /></QueryClientProvider>);
+  });
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    const press = (children: string) => act(async () => { view.root.findByProps({ children }).props.onPress(); });
+    await act(async () => { view.root.findAll(node => node.props.accessibilityState?.selected === false)[0].props.onPress(); });
+    await press('Quiz a friend');
+    expect(view.root.find(node => String(node.type) === 'Quiz').props.preview.prompt).toBe('mer');
+    await press('Share card instead');
+    expect(view.root.findAll(node => String(node.type) === 'Quiz')).toHaveLength(0);
+    await press('Quiz a friend');
+    const round = view.root.find(node => String(node.type) === 'Quiz').props.link.round;
+    await press('Send to Saved Messages');
+    expect(stream.send).toHaveBeenLastCalledWith({ text: url + '?quiz=' + round });
+  } finally {
+    await act(async () => { view.unmount(); client.clear(); });
   }
 });

@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TFunction } from 'i18next';
 import type { Channel } from 'stream-chat';
 
+import { ChatQuiz } from '@/components/chat-quiz';
 import { ChatPreview, openEmbed } from '@/components/chat-embed';
 import { chatEmbed } from '@/src/chat-embed';
 import { ChatAvatar } from '@/components/chat-avatar';
@@ -523,8 +524,9 @@ function Bubble({
   const showNotice = useNotice();
   return (
     <Pressable
-      accessibilityRole={embed ? 'link' : undefined}
-      onPress={embed ? async () => {
+      accessible={embed?.kind === 'quiz' ? false : undefined}
+      accessibilityRole={embed && embed.kind !== 'quiz' ? 'link' : undefined}
+      onPress={embed && embed.kind !== 'quiz' ? async () => {
         try {
           await openEmbed(embed);
         } catch {
@@ -561,7 +563,7 @@ function Bubble({
       {embed && (
         <>
           {!!embed.caption && <Text style={[styles.messageText, message.own && styles.messageTextOwn]}>{embed.caption}</Text>}
-          <ChatPreview link={embed} allowRematch={!lifted} />
+          {embed.kind === 'quiz' ? <ChatQuiz key={embed.url} link={embed} /> : <ChatPreview link={embed} allowRematch={!lifted} />}
         </>
       )}
       <View style={[styles.bubbleLine, embed && { justifyContent: 'flex-end' }]}>

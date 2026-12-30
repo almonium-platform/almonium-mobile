@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {chatEmbed, passagePath} from './chat-embed';
+import {chatEmbed, passagePath, quizAnswer, quizLink} from './chat-embed';
 
 describe('chat embeds', () => {
   const site = 'https://almonium.com';
@@ -13,6 +13,17 @@ describe('chat embeds', () => {
     expect(chatEmbed('Join me!\n' + site + '/play/cardgame/' + id, site)).toEqual({
       kind: 'game', id, caption: 'Join me!', url: site + '/play/cardgame/' + id,
     });
+  });
+
+  it('shares a round without a key and ignores malformed quizzes', () => {
+    const link = quizLink(parse('/c/' + id)!);
+    expect(chatEmbed('Try this\n' + link.url, site)).toEqual({...link, caption: 'Try this'});
+    expect(parse('/c/' + id + '?quiz=0')).toBeNull();
+    expect(parse('/c/' + id + '?quiz=123&answer=b')).toBeNull();
+    const question = {prompt: 'mer', language: 'FR', reverse: false, choices: ['tide', 'sand', 'sea', 'wave']};
+    expect(quizAnswer(question, {entry: 'mer', translations: ['sea']})).toBe('sea');
+    expect(quizAnswer(question, {entry: 'mer', translations: ['sand', 'sea']})).toBeUndefined();
+    expect(quizAnswer({...question, reverse: true}, {entry: 'sand', translations: []})).toBe('sand');
   });
 
   it('keeps the chapter and the selected text separate from the caption and other query parameters', () => {

@@ -1,3 +1,4 @@
+import type { QuizQuestion } from './chat-embed';
 import type { BookWord, ReviewBook } from './book-words';
 import { onlineManager } from '@tanstack/react-query';
 import { readFeedback, type FluencyAttempt, type FluencyExercise, type FluencyPreview } from "./fluency";
@@ -574,6 +575,8 @@ export const api = {
       players: {seat: number; username: string}[];
       result: {winners: number[]; reason: string; levels?: number[]} | null;
     }>(`/cardgame/rooms/${encodeURIComponent(id)}`),
+  publicCardQuiz: (id: string, round: number) =>
+    publicRequest<QuizQuestion | undefined>(`/public/shares/cards/${encodeURIComponent(id)}/quiz?round=${round}`),
   publicSharedCard: (publicId: string) => publicRequest<SharedCardView>(`/public/shares/cards/${publicId}`),
   publicSharedDeck: (shareId: string) =>
     publicRequest<SharedDeckView>(`/public/shares/decks/${encodeURIComponent(shareId)}`),

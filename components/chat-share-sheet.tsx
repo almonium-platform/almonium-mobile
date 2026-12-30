@@ -7,13 +7,14 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChatAvatar } from '@/components/chat-avatar';
+import { ChatQuiz } from '@/components/chat-quiz';
 import { ChatPreview } from '@/components/chat-embed';
 import { Button } from '@/components/ui';
 import { analytics } from '@/src/analytics';
 import { api } from '@/src/api';
 import { privateChannelId } from '@/src/chat';
 import { useChat } from '@/src/chat-client';
-import { chatEmbed } from '@/src/chat-embed';
+import { chatEmbed, quizLink, type QuizLink, type QuizQuestion } from '@/src/chat-embed';
 import { recentChats, recipients, sendShare, shareText, type Recipient } from '@/src/chat-share';
 import { config } from '@/src/config';
 import { useNotice } from '@/src/notice-context';
@@ -30,6 +31,8 @@ export default function ChatShareSheet({ url, onClose }: { url: string; onClose(
   const [caption, setCaption] = useState('');
   const [selected, setSelected] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [quiz, setQuiz] = useState<{ link: QuizLink; question: QuizQuestion }>();
+  const [preparing, setPreparing] = useState(false);
   const busy = useRef(false);
   const [note, setNote] = useState('');
   const chats = useQuery({
@@ -47,22 +50,42 @@ export default function ChatShareSheet({ url, onClose }: { url: string; onClose(
   const term = search.trim().replace(/^@/, '').toLowerCase();
   const visible = chats.data?.filter(row => row.name.toLowerCase().includes(term)) ?? [];
 
+  async function toggleQuiz() {
+    if (busy.current || preparing || link?.kind !== 'card') return;
+    setNote('');
+    if (quiz) {
+      setQuiz(undefined);
+      return;
+    }
+    const round = quizLink(link);
+    setPreparing(true);
+    try {
+      const question = await api.publicCardQuiz(round.id, round.round);
+      if (question) setQuiz({ link: round, question });
+      else setNote(t('There aren’t enough choices for this card. Try another word.'));
+    } catch {
+      setNote(t('Could not load the quiz. Try again.'));
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   async function send(row: Recipient) {
-    if (!client || !userId || busy.current) return;
+    if (!client || !userId || preparing || busy.current) return;
     if (/https?:\/\//i.test(caption)) {
       setNote(t('Remove the extra link to keep the preview.'));
       return;
     }
     busy.current = true;
     setSending(true);
-    const failed = await sendShare(client, userId, [row], shareText(caption, url));
+    const failed = await sendShare(client, userId, [row], shareText(caption, quiz?.link.url ?? url));
     busy.current = false;
     setSending(false);
     if (failed.length) {
       setNote(t('Could not send. Try again.'));
       return;
     }
-    if (link) analytics.track('share_link_created', { kind: link.kind, method: 'chat' });
+    if (link) analytics.track('share_link_created', { kind: quiz?.link.kind ?? link.kind, method: 'chat' });
     onClose();
     showNotice({
       title: t('Sent to {name}', { name: row.name }),
@@ -97,7 +120,14 @@ export default function ChatShareSheet({ url, onClose }: { url: string; onClose(
             {!sending && <Pressable accessibilityRole="button" onPress={onClose} style={styles.action}><Text style={styles.label}>{t('Close')}</Text></Pressable>}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-            {link && <View style={styles.preview}><ChatPreview link={link} /></View>}
+            {link && <View style={styles.preview}>
+              {quiz ? <ChatQuiz link={quiz.link} preview={quiz.question} /> : <ChatPreview link={link} />}
+            </View>}
+            {link?.kind === 'card' && (
+              <Button variant="secondary" loading={preparing} disabled={sending} onPress={() => void toggleQuiz()}>
+                {quiz ? t('Share card instead') : t('Quiz a friend')}
+              </Button>
+            )}
             {link?.kind === 'card' && <Text style={styles.note}>{t('The card shows the owner’s username, avatar and examples.')}</Text>}
             <TextInput value={search} onChangeText={setSearch} placeholder={t('Search friends')} accessibilityLabel={t('Search friends')}
               autoCapitalize="none" style={styles.field} placeholderTextColor={colors.muted} />
@@ -121,9 +151,9 @@ export default function ChatShareSheet({ url, onClose }: { url: string; onClose(
             <TextInput value={caption} onChangeText={setCaption} maxLength={500} editable={!sending} placeholder={t('Add a caption (optional)')}
               accessibilityLabel={t('Caption')} style={styles.field} placeholderTextColor={colors.muted} />
             {!!note && <Text accessibilityLiveRegion="polite" style={styles.note}>{note}</Text>}
-            {recipient ? <Button loading={sending} onPress={() => void send(recipient)}>{t('Send to {name}', { name: recipient.name })}</Button>
+            {recipient ? <Button loading={sending} disabled={preparing} onPress={() => void send(recipient)}>{t('Send to {name}', { name: recipient.name })}</Button>
               : !!chats.data && <Text style={styles.note}>{t('Choose a chat to send to.')}</Text>}
-            {!sending && (
+            {!sending && !quiz && !preparing && (
               <View style={styles.footer}>
                 <Pressable accessibilityRole="button" onPress={() => void outside(true)} style={styles.action}><Text style={styles.label}>{t('Copy link')}</Text></Pressable>
                 <Pressable accessibilityRole="button" onPress={() => void outside(false)} style={styles.action}><Text style={styles.label}>{t('Share externally')}</Text></Pressable>
