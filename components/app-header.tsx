@@ -19,7 +19,7 @@ import { createThemedStyles, fonts, useTheme } from '@/src/theme';
 
 /**
  * Emblem, language, bell, avatar on the page ground over a hairline, like the bar on the web. The language is a
- * pill with its own hue as a dot; it opens only when there is something to switch to, and shows a caret then.
+ * pill with a caret when there is another active language to switch to.
  */
 export function AppHeader({
   language,
@@ -45,7 +45,6 @@ export function AppHeader({
   const [languagesVisible, setLanguagesVisible] = useState(false);
   // Active only: the switcher answers what you are doing now. Set-aside languages live on the profile.
   const learners = profile?.learners.filter((learner) => learner.active) ?? [];
-  const crest = crestFor(language);
   const canSwitch = Boolean(onLanguageChange && learners.length > 1);
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -63,7 +62,6 @@ export function AppHeader({
           onPress={() => setLanguagesVisible(true)}
           style={({ pressed }) => [styles.crestTarget, pressed && styles.pressed]}>
           <View style={styles.crest}>
-            <View style={[styles.crestDot, { backgroundColor: crest }]} />
             <Text style={styles.crestText}>{languageName(language)}</Text>
             {canSwitch && <Ionicons name="chevron-down" size={13} color={colors.muted} />}
           </View>
@@ -155,7 +153,6 @@ const useStyles = createThemedStyles((colors) => ({
     borderRadius: 999,
     backgroundColor: colors.surface,
   },
-  crestDot: { width: 8, height: 8, borderRadius: 4 },
   crestText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 13 },
   spacer: { flex: 1 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

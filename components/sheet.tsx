@@ -1,6 +1,6 @@
-import { type PropsWithChildren, type RefObject, useEffect, useRef, useState } from 'react';
+import { type PropsWithChildren, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { createThemedStyles, shadows, useTheme } from '@/src/theme';
@@ -9,8 +9,7 @@ const openDuration = 260;
 const closeDuration = 210;
 
 /**
- * Every secondary surface on the phone is a bottom sheet: 28px top radius, a grabber, dismissed
- * by the scrim or the system back gesture. The slide is one of the things reduce motion stops.
+ * Pull down the handle, tap the scrim or use the system back gesture to dismiss the sheet. The slide is one of the things reduce motion stops.
  *
  * The sheet rolls itself rather than letting Modal do it: Modal's slide takes the scrim down with
  * the sheet, and it cannot see a dismissal coming, so a closing sheet blinked out. Here the sheet
@@ -61,6 +60,28 @@ export function Sheet({
     return () => animation.stop();
   }, [mounted, progress, reduceMotion, visible]);
 
+  // Only the handle owns the drag. A long entry keeps its own scroll gestures.
+  const drag = useMemo(() => {
+    function restore() {
+      if (reduceMotion) return;
+      Animated.timing(progress, {
+        toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      }).start();
+    }
+
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, { dy }) => {
+        if (!reduceMotion) progress.setValue(1 - Math.min(1, Math.max(0, dy) / (height || window.height)));
+      },
+      onPanResponderRelease: (_, { dy, vy }) => {
+        if (dy >= Math.min(96, (height || window.height) / 4) || (dy > 12 && vy > 0.7)) onClose();
+        else restore();
+      },
+      onPanResponderTerminate: restore,
+    });
+  }, [height, onClose, progress, reduceMotion, window.height]);
+
   function measure(event: LayoutChangeEvent) {
     const next = event.nativeEvent.layout.height;
     setHeight((current) => (Math.abs(current - next) < 1 ? current : next));
@@ -87,7 +108,9 @@ export function Sheet({
           reduceMotion ? { opacity: progress } : { transform: [{ translateY: travel }] },
         ]}>
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
-          <View style={styles.grabber} />
+          <View testID="sheet-handle" style={styles.handle} {...drag.panHandlers}>
+            <View style={styles.grabber} />
+          </View>
           {scroll ? (
             <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
               {children}
@@ -112,6 +135,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
     backgroundColor: isDark ? colors.overlay : colors.canvas,
     ...(isDark ? { borderWidth: 1, borderColor: colors.border } : shadows.media),
   },
-  grabber: { width: 38, height: 4, alignSelf: 'center', marginTop: 10, borderRadius: 2, backgroundColor: colors.border },
-  content: { gap: 14, padding: 20, paddingTop: 14 },
+  handle: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border },
+  content: { gap: 14, padding: 20, paddingTop: 0 },
 }));
