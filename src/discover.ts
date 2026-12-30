@@ -134,6 +134,7 @@ export interface DiscoverLexeme {
 }
 
 export interface DiscoverLookup {
+  additionalEntries?: DiscoverLookup[];
   homophones?: {word: string; varieties: string[]; senses: number[]}[];
   resolutionStatus?: 'matched' | 'unmatched';
   entry: string;
@@ -373,6 +374,7 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
   const frequency = record(data.frequency);
   const miss = parseMiss(data.miss);
   return {
+    ...(list(data.additionalEntries).length && {additionalEntries: list(data.additionalEntries).map(parseDiscoverLookup)}),
     entry: text(data.entry) ?? '',
     ...(data.resolutionStatus === 'matched' || data.resolutionStatus === 'unmatched' ? {resolutionStatus: data.resolutionStatus} : {}),
     sourceContext: text(data.sourceContext),

@@ -231,6 +231,37 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
   });
 }
 
+it('renders every usage parent with its own word, sound and selected meaning', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const entry = 'marry into the aristocracy';
+  const parent = (headword: string, definition: string, ipa: string) => ({
+    entry, language: 'EN', provider: 'lexicon',
+    senses: [{index: 1, headword, definition, collocations: [entry]}],
+    pronunciations: [{variety: 'en-US', ipa, senses: [1]}],
+  });
+  const response = {...parent('marry into', 'join a family', '/mæɹi/'),
+    additionalEntries: [parent('aristocracy', 'a social class', '/æɹ/')]};
+  Object.assign(route, {text: entry, language: 'EN', recognized: true, response});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>);
+  });
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    const sheets = screen.root.findAllByProps({testID: 'word-sheet'});
+    expect(sheets.map(sheet => visible(sheet.findByProps({testID: 'headword'})))).toEqual(['marry into', 'aristocracy']);
+    expect(sheets.map(sheet => visible(sheet.findByProps({testID: 'usage-match'})))).toEqual([entry, entry]);
+    expect(visible(sheets[0])).toContain('mæɹi');
+    expect(visible(sheets[0])).not.toContain('a social class');
+    expect(visible(sheets[1])).toContain('a social class');
+    expect(visible(sheets[1])).not.toContain('mæɹi');
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
 it.each(['marry into money', 'marry into sth'])('highlights %s under the parent sense', async phrase => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   route.recognized = true;
