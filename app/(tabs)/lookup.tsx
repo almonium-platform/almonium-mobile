@@ -143,6 +143,7 @@ export default function LookupScreen() {
   const [language, setLanguage] = useState(activeLanguages[0] ?? 'EN');
   const [affix, setAffix] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [passage, setPassage] = useState('');
   const [expandedPassage, setExpandedPassage] = useState('');
   const [showTranslations, setShowTranslations] = useState(false);
@@ -426,6 +427,8 @@ export default function LookupScreen() {
         <View style={styles.searchField}>
           <TextInput
             value={search}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             onChangeText={value => { routeVersion.current++; setSearch(value); }}
             onSubmitEditing={submit}
             placeholder={t('A word or a sentence in {language}', { language: languageName(language) })}
@@ -447,6 +450,18 @@ export default function LookupScreen() {
             <Ionicons name="arrow-forward" size={20} color={search.trim() ? colors.onPrimary : colors.metadata} />
           </Pressable>
         </View>
+        {searchFocused && !!search.trim() && history.length > 0 && (
+          <View style={styles.history}>
+            <Text style={styles.eyebrow}>{t('Looked up earlier')}</Text>
+            <View style={styles.historyChips}>
+              {history.map((item) => (
+                <Pressable key={item} onPress={() => { Keyboard.dismiss(); openWord(item); }} style={styles.historyChip}>
+                  <Text style={styles.historyText}>{item}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
         {!online && <Text accessibilityLiveRegion="polite" style={styles.subhead}>{t('You’re offline.')}</Text>}
         {online && recognition.isError && <Text style={styles.saveError}>{t('Could not check this expression. Please try again.')}</Text>}
 
@@ -667,19 +682,6 @@ export default function LookupScreen() {
               </WordSheet>
             ))}
           </>
-        )}
-
-        {!!history.length && (
-          <View style={styles.history}>
-            <Text style={styles.eyebrow}>{t('Looked up earlier')}</Text>
-            <View style={styles.historyChips}>
-              {history.map((item) => (
-                <Pressable key={item} onPress={() => openWord(item)} style={styles.historyChip}>
-                  <Text style={styles.historyText}>{item}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
         )}
       </ScrollView>
       <PaywallModal

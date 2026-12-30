@@ -124,6 +124,31 @@ async function renderSheet(response: {entry: string; language: string; senses: u
   }
 }
 
+it('shows recent lookups only while the search field is focused with nonblank text', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.assign(route, {text: 'book', language: 'EN', response: {entry: 'book', language: 'EN', senses: []}});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    const field = () => screen.root.find(node => !!node.props.onSubmitEditing);
+    const history = 'Looked up earlier';
+    expect(visible(screen.root)).not.toContain(history);
+    await act(async () => field().props.onFocus());
+    await act(async () => screen.root.findByProps({accessibilityLabel: 'Clear lookup'}).props.onPress());
+    expect(visible(screen.root)).not.toContain(history);
+    await act(async () => field().props.onChangeText('   '));
+    expect(visible(screen.root)).not.toContain(history);
+    await act(async () => field().props.onChangeText('bo'));
+    expect(visible(screen.root)).toContain(history);
+    await act(async () => field().props.onBlur());
+    expect(visible(screen.root)).not.toContain(history);
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
 it.each(['book', 'two words', 'a '.repeat(120).trim()])('keeps offline input editable and submits %s from the keyboard after reconnect', async text => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   Object.assign(route, {text: '', language: 'EN', response: {entry: text, language: 'EN', senses: []}});
