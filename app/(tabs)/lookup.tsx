@@ -1,3 +1,4 @@
+import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
 import { WordHistory } from '@/components/word-history';
 import { AffixGuide } from '@/components/affix-guide';
 import { affixQuery } from '@/src/affixes';
@@ -458,17 +459,7 @@ export default function LookupScreen() {
               </Pressable>
             )}
             {!unresolved && showBreakdown && <>
-              <View style={styles.breakdownModes}>
-                {[true, false].map(translate => (
-                  <Pressable key={String(translate)} accessibilityRole="button" accessibilityState={{selected: showTranslations === translate}}
-                    onPress={() => setShowTranslations(translate)}
-                    style={[styles.breakdownChoice, showTranslations === translate && styles.breakdownSelected]}>
-                    <Text style={[styles.breakdownTitle, showTranslations === translate && styles.breakdownSelectedText]}>
-                      {translate ? t('Translations') : t('Definitions')}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <MeaningMode definitions={!showTranslations} onChange={value => setShowTranslations(!value)} />
               {showTranslations && translations.isFetching && <ActivityIndicator color={colors.primary} />}
               {showTranslations && translations.isError && (
                 <View>
@@ -691,6 +682,7 @@ export function WordSheet({
   const { firebaseUser, profile } = useAuth();
   const queryClient = useQueryClient();
   const showNotice = useNotice();
+  const meanings = useMeaningMode(lookup, profile);
   const [senseIndex, setSenseIndex] = useState(startingSense);
   /** Where the language does not lead with its transcription, the reader opened it on this sheet. */
   const [transcriptionOpen, setTranscriptionOpen] = useState(false);
@@ -912,6 +904,7 @@ export function WordSheet({
           ))}
         </Text>
       )}
+      {meanings.toggle}
       <View style={styles.senses}>
         {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
           <Text accessibilityLiveRegion="polite" style={styles.subhead}>{entryPhase(lookup.wanted?.phase, t)}</Text>
@@ -919,6 +912,7 @@ export function WordSheet({
         {lookup.senses.length ? (
           lookup.senses.map((sense, index) => {
             const said = facts.senses.get(sense.index);
+            const secondary = meanings.secondary(sense);
             // A word is headed where its first sense stands: its part of speech, its grammar and what holds for all its senses.
             const word =
               sense.lexeme !== null && lookup.senses[index - 1]?.lexeme !== sense.lexeme
@@ -998,7 +992,7 @@ export function WordSheet({
               <View style={styles.senseCopy}>
                 <View style={styles.meaningRow}>
                   <Text style={[styles.meaning, senseIndex >= 0 && index !== senseIndex && styles.meaningMuted]}>
-                    {translationLine(sense.translations) || sense.definition || t('Meaning not supplied')}
+                    {meanings.lead(sense) || t('Meaning not supplied')}
                   </Text>
                   {!!sense.cefr && (
                     <View style={styles.cefr}>
@@ -1013,9 +1007,9 @@ export function WordSheet({
                     {said.grammar.map((mark, at) => <Text key={at}>{at > 0 && ' · '}{citedLine(mark, lookup.language)}</Text>)}
                   </Text>
                 )}
-                {!!sense.definition && sense.translations.length > 0 && (
+                {!!secondary && (
                   <Text style={[styles.definition, senseIndex >= 0 && index !== senseIndex && styles.definitionMuted]}>
-                    {sense.definition}
+                    {secondary}
                   </Text>
                 )}
                 {index === senseIndex && !!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
@@ -1250,10 +1244,6 @@ const useStyles = createThemedStyles((colors) => ({
   submitOff: { backgroundColor: 'transparent' },
   submitPressed: { opacity: 0.8 },
   card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
-  breakdownModes: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  breakdownChoice: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 22 },
-  breakdownSelected: { backgroundColor: colors.primary },
-  breakdownSelectedText: { color: colors.onPrimary },
   breakdownToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   breakdownTitle: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15, flexShrink: 1 },
   breakdownRow: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.border },

@@ -14,7 +14,7 @@ import { parseDiscoverLookup } from './discover';
 // Keep the screen, query lifecycle, translations and response parser real. The native host
 // primitives and device services have no implementation in the Node test environment.
 const route = vi.hoisted(() => ({
-  text: '', language: '', response: {}, recognized: false, premium: false,
+  text: '', language: '', level: '', lead: '', response: {}, recognized: false, premium: false,
   allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translate: vi.fn(), translations: vi.fn(),
   // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
   examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
@@ -41,7 +41,8 @@ vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
 vi.mock('@/components/ui', () => ({ Button: 'Button' }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
 vi.mock('@/src/auth-context', () => ({
-  useAuth: () => ({ profile: { premium: route.premium, learners: [{ language: route.language, active: true }], fluentLangs: [] } }),
+  useAuth: () => ({ profile: { premium: route.premium, uiPreferences: {learning: {senseLead: route.lead}},
+    learners: [{ language: route.language, active: true, selfReportedLevel: route.level }], fluentLangs: [] } }),
 }));
 vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
@@ -145,6 +146,40 @@ it.each(['book', 'two words', 'a '.repeat(120).trim()])('keeps offline input edi
   } finally {
     await act(async () => screen.unmount());
     onlineManager.setOnline(true);
+    client.clear();
+  }
+});
+
+it.each([
+  ['A2', 'level', 'Translations'], ['B2', 'level', 'Definitions'],
+  ['B2', 'translation', 'Translations'], ['A2', 'definition', 'Definitions'],
+])('switches meaning order without moving the chosen sense (%s, %s)', async (level, lead, initial) => {
+  Object.assign(route, {text: 'bank', language: 'EN', level, lead, response: {entry: 'bank', language: 'EN', senses: [
+    {index: 1, headword: 'bank', translations: ['банк'], definition: 'financial institution'},
+    {index: 2, headword: 'bank', translations: ['берег'], definition: 'land along a river'},
+    {index: 3, headword: 'bank', definition: 'a raised slope'},
+  ]}});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    const senses = () => screen.root.findAllByProps({testID: 'sense'});
+    const mode = (label: string) => screen.root.find(node => String(node.type) === 'Pressable' && visible(node) === label);
+    expect(mode(initial).props.accessibilityState.selected).toBe(true);
+    await act(async () => senses()[1].props.onPress());
+    for (const label of ['Definitions', 'Translations']) {
+      await act(async () => mode(label).props.onPress());
+      expect(senses()[1].props.accessibilityState.selected).toBe(true);
+      const copy = visible(senses()[1]);
+      expect(copy).toContain('берег');
+      expect(copy).toContain('land along a river');
+      expect(copy.indexOf('берег') < copy.indexOf('land along a river')).toBe(label === 'Translations');
+      expect(visible(senses()[2])).toContain('a raised slope');
+    }
+  } finally {
+    Object.assign(route, {level: '', lead: ''});
+    await act(async () => screen.unmount());
     client.clear();
   }
 });

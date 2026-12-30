@@ -96,7 +96,7 @@ import {
   excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
-import { translationLine } from '@/src/translation-line';
+import { useMeaningMode } from '@/components/meaning-mode';
 
 const baseProgressScript = `
   (function () {
@@ -510,6 +510,7 @@ export default function ReaderScreen() {
     },
     enabled: Boolean(selection && lookupLanguage),
   });
+  const meanings = useMeaningMode(selectionQuery.data, profile, selection);
   const wordAwaited = wantedPolls(selectionQuery.data);
   useEffect(() => {
     setWordWaitOver(false);
@@ -1138,6 +1139,7 @@ export default function ReaderScreen() {
                 }}
               />
             ) : null}
+            {meanings.toggle}
             <View style={styles.senses}>
               {lookup.senses.length ? (
                 lookup.senses.map((sense, index) => {
@@ -1154,7 +1156,7 @@ export default function ReaderScreen() {
                       <Text style={[styles.senseIndex, muted && styles.senseIndexMuted]}>{sense.index}</Text>
                       <View style={styles.definitionCopy}>
                         <Text style={[styles.definitionText, muted && styles.definitionMuted]}>
-                          {translationLine(senseMeanings(sense)) || t('Meaning not supplied')}
+                          {meanings.lead(sense) || t('Meaning not supplied')}
                         </Text>
                         {senseMarks(sense.labels, sense.regions, t).length > 0 && (
                           <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
