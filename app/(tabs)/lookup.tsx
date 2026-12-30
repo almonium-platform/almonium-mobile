@@ -166,6 +166,9 @@ export default function LookupScreen() {
   const transcriptionFolds = !leadsWithTranscription(lookup?.pronunciationGuide) && pronunciations.some(item => !!item.ipa);
   const showsTranscription = leadsWithTranscription(lookup?.pronunciationGuide) || transcriptionOpen;
   const canRespell = pronunciations.some(item => !!item.respelling);
+  const searched = lookup?.entry.trim().normalize().toLowerCase();
+  const usageProps = (phrase: string) => phrase.trim().normalize().toLowerCase() === searched
+    ? { testID: 'usage-match', style: styles.usageMatch } : {};
   const player = usePronunciation(selectedSense?.headword || lookup?.entry || '', learnerVariety || sheetLanguage.toLowerCase(), lookup);
   const primary = highlighted.find(item => item.form) ?? highlighted[0] ?? applicable[0];
   // What each sense and each word says besides the meaning, in words, by its index.
@@ -886,7 +889,7 @@ export default function LookupScreen() {
                           {sense.frames.map((frame, at) => (
                             <Text key={frame}>
                               {at > 0 && (sense.patterns ? '\n' : '  ·  ')}
-                              <Text style={styles.frame}>{frame}</Text>
+                              <Text style={styles.frame}><Text {...usageProps(frame)}>{frame}</Text></Text>
                               {!!sense.patterns?.[frame] && <Text style={styles.hint}>  {sense.patterns[frame]}</Text>}
                             </Text>
                           ))}
@@ -895,7 +898,11 @@ export default function LookupScreen() {
                       {index === senseIndex && collocations.length > 0 && (
                         <Text style={styles.saidWith}>
                           {t('Often')}{'  '}
-                          <Text style={styles.collocation}>{collocations.join('  ·  ')}</Text>
+                          <Text style={styles.collocation}>
+                            {collocations.map((phrase, at) => (
+                              <Text key={phrase}>{at > 0 && '  ·  '}<Text {...usageProps(phrase)}>{phrase}</Text></Text>
+                            ))}
+                          </Text>
                         </Text>
                       )}
                       {index === senseIndex && sense.antonyms.length > 0 && (
@@ -1153,6 +1160,7 @@ const useStyles = createThemedStyles((colors) => ({
   mark: { color: colors.primary, fontStyle: 'italic' },
   saidWith: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 20 },
   frame: { color: colors.ink, fontFamily: fonts.sans, fontSize: 13 },
+  usageMatch: { color: colors.primary, textDecorationLine: 'underline' },
   collocation: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
   example: { gap: 2 },
   exampleTranslation: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19 },

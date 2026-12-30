@@ -92,6 +92,7 @@ async function renderSheet(response: {entry: string; language: string; senses: u
     expect(find('sense'), response.entry).toHaveLength(response.senses.length);
     const result = {
       entry: response.entry, title: visible(find('headword')[0]), sheet: visible(find('word-sheet')[0]),
+      matches: find('usage-match').map(visible),
       readings: find('reading').map(visible), words: find('word-details').map(visible), senses: [] as string[],
     };
     const checkSound = (sense: number) => {
@@ -229,6 +230,18 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
     }
   });
 }
+
+it.each(['marry into money', 'marry into sth'])('highlights %s under the parent sense', async phrase => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  const result = await renderSheet({
+    entry: phrase.toUpperCase(), language: 'EN',
+    senses: [{index: 1, headword: 'marry into', definition: 'join a family by marriage',
+      frames: ['marry into sth'], collocations: ['marry into royalty', 'marry into money']}],
+  });
+  expect(result.title).toBe('marry into');
+  expect(result.matches).toEqual([phrase]);
+});
 
 it('keeps the headword intact and puts the dotted spelling alongside the pronunciation', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
