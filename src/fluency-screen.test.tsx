@@ -19,7 +19,7 @@ vi.mock('@/components/ui', () => ({Body: 'Body', Card: 'Card', Button: 'Button',
 
 it('keeps the draft on failure, hides the example and checks imitation against it', async () => {
   const first = {source: 'Я зробив фото.', example: 'I took a photo.'};
-  api.fluencyPrompts.mockResolvedValue({exercises: [first, {source: 'Next', example: 'More'}]});
+  api.fluencyPrompts.mockResolvedValue({exercises: [first, {source: 'More', example: 'More'}]});
   api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockResolvedValue({
     natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
     casual: {text: 'Shot', why: 'Short'}, formal: {text: 'Photograph', why: 'Full'},
@@ -47,6 +47,10 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text, bridge: 'UK', ...first});
   expect(output()).toContain('Collocation');
   await press('Next sentence');
-  expect(output()).toContain('More');
+  expect(screen.root.findAllByProps({children: 'More'})).toHaveLength(1);
+  await press('Hide example');
+  expect(output()).not.toContain('More');
+  await press('Show example');
+  expect(screen.root.findAllByProps({children: 'More'})).toHaveLength(1);
   await act(async () => screen.unmount());
 });

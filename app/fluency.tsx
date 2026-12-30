@@ -98,7 +98,8 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     {task && <View style={styles.row}>
       <Body muted>{mode === 'translate' ? t('Translate into {language}', {language: languageName(language)})
         : t('Read it, hide it, then say it your way')}</Body>
-      <Text style={styles.phrase}>{task.source}</Text>
+      {(mode === 'translate' || task.source.trim() !== task.example.trim()) &&
+        <Text style={styles.phrase}>{task.source}</Text>}
       {mode === 'imitate' && <>
         {(!hidden || feedback) && <Text style={styles.phrase}>{task.example}</Text>}
         {!feedback && <Button variant="text" onPress={() => setHidden(!hidden)}>{hidden ? t('Show example') : t('Hide example')}</Button>}
