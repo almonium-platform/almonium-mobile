@@ -19,8 +19,12 @@ describe('compareVocabulary', () => {
     ]);
   });
 
-  it('says nothing of an edition nobody has counted, or of a language nobody learns here', () => {
+  it('shows a single counted edition in any language', () => {
+    expect(compareVocabulary([edition('hu', 5841, 'HU')])?.[0].words).toBe(5800);
+    expect(compareVocabulary([edition('uk', 62738, 'UK')])?.[0].beyond).toBe(true);
+  });
+
+  it('leaves out editions without a vocabulary profile', () => {
     expect(compareVocabulary([{ language: 'EN' }, { language: 'EN', vocabulary: null }])).toBeNull();
-    expect(compareVocabulary([edition('uk', 62738, 'UK')])).toBeNull();
   });
 });
