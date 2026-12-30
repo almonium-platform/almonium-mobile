@@ -13,7 +13,7 @@ export interface WordEvent {
   id: string;
   at: string;
   entry: string;
-  source: Observation['source'] | 'REVIEW' | 'COLLECTION';
+  source: Observation['source'] | 'ALMO' | 'REVIEW' | 'COLLECTION';
   kind: Observation['kind'] | 'SAVED' | 'REVIEWED';
   outcome?: string;
   intent?: string;

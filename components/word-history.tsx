@@ -27,7 +27,7 @@ export function WordHistory({entry = '', language, revision = false}: {entry?: s
     gcTime: 0,
   });
   if (!firebaseUser) return null;
-  const sources = {READER: t('Reader'), DISCOVER: t('Discover'), COLLECTION: t('Collection'), REVIEW: t('Review')};
+  const sources = {ALMO: 'Almo', READER: t('Reader'), DISCOVER: t('Discover'), COLLECTION: t('Collection'), REVIEW: t('Review')};
   function label(row: WordEvent) {
     switch (row.kind) {
       case 'DISPLAYED': return t('Shown on screen');
