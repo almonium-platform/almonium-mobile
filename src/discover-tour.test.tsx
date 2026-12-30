@@ -28,7 +28,13 @@ vi.mock('react-native', () => ({
   Text: 'Text', TextInput: 'TextInput', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView',
   Keyboard: { dismiss: () => {} }, Platform: { get OS() { return 'ios'; } },
 }));
-vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null } }));
+const storage = vi.hoisted(() => new Map<string, string>());
+const removeItem = vi.hoisted(() => vi.fn(async (key: string) => { storage.delete(key); }));
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: {
+  getItem: async (key: string) => storage.get(key) ?? null,
+  setItem: async (key: string, value: string) => { storage.set(key, value); },
+  removeItem,
+} }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 const audio = vi.hoisted(() => ({ create: vi.fn(), speak: vi.fn(), stop: vi.fn(async () => {}) }));
 vi.mock('expo-audio', () => ({ createAudioPlayer: audio.create, setAudioModeAsync: async () => {} }));
@@ -39,7 +45,7 @@ vi.mock('@/components/google-translate-credit', () => ({ GoogleTranslateCredit: 
 vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/entry-draft', () => ({ EntryDraft: () => null }));
 vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
-vi.mock('@/components/ui', () => ({ Button: 'Button' }));
+vi.mock('@/components/ui', () => ({ Button: 'Button', SectionLabel: 'Text' }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
 vi.mock('@/src/auth-context', () => ({
   useAuth: () => ({ profile: { premium: route.premium, uiPreferences: {learning: {senseLead: route.lead}},
@@ -69,7 +75,7 @@ vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
       {index: 1, headword: 'down', definition: 'towards a lower place'},
     ]});
     if (context) expect(context).toBe(route.text);
-    else expect([word, language]).toEqual([route.text, route.language]);
+    else expect([word, language]).toEqual([route.text || (route.response as {entry: string}).entry, route.language]);
     return parseDiscoverLookup(route.response);
   },
   bookExamples: async (entry: string, language: string) => {
@@ -124,28 +130,46 @@ async function renderSheet(response: {entry: string; language: string; senses: u
   }
 }
 
-it('shows recent lookups only while the search field is focused with nonblank text', async () => {
+it('restores recent lookups before typing, reopens a word and clears the list across visits', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  storage.clear();
   Object.assign(route, {text: 'book', language: 'EN', response: {entry: 'book', language: 'EN', senses: []}});
   const client = new QueryClient();
   let screen!: ReactTestRenderer;
-  try {
+  async function visit(text: string, language = 'EN') {
+    await act(async () => screen?.unmount());
+    client.clear();
+    Object.assign(route, {text, language});
     await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
-    const field = () => screen.root.find(node => !!node.props.onSubmitEditing);
-    const history = 'Looked up earlier';
+  }
+  const press = (label: string) => act(async () => {
+    screen.root.find(node => !!node.props.onPress && visible(node) === label).props.onPress();
+  });
+  const history = 'Looked up earlier';
+  try {
+    await visit('book');
     expect(visible(screen.root)).not.toContain(history);
-    await act(async () => field().props.onFocus());
-    await act(async () => screen.root.findByProps({accessibilityLabel: 'Clear lookup'}).props.onPress());
+    await visit('', 'FR');
     expect(visible(screen.root)).not.toContain(history);
-    await act(async () => field().props.onChangeText('   '));
-    expect(visible(screen.root)).not.toContain(history);
-    await act(async () => field().props.onChangeText('bo'));
+    await visit('');
     expect(visible(screen.root)).toContain(history);
-    await act(async () => field().props.onBlur());
+    await press('book');
+    expect(screen.root.find(node => !!node.props.onSubmitEditing).props.value).toBe('book');
+    expect(visible(screen.root)).not.toContain(history);
+    await act(async () => screen.root.findByProps({accessibilityLabel: 'Clear lookup'}).props.onPress());
+    expect(visible(screen.root)).toContain(history);
+    removeItem.mockRejectedValueOnce(new Error('Storage unavailable'));
+    await press('Clear history');
+    expect(visible(screen.root)).toContain(history);
+    expect(route.notices.pop()).toMatchObject({tone: 'error'});
+    await press('Clear history');
+    expect(visible(screen.root)).not.toContain(history);
+    await visit('');
     expect(visible(screen.root)).not.toContain(history);
   } finally {
-    await act(async () => screen.unmount());
+    await act(async () => screen?.unmount());
     client.clear();
+    storage.clear();
   }
 });
 

@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PronunciationButton, accentName } from '@/components/pronunciation-button';
+import { useRecentLookups } from '@/src/use-recent-lookups';
 import { useOnline } from '@/src/use-online';
 import { usePronunciation } from '@/src/use-pronunciation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -143,7 +144,6 @@ export default function LookupScreen() {
   const [language, setLanguage] = useState(activeLanguages[0] ?? 'EN');
   const [affix, setAffix] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [passage, setPassage] = useState('');
   const [expandedPassage, setExpandedPassage] = useState('');
   const [showTranslations, setShowTranslations] = useState(false);
@@ -179,7 +179,8 @@ export default function LookupScreen() {
     return () => cancelAnimationFrame(frame);
   }, [lookup, focusedGroup]);
   const [startingSense, setStartingSense] = useState(0);
-  const [history, setHistory] = useState<string[]>([]);
+  const history = useRecentLookups(firebaseUser?.uid, language);
+  const showNotice = useNotice();
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const handledSharedText = useRef('');
   // Since when the sheet has been waiting for an entry that is being written, how long it pauses before it asks
@@ -228,9 +229,7 @@ export default function LookupScreen() {
       setStartingSense(group !== null
         ? Math.max(0, result.senses.findIndex(sense => sense.lexeme === group))
         : initialSenseIndex(result, variables.sourceContext, variables.senseId, variables.resolved));
-      if (result.language === language) {
-        setHistory((current) => [result.entry, ...current.filter((item) => item !== result.entry)].slice(0, 6));
-      }
+      if (result.language === language && !variables.refresh) history.remember(result.entry);
     },
   });
 
@@ -427,8 +426,6 @@ export default function LookupScreen() {
         <View style={styles.searchField}>
           <TextInput
             value={search}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
             onChangeText={value => { routeVersion.current++; setSearch(value); }}
             onSubmitEditing={submit}
             placeholder={t('A word or a sentence in {language}', { language: languageName(language) })}
@@ -450,12 +447,18 @@ export default function LookupScreen() {
             <Ionicons name="arrow-forward" size={20} color={search.trim() ? colors.onPrimary : colors.metadata} />
           </Pressable>
         </View>
-        {searchFocused && !!search.trim() && history.length > 0 && (
+        {!search.trim() && history.entries.length > 0 && (
           <View style={styles.history}>
-            <Text style={styles.eyebrow}>{t('Looked up earlier')}</Text>
+            <View style={styles.historyHeader}>
+              <SectionLabel>{t('Looked up earlier')}</SectionLabel>
+              <Pressable accessibilityRole="button" style={styles.clearHistory}
+                onPress={() => history.clear(() => showNotice({title: t('Something went wrong. Try again.'), tone: 'error'}))}>
+                <Text style={styles.clearHistoryText}>{t('Clear history')}</Text>
+              </Pressable>
+            </View>
             <View style={styles.historyChips}>
-              {history.map((item) => (
-                <Pressable key={item} onPress={() => { Keyboard.dismiss(); openWord(item); }} style={styles.historyChip}>
+              {history.entries.map((item) => (
+                <Pressable key={item} accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openWord(item); }} style={styles.historyChip}>
                   <Text style={styles.historyText}>{item}</Text>
                 </Pressable>
               ))}
@@ -1379,8 +1382,11 @@ const useStyles = createThemedStyles((colors) => ({
   moreFromBooksText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
   saveError: { color: colors.danger, fontSize: 12, textAlign: 'center' },
   provider: { color: colors.metadata, fontSize: 11, textAlign: 'center' },
-  history: { gap: 9, marginTop: 3 },
+  history: { gap: 4 },
+  historyHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' },
+  clearHistory: { minHeight: 44, justifyContent: 'center' },
+  clearHistoryText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },
   historyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  historyChip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 19, backgroundColor: colors.surface },
+  historyChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.surface },
   historyText: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14.5 },
 }));
