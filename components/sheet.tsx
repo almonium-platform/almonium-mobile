@@ -1,12 +1,15 @@
-import { type PropsWithChildren, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type PropsWithChildren, type RefObject, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { createThemedStyles, shadows, useTheme } from '@/src/theme';
 
 const openDuration = 260;
-const closeDuration = 210;
+const closeDuration = 280;
 
 /**
  * Pull down the handle, tap the scrim or use the system back gesture to dismiss the sheet. The slide is one of the things reduce motion stops.
@@ -38,9 +41,11 @@ export function Sheet({
   const window = useWindowDimensions();
   // Mounted covers the whole visit, including the drop back out after `visible` turns false.
   const [mounted, setMounted] = useState(visible);
-  // The sheet travels exactly its own height, so it clears the screen whatever it is holding.
-  const [height, setHeight] = useState(0);
-  const progress = useRef(new Animated.Value(0)).current;
+  const height = useSharedValue(window.height);
+  // Zero is open. One puts the entire sheet below the bottom edge.
+  const closed = useSharedValue(1);
+  const start = useSharedValue(0);
+  const dismissing = useSharedValue(false);
 
   useEffect(() => {
     if (visible) setMounted(true);
@@ -48,83 +53,112 @@ export function Sheet({
 
   useEffect(() => {
     if (!mounted) return;
-    const animation = Animated.timing(progress, {
-      toValue: visible ? 1 : 0,
+    dismissing.value = !visible;
+    closed.value = withTiming(visible ? 0 : 1, {
       duration: reduceMotion ? 120 : visible ? openDuration : closeDuration,
-      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
-      useNativeDriver: true,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.inOut(Easing.cubic),
+    }, finished => {
+      if (finished && !visible) scheduleOnRN(setMounted, false);
     });
-    animation.start(({ finished }) => {
-      if (finished && !visible) setMounted(false);
-    });
-    return () => animation.stop();
-  }, [mounted, progress, reduceMotion, visible]);
+    return () => cancelAnimation(closed);
+  }, [closed, dismissing, mounted, reduceMotion, visible]);
 
-  // Only the handle owns the drag. A long entry keeps its own scroll gestures.
-  const drag = useMemo(() => {
-    function restore() {
-      if (reduceMotion) return;
-      Animated.timing(progress, {
-        toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true,
-      }).start();
-    }
-
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderMove: (_, { dy }) => {
-        if (!reduceMotion) progress.setValue(1 - Math.min(1, Math.max(0, dy) / (height || window.height)));
-      },
-      onPanResponderRelease: (_, { dy, vy }) => {
-        if (dy >= Math.min(96, (height || window.height) / 4) || (dy > 12 && vy > 0.7)) onClose();
-        else restore();
-      },
-      onPanResponderTerminate: restore,
-    });
-  }, [height, onClose, progress, reduceMotion, window.height]);
-
-  function measure(event: LayoutChangeEvent) {
-    const next = event.nativeEvent.layout.height;
-    setHeight((current) => (Math.abs(current - next) < 1 ? current : next));
+  // Parents often clear the selected word in onClose. Keep its full layout until it is offscreen.
+  function finishDismissal() {
+    setMounted(false);
+    onClose();
   }
 
-  const travel = progress.interpolate({
-    inputRange: [0, 1],
-    // Until the first layout, the whole window is the safe distance: the sheet is never parked
-    // on screen waiting to be measured.
-    outputRange: [height || window.height, 0],
-  });
+  function dismiss(velocity: number) {
+    'worklet';
+    if (dismissing.value) return;
+    dismissing.value = true;
+    const distance = Math.max(1, (1 - closed.value) * height.value);
+    // Start the curve at the finger's release speed and ease out over the remaining distance.
+    const speed = Math.max(0, velocity);
+    const duration = Math.max(110, Math.min(closeDuration, 1500 * distance / Math.max(1, speed)));
+    const tangent = Math.min(1, 0.3 * speed * duration / (1000 * distance));
+    closed.value = withTiming(1, {
+      duration: reduceMotion ? 120 : duration,
+      easing: Easing.bezier(0.3, tangent, 0.55, 1),
+    }, finished => {
+      if (finished) scheduleOnRN(finishDismissal);
+    });
+  }
+
+  const close = () => scheduleOnUI(dismiss, 0);
+
+  // The gesture and the animation share one position on the UI thread. The contents scroll independently.
+  const drag = Gesture.Pan()
+    .activeOffsetY([-3, 3])
+    .onStart(() => {
+      if (dismissing.value) return;
+      cancelAnimation(closed);
+      start.value = closed.value * height.value;
+    })
+    .onUpdate(event => {
+      if (dismissing.value || reduceMotion) return;
+      closed.value = Math.max(0, Math.min(1, (start.value + event.translationY) / height.value));
+    })
+    .onEnd((event, success) => {
+      if (dismissing.value) return;
+      const distance = reduceMotion ? event.translationY : closed.value * height.value;
+      const flick = event.translationY > 12 && event.velocityY > 800;
+      if (success && (flick || (distance >= height.value / 3 && event.velocityY > -400))) {
+        dismiss(event.velocityY);
+      } else {
+        closed.value = withSpring(0, {
+          velocity: success ? event.velocityY / height.value : 0,
+          stiffness: 340, damping: 34, mass: 1, overshootClamping: true,
+        });
+      }
+    });
+
+  function measure(event: LayoutChangeEvent) {
+    height.value = Math.max(1, event.nativeEvent.layout.height);
+  }
+
+  const scrim = useAnimatedStyle(() => ({ opacity: 1 - closed.value }));
+  const travel = useAnimatedStyle(() => reduceMotion
+    ? { opacity: 1 - closed.value }
+    : { transform: [{ translateY: closed.value * height.value }] });
 
   return (
-    <Modal transparent animationType="none" visible={mounted} onRequestClose={onClose}>
-      <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[styles.scrim, { opacity: progress }]}>
-        <Pressable accessibilityLabel={t('Close')} style={StyleSheet.absoluteFill} onPress={onClose} />
-      </Animated.View>
-      <Animated.View
-        onLayout={measure}
-        pointerEvents={visible ? 'auto' : 'none'}
-        style={[
-          styles.sheetMotion,
-          { maxHeight },
-          reduceMotion ? { opacity: progress } : { transform: [{ translateY: travel }] },
-        ]}>
-        <SafeAreaView edges={['bottom']} style={styles.sheet}>
-          <View testID="sheet-handle" style={styles.handle} {...drag.panHandlers}>
-            <View style={styles.grabber} />
-          </View>
-          {scroll ? (
-            <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={[styles.content, contentStyle]}>{children}</View>
-          )}
-        </SafeAreaView>
-      </Animated.View>
+    <Modal transparent animationType="none" visible={mounted} onRequestClose={close}>
+      <GestureHandlerRootView style={styles.root}>
+        <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[styles.scrim, scrim]}>
+          <Pressable accessibilityLabel={t('Close')} style={StyleSheet.absoluteFill} onPress={close} />
+        </Animated.View>
+        <Animated.View
+          onLayout={measure}
+          pointerEvents={visible ? 'auto' : 'none'}
+          style={[
+            styles.sheetMotion,
+            { maxHeight },
+            travel,
+          ]}>
+          <SafeAreaView edges={['bottom']} style={styles.sheet}>
+            <GestureDetector gesture={drag}>
+              <View testID="sheet-handle" style={styles.handle}>
+                <View style={styles.grabber} />
+              </View>
+            </GestureDetector>
+            {scroll ? (
+              <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={[styles.content, contentStyle]}>{children}</View>
+            )}
+          </SafeAreaView>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const useStyles = createThemedStyles((colors, isDark) => ({
+  root: { flex: 1 },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   sheetMotion: { position: 'absolute', right: 0, bottom: 0, left: 0 },
   sheet: {

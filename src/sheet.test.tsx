@@ -2,38 +2,91 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 import { Sheet } from '@/components/sheet';
 
-const motion = vi.hoisted(() => ({set: vi.fn(), reduced: false}));
+const motion = vi.hoisted(() => ({
+  reduced: false,
+  timing: vi.fn((target: number, options: {duration: number}, finish: (done: boolean) => void) => target),
+  spring: vi.fn((target: number) => target),
+}));
 vi.mock('react-native', () => ({
   Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'Scroll', View: 'View', StyleSheet: {},
   useWindowDimensions: () => ({height: 800}),
-  PanResponder: {create: (panHandlers: object) => ({panHandlers})},
-  Animated: {
-    View: 'AnimatedView', Value: class { setValue = motion.set; interpolate() {} },
-    timing: () => ({start() {}, stop() {}}),
-  },
-  Easing: {out() {}, in() {}},
+}));
+vi.mock('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: 'Root', GestureDetector: 'Detector',
+  Gesture: {Pan: () => {
+    const callbacks: Record<string, unknown> = {};
+    const pan = {
+      activeOffsetY: () => pan,
+      onStart(fn: unknown) { callbacks.start = fn; return pan; },
+      onUpdate(fn: unknown) { callbacks.move = fn; return pan; },
+      onEnd(fn: unknown) { callbacks.end = fn; return callbacks; },
+    };
+    return pan;
+  }},
+}));
+vi.mock('react-native-reanimated', () => ({
+  default: {View: 'AnimatedView'}, Easing: {inOut: vi.fn(), out: vi.fn(), bezier: vi.fn()},
+  useSharedValue: (value: number) => ({value}), useAnimatedStyle: (style: unknown) => style,
+  cancelAnimation: vi.fn(), withTiming: motion.timing, withSpring: motion.spring,
+}));
+vi.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: () => void) => fn(),
+  scheduleOnUI: (fn: (speed: number) => void, speed: number) => fn(speed),
 }));
 vi.mock('react-native-safe-area-context', () => ({SafeAreaView: 'SafeArea'}));
 vi.mock('react-i18next', () => ({useTranslation: () => ({t: String})}));
 vi.mock('@/src/theme', () => ({createThemedStyles: () => () => ({}), useTheme: () => ({reduceMotion: motion.reduced})}));
 
-it.each([false, true])('dismisses only from the handle on a long pull or quick flick (reduce motion %s)', async reduced => {
+async function openSheet(reduced = false) {
   motion.reduced = reduced;
-  motion.set.mockClear();
   const close = vi.fn();
   let screen!: ReactTestRenderer;
   await act(async () => { screen = create(<Sheet visible onClose={close} />); });
-  const handle = screen.root.findByProps({testID: 'sheet-handle'}).props;
-  expect(handle.onStartShouldSetPanResponder()).toBe(true);
-  expect(screen.root.find(node => String(node.type) === 'Scroll').props.onPanResponderMove).toBeUndefined();
-  handle.onPanResponderMove(null, {dy: 200});
-  if (reduced) expect(motion.set).not.toHaveBeenCalled();
-  else expect(motion.set).toHaveBeenCalledWith(0.75);
-  for (const dy of [-100, 0, 20]) handle.onPanResponderRelease(null, {dy, vy: 0});
-  handle.onPanResponderTerminate();
+  motion.timing.mockClear();
+  motion.spring.mockClear();
+  const handle = screen.root.findByProps({testID: 'sheet-handle'});
+  const gesture = handle.parent!.props.gesture;
+  const frame = screen.root.find(node => !!node.props.onLayout);
+  frame.props.onLayout({nativeEvent: {layout: {height: 600}}});
+  const position = () => frame.props.style.at(-1)();
+  const pull = (translationY: number, velocityY: number, success = true) => {
+    gesture.start();
+    gesture.move({translationY});
+    const dragged = position();
+    gesture.end({translationY, velocityY}, success);
+    return dragged;
+  };
+  return {close, pull, position, unmount: () => act(async () => screen.unmount())};
+}
+
+it('tracks the finger and restores short, reversed and interrupted pulls on the measured sheet', async () => {
+  const {close, pull, position, unmount} = await openSheet();
+  expect(pull(150, 0).transform).toEqual([{translateY: 150}]);
+  expect(position().transform).toEqual([{translateY: 0}]);
+  pull(250, -700);
+  pull(330, 900, false);
+  expect(motion.spring).toHaveBeenCalledTimes(3);
   expect(close).not.toHaveBeenCalled();
-  handle.onPanResponderRelease(null, {dy: 110, vy: 0});
-  handle.onPanResponderRelease(null, {dy: 30, vy: 1});
-  expect(close).toHaveBeenCalledTimes(2);
-  await act(async () => screen.unmount());
+  await unmount();
+});
+
+it.each([[240, 80], [70, 1200]])('keeps content until dismissal finishes after a %i point pull at %i points/s', async (distance, speed) => {
+  const {close, pull, unmount} = await openSheet();
+  pull(distance, speed);
+  expect(close).not.toHaveBeenCalled();
+  const [target, , finish] = motion.timing.mock.calls[0];
+  expect(target).toBe(1);
+  await act(async () => finish(true));
+  expect(close).toHaveBeenCalledOnce();
+  await unmount();
+});
+
+it('uses a fade for reduced motion and ignores cancelled dismissals', async () => {
+  const {close, pull, unmount} = await openSheet(true);
+  expect(pull(300, 0)).toEqual({opacity: 1});
+  const [, options, finish] = motion.timing.mock.calls[0];
+  expect(options.duration).toBe(120);
+  finish(false);
+  expect(close).not.toHaveBeenCalled();
+  await unmount();
 });
