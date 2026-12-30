@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Button } from '@/components/ui';
 import { crestRamp } from '@/src/crest';
 import { languageName } from '@/src/languages';
@@ -87,12 +88,12 @@ export function Harness({
           <Text style={styles.eyebrow}>{t('The record')}</Text>
           <Text style={styles.languageLabel}>{name}</Text>
         </View>
-        <WeekBand weeks={[]} crest={crest} />
-        <Text style={styles.summary}>
-          {loading
-            ? t('Reading your weeks…')
-            : t('Twelve weeks, filling in as you learn. You can set a target once there is something to measure.')}
-        </Text>
+        {loading ? <LoadingMark accessibilityLabel={t('Reading your weeks…')} /> : <>
+          <WeekBand weeks={[]} crest={crest} />
+          <Text style={styles.summary}>
+            {t('Twelve weeks, filling in as you learn. You can set a target once there is something to measure.')}
+          </Text>
+        </>}
       </View>
     );
   }

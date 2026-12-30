@@ -1,3 +1,4 @@
+import { LoadingMark, LoadingScreen } from '@/components/loading-mark';
 import { Collections, useCollections } from '@/components/book-discovery';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { getLocales } from 'expo-localization';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
@@ -17,9 +18,10 @@ import { allEditions, filterLibrary, libraryEntries, pagesOf, presentLevels } fr
 import { GuestHeader } from '@/components/guest-header';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
+import { useAuth } from '@/src/auth-context';
 import { defaultGuestLanguage, readGuestLastRead, type GuestLastRead } from '@/src/guest';
 import { languageName } from '@/src/languages';
-import { createThemedStyles, darkColors, fonts, titleLineHeight, useTheme } from '@/src/theme';
+import { createThemedStyles, darkColors, fonts, titleLineHeight } from '@/src/theme';
 import type { BookSummary } from '@/src/types';
 
 /**
@@ -27,8 +29,13 @@ import type { BookSummary } from '@/src/types';
  * the one book this phone was reading on top. No tab bar; the app is a stack from here.
  */
 export default function GuestLibraryScreen() {
+  // A direct link can arrive before the initial session check clears the query cache.
+  const { loading } = useAuth();
+  return loading ? <LoadingScreen /> : <GuestLibrary />;
+}
+
+function GuestLibrary() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const styles = useStyles();
   const books = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
   const { data: directory } = useDirectory();
@@ -120,7 +127,7 @@ export default function GuestLibraryScreen() {
         )}
         ListEmptyComponent={
           books.isLoading ? (
-            <ActivityIndicator color={colors.primary} style={styles.loading} />
+            <LoadingMark size={44} style={styles.loading} />
           ) : books.isPaused && !books.data ? (
             <Text style={styles.status}>{t('You’re offline.')}</Text>
           ) : books.isError ? (

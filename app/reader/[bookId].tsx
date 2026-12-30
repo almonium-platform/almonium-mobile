@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { WordHistory } from '@/components/word-history';
 import { randomUUID } from 'expo-crypto';
@@ -11,7 +12,6 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Animated,
   AppState,
   Linking,
@@ -1161,7 +1161,7 @@ export default function ReaderScreen() {
   const wordCard = (
     <>
       {selectionQuery.isPaused ? <Text style={styles.status}>{t('Word lookup is unavailable offline. You can return to the book and keep reading.')}</Text> : selectionQuery.isLoading ? (
-          <View style={styles.sheetLoading}><ActivityIndicator color={colors.primary} /><Text style={styles.status}>{t('Opening the entry…')}</Text></View>
+          <View style={styles.sheetLoading}><LoadingMark /><Text style={styles.status}>{t('Opening the entry…')}</Text></View>
         ) : selectionQuery.isError ? (
           <View style={styles.sheetLoading}>
             <Text style={styles.errorTitle}>{t('This word sheet would not open.')}</Text>
@@ -1245,7 +1245,7 @@ export default function ReaderScreen() {
               </>
             ) : (
             <>
-            <Button disabled={savingWord || wordSaved || !senseMeanings(selectedSense).length} onPress={() => void keepSelectedWord()}>
+            <Button loading={savingWord} disabled={wordSaved || !senseMeanings(selectedSense).length} onPress={() => void keepSelectedWord()}>
               {wordSaved ? t('Kept') : savingWord ? t('Keeping…') : t('Keep this word')}
             </Button>
             {!!wordSaveError && <Text style={styles.sheetError}>{wordSaveError}</Text>}
@@ -1269,7 +1269,7 @@ export default function ReaderScreen() {
       {unavailable && <UnavailableInCountry guest={guest} />}
       {loading && !unavailable && (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <LoadingMark size={48} color={night ? darkColors.primary : undefined} />
           <Text style={styles.status}>{t('Opening at your last page…')}</Text>
         </View>
       )}
@@ -1470,7 +1470,7 @@ export default function ReaderScreen() {
             </View>
           ) : (
             <>
-              {!chaptersReady && <Text style={styles.status}>{t('Loading chapter navigation…')}</Text>}
+              {!chaptersReady && <LoadingMark accessibilityLabel={t('Loading chapter navigation…')} />}
               {chaptersReady && chapters.length === 0 && <Text style={styles.status}>{t('This edition has no chapter headings. You can keep reading normally.')}</Text>}
               {chaptersQuery.isError && <Text style={styles.optionNote}>{t('Chapter estimates are unavailable. Navigation still works.')}</Text>}
               <View style={styles.contentsList} onLayout={event => { contentsListTop.current = event.nativeEvent.layout.y; }}>
@@ -1544,7 +1544,7 @@ export default function ReaderScreen() {
             ) : (
               <Text style={styles.status}>{t('This edition has no chapter word lists yet.')}</Text>
             )}
-            {wordListState === 'loading' && <ActivityIndicator accessibilityLabel={t('Loading vocabulary')} color={colors.primary} />}
+            {wordListState === 'loading' && <LoadingMark accessibilityLabel={t('Loading vocabulary')} />}
             {wordListState === 'offline' && <Text style={styles.status}>{t('Words are unavailable offline. You can keep reading and try again when connected.')}</Text>}
             {wordListState === 'error' && <>
               <Text style={styles.status}>{t('Words could not be loaded. Reading still works.')}</Text>
@@ -1589,7 +1589,7 @@ export default function ReaderScreen() {
             <Text selectable style={styles.sheetTitle}>{translation.data[0]}</Text>
             <GoogleTranslateCredit />
           </> : !online ? <Text style={styles.status}>{t('You’re offline.')}</Text>
-            : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
+            : translation.isPending ? <LoadingMark accessibilityLabel={t('Translating…')} /> : <>
               {translation.isError && <Text style={styles.status}>{translation.error instanceof ApiError && translation.error.status === 429
                 ? t('Translation limit reached. Try again later.') : t('Translation unavailable. Try again.')}</Text>}
               <Button onPress={() => guest ? askAccount({kind: 'signin'}) : translation.mutate(passage)}>

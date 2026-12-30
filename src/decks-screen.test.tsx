@@ -11,8 +11,9 @@ vi.mock('@/src/api', () => ({ api }));
 vi.mock('@/src/auth-context', () => ({ useAuth: () => ({
   firebaseUser: {uid: 'learner'}, profile: {learners: [{language: 'ES', active: true}], fluentLangs: ['EN']},
 }) }));
+vi.mock('@/components/loading-mark', () => ({ LoadingMark: 'Spinner' }));
 vi.mock('react-native', () => ({
-  Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View', ActivityIndicator: 'Spinner',
+  Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View',
 }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));

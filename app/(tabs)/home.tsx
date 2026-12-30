@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Almo } from '@/components/almo';
 import { AppHeader } from '@/components/app-header';
 import { BookCover } from '@/components/book-cover';
@@ -103,7 +104,7 @@ export default function HomeScreen() {
         </Pressable>
         {(shelf.isPaused || cards.isPaused || review.isPaused) && <Text style={styles.copy}>{t('You’re offline.')}</Text>}
         {loading ? (
-          <View style={styles.loadingCard}><ActivityIndicator size="large" color={colors.primary} /></View>
+          <View style={styles.loading}><LoadingMark size={48} /></View>
         ) : !hasActivity && ((shelf.isPaused && !shelf.data) || (cards.isPaused && !cards.data)) ? (
           <Button onPress={() => router.push('/(tabs)/books')}>{t('Open the library')}</Button>
         ) : !hasActivity ? (
@@ -226,7 +227,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 16, paddingBottom: 36, gap: 20 },
   center: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.canvas },
-  loadingCard: { minHeight: 190, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, ...shadows.card },
+  loading: { minHeight: 190, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 14, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },
   almo: { alignSelf: 'center' },
   continueRow: { flexDirection: 'row', gap: 16 },

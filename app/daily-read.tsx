@@ -5,6 +5,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {AppState, Pressable, ScrollView, Text, View} from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import {PaywallModal} from '@/components/paywall-modal';
 import {Sheet} from '@/components/sheet';
 import {Body, Button, Card, SectionLabel, Title, Toggle} from '@/components/ui';
@@ -81,7 +82,7 @@ function Daily({uid, language}: {uid: string; language: string}) {
       <ScrollView key={tab} contentContainerStyle={styles.content}>
         {query.isPaused && !query.data ? <Body>{t('You’re offline.')}</Body>
           : query.isError ? <Button variant="text" onPress={() => void query.refetch()}>{t('Couldn’t load your reads. Try again')}</Button>
-          : query.isPending ? <Body>{t('Opening story…')}</Body>
+          : query.isPending ? <LoadingMark size={48} accessibilityLabel={t('Opening story…')} />
           : tab === 'today' && data ? <>
             <Title>{t('A story for {day}', {day: date(data.day)})}</Title>
             <Body>{t('Read a short story in {language} at {level}. Tap any word to explore its meaning.', {language: languageName(language), level: data.level})}</Body>
@@ -102,7 +103,7 @@ function Daily({uid, language}: {uid: string; language: string}) {
               ? t('Daily Read is temporarily unavailable. This didn’t use an attempt. Please try again later.') : create.error instanceof ApiError && create.error.status === 429
               ? t('Couldn’t finish today’s story. Come back tomorrow.') : create.error instanceof ApiError && create.error.status === 409
                 ? t('Your story is still being written. Try again in a moment.') : t('Couldn’t write your story. Please try again.')}</Body>}
-            {create.isPending ? <Body>{t('Writing your story…')}</Body>
+            {create.isPending ? <><LoadingMark size={40} /><Body>{t('Writing your story…')}</Body></>
               : <Button onPress={() => create.mutate(queue && !!data.candidates)}>{t('Create today’s read')}</Button>}
             <Body muted>{t('One AI story a day. Find it again in History.')}</Body>
           </> : <>
@@ -242,7 +243,7 @@ function DailyWord({selection, language, title, open, close}: {
         <Button variant="text" onPress={close}>{t('Back to the story')}</Button>
       </WordSheet> : lookup.isPaused ? <Body>{t('You’re offline.')}</Body> : lookup.isError ?
         <Button variant="text" onPress={() => void lookup.refetch()}>{t('Couldn’t open this word. Try again')}</Button>
-        : <Body>{t('Opening the entry…')}</Body>}
+        : <LoadingMark accessibilityLabel={t('Opening the entry…')} />}
     </Sheet>
     <PaywallModal visible={limit} context="item-cap" onClose={() => setLimit(false)} />
   </>;

@@ -8,10 +8,11 @@ import LibraryScreen from '../app/library';
 const env = vi.hoisted(() => ({
   api: { coverArt: async () => [], publicBooks: vi.fn(), bookshelf: vi.fn() }, open: vi.fn(), replace: vi.fn(),
 }));
+vi.mock('@/components/loading-mark', () => ({ LoadingMark: 'Spinner' }));
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
   useWindowDimensions: () => ({ width: 320, fontScale: 1.4 }),
-  ActivityIndicator: 'Spinner', Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'Input', Text: 'Text', View: 'View',
+  Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'Input', Text: 'Text', View: 'View',
   FlatList: ({ ListHeaderComponent, ListEmptyComponent, data, renderItem }: { ListHeaderComponent: ReactNode; ListEmptyComponent: ReactNode; data: {workSlug: string}[]; renderItem(args: {item: unknown}): ReactNode }) => <>
     {ListHeaderComponent}{data.length ? data.map((item) => <Fragment key={item.workSlug}>{renderItem({ item })}</Fragment>) : ListEmptyComponent}
   </>,

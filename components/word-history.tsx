@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useState} from 'react';
@@ -64,7 +65,7 @@ export function WordHistory({entry = '', language, revision = false}: {entry?: s
       {history.isPaused ? <Text style={styles.detail}>{t('You’re offline.')}</Text> : history.isError ? <Pressable accessibilityRole="button" style={styles.button}
         onPress={() => history.isFetchNextPageError ? history.fetchNextPage() : history.refetch()}>
         <Text style={styles.action}>{t('History unavailable. Try again')}</Text>
-      </Pressable> : history.isFetching ? <Text style={styles.detail}>{t('Loading history…')}</Text>
+      </Pressable> : history.isFetching ? <LoadingMark accessibilityLabel={t('Loading history…')} />
         : !rows.length ? <Text style={styles.detail}>{t('No encounters yet.')}</Text>
           : history.hasNextPage && <Pressable accessibilityRole="button" style={styles.button} onPress={() => history.fetchNextPage()}>
             <Text style={styles.action}>{t('Show earlier encounters')}</Text>

@@ -1,9 +1,10 @@
 import MaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { createThemedStyles, fonts, gradients, radii, shadows, titleLineHeight, useTheme } from '@/src/theme';
 
 export function Title({ children }: PropsWithChildren) {
@@ -86,19 +87,7 @@ export function Button({
   const styles = useStyles();
   const disabled = Boolean(props.disabled || loading);
   const content = loading ? (
-    <ActivityIndicator
-      color={
-        disabled
-          ? colors.disabledText
-          : variant === 'primary'
-          ? colors.onPrimary
-          : variant === 'premium' || variant === 'destructive'
-          ? colors.white
-          : variant === 'danger'
-            ? colors.danger
-            : colors.ink
-      }
-    />
+    <LoadingMark color={colors.primary} />
   ) : (
     <Text
       style={[
@@ -116,6 +105,8 @@ export function Button({
     <Pressable
       {...props}
       disabled={disabled}
+      accessibilityLabel={props.accessibilityLabel ?? (loading && typeof children === 'string' ? children : undefined)}
+      accessibilityState={{ ...props.accessibilityState, busy: loading || props.accessibilityState?.busy, disabled }}
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && styles.buttonPrimary,

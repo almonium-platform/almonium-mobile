@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Button } from '@/components/ui';
 import { api, ApiError } from '@/src/api';
 import type { DiscoverLookup } from '@/src/discover';
@@ -64,7 +65,7 @@ export function WordContextAction({ target, lookup, senseId, resolved, premium, 
       <View style={styles.row}>
         <View style={styles.content}>
           {completed ? <Text style={styles.line}>{result}</Text> :
-            pending ? <ActivityIndicator color={colors.primary} /> :
+            pending ? <LoadingMark /> :
             exhausted ? (
               <Text style={styles.line}>
                 {t('You’ve used your free attempts.')}{' '}

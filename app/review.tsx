@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { WordHistory } from '@/components/word-history';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -5,7 +6,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -160,7 +160,7 @@ export default function ReviewScreen() {
   }
 
   if (summary.isLoading && !session) {
-    return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
+    return <View style={styles.center}><LoadingMark size={48} /></View>;
   }
 
   if (summary.isPaused && !session && !result) {

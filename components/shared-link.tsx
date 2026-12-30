@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { AvatarMark } from '@/components/avatar-mark';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
@@ -76,7 +77,7 @@ export function SharedLinkScreen({ kind, id }: { kind: 'card' | 'deck'; id: stri
   useEffect(() => setPicked(new Set(fresh.map((word) => word.id))), [viewer.data?.heldWordIds, words.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (view.isLoading) {
-    return <View style={styles.center}><Text style={styles.copy}>{t('Opening the link…')}</Text></View>;
+    return <View style={styles.center}><LoadingMark size={48} accessibilityLabel={t('Opening the link…')} /></View>;
   }
   if (view.isPaused && !view.data) {
     return <SafeAreaView style={styles.center}>

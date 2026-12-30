@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { BookDiscovery } from '@/components/book-discovery';
 import { Byline, Connections } from '@/components/book-connections';
 import { Ionicons } from '@expo/vector-icons';
@@ -127,7 +128,7 @@ export default function BookDetailsScreen() {
   if (query.isLoading || authLoading) {
     return (
       <Screen contentStyle={styles.center}>
-        <Text style={styles.loading}>{t('Opening book details…')}</Text>
+        <LoadingMark size={48} accessibilityLabel={t('Opening book details…')} />
       </Screen>
     );
   }
@@ -488,7 +489,6 @@ function GuestParallelRow({ book, onOpenParallel, onRequest }: { book: BookDetai
 
 const useStyles = createThemedStyles((colors) => ({
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  loading: { color: colors.muted, fontSize: 16 },
   errorTitle: { color: colors.ink, fontSize: 21, fontWeight: '600', textAlign: 'center' },
   errorText: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   page: { padding: 16, gap: 24 },

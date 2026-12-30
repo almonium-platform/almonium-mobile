@@ -160,14 +160,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
   const [appearance, setAppearanceState] = useState<AppearancePreference>('system');
   const [motion, setMotionState] = useState<MotionPreference>('system');
-  const [systemReducesMotion, setSystemReducesMotion] = useState(false);
+  const [systemReducesMotion, setSystemReducesMotion] = useState(true);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
-    void AccessibilityInfo.isReduceMotionEnabled().then(setSystemReducesMotion).catch(() => undefined);
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystemReducesMotion);
-    return () => subscription.remove();
+    return () => subscription?.remove();
   }, []);
 
   useEffect(() => {
@@ -175,9 +173,11 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     void Promise.all([
       AsyncStorage.getItem(APPEARANCE_STORAGE_KEY),
       AsyncStorage.getItem(MOTION_STORAGE_KEY),
+      AccessibilityInfo.isReduceMotionEnabled().catch(() => true),
     ])
-      .then(([storedAppearance, storedMotion]) => {
+      .then(([storedAppearance, storedMotion, systemMotion]) => {
         if (!active) return;
+        setSystemReducesMotion(systemMotion);
         if (isAppearancePreference(storedAppearance)) setAppearanceState(storedAppearance);
         if (isMotionPreference(storedMotion)) setMotionState(storedMotion);
       })

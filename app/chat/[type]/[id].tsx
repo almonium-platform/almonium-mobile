@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { useOnline } from '@/src/use-online';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -5,7 +6,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   KeyboardAvoidingView,
@@ -349,7 +349,7 @@ export default function ChatRoomScreen() {
           }}
           ListFooterComponent={
             online && hasOlder && rows.length > 0 ? (
-              <ActivityIndicator style={styles.olderLoader} color={colors.metadata} />
+              <LoadingMark style={styles.olderLoader} color={colors.metadata} />
             ) : null
           }
           renderItem={({ item }) => (
@@ -362,7 +362,7 @@ export default function ChatRoomScreen() {
           )}
           ListEmptyComponent={
             !ready && !unavailable ? (
-              <ActivityIndicator style={styles.loader} color={colors.primary} />
+              <LoadingMark size={44} style={styles.loader} />
             ) : (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>{unavailable ? t('This chat is not available') : empty.title}</Text>

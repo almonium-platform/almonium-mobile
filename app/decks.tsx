@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Sheet } from '@/components/sheet';
 import { Body, Button, Field, Title } from '@/components/ui';
 import { api } from '@/src/api';
@@ -136,7 +137,7 @@ export default function DecksScreen() {
         : !data && library.isError ? <>
           <Body>{t('Couldn’t load your decks.')}</Body>
           <Button onPress={() => library.refetch()}>{t('Try again')}</Button>
-        </> : !data ? <ActivityIndicator color={colors.primary} />
+        </> : !data ? <LoadingMark size={44} />
         : !deck ? <>
           <Body muted>{t('Practise a few meanings now. Keep the ones you want to see again in Review.')}</Body>
           <Button onPress={() => setDraft({title: '', rules: {}})}>{t('Build a deck')}</Button>
@@ -162,7 +163,7 @@ export default function DecksScreen() {
           {!result && page.isPaused ? <Body>{t('You’re offline.')}</Body> : !result && page.isError ? <>
             <Body>{t('Couldn’t load these meanings.')}</Body>
             <Button onPress={() => page.refetch()}>{t('Try again')}</Button>
-          </> : !result ? <ActivityIndicator color={colors.primary} />
+          </> : !result ? <LoadingMark size={44} />
           : current ? <View style={styles.practice}>
             <Text style={styles.meta}>{offset + practice + 1} / {result.total} · {current.level} {current.pos}</Text>
             <Text style={styles.word}>{current.word}</Text>
@@ -275,13 +276,15 @@ function Builder({uid, language, initial, facets, close, preview}: {
     </ScrollView>
     {summary ? <>
       <View>
-        <Text accessibilityLiveRegion="polite" style={styles.link}>
+        {!count.data && !count.isPaused && !count.isError ? (
+          <LoadingMark size={20} accessibilityLabel={t('Counting…')} />
+        ) : <Text accessibilityLiveRegion="polite" style={styles.link}>
           {count.data
             ? t('{words, plural, one {# word} other {# words}} · {meanings, plural, one {# meaning} other {# meanings}}', {
                 words: count.data.words, meanings: count.data.meanings,
               })
-            : count.isPaused ? t('You’re offline.') : count.isError ? t('Count unavailable') : t('Counting…')}
-        </Text>
+            : count.isPaused ? t('You’re offline.') : t('Count unavailable')}
+        </Text>}
         <Text numberOfLines={2} style={styles.meta}>{summary}</Text>
       </View>
       <View style={styles.row}>

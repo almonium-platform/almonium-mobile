@@ -16,6 +16,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { LaunchTransition } from '@/components/launch-transition';
 import { analytics } from '@/src/analytics';
 import { AuthProvider } from '@/src/auth-context';
 import { ChatProvider } from '@/src/chat-client';
@@ -69,10 +70,6 @@ function ThemedRootLayout() {
     Literata_400Regular_Italic,
     Literata_600SemiBold,
   });
-
-  useEffect(() => {
-    if (ready && localeReady && (fontsLoaded || fontError)) void SplashScreen.hideAsync();
-  }, [fontError, fontsLoaded, localeReady, ready]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -138,6 +135,7 @@ function ThemedRootLayout() {
           </AuthProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>
+      <LaunchTransition />
     </GestureHandlerRootView>
   );
 }

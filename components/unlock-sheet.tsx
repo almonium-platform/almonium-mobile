@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Sheet } from '@/components/sheet';
 import { api } from '@/src/api';
 import { countryName, groupUnlocksByYear } from '@/src/catalog';
@@ -37,7 +38,7 @@ export function UnlockSheet({ catalogWorkId, title, visible, onClose }: {
         <Text accessibilityRole="header" style={styles.title}>{t('Where it’s free to read')}</Text>
       </View>
       {query.isPaused && !query.data && <Text style={styles.note}>{t('You’re offline.')}</Text>}
-      {query.isLoading && <ActivityIndicator style={styles.spinner} />}
+      {query.isLoading && <LoadingMark style={styles.spinner} />}
       {query.isError && <Text style={styles.note}>{t('The list didn’t load. Try again in a moment.')}</Text>}
       {groups.map((group) => (
         <View key={group.year ?? 'unknown'} style={styles.group}>

@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { affixIn, matchingGuides } from '@/src/affixes';
 import { api } from '@/src/api';
 import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, shadows } from '@/src/theme';
@@ -61,7 +62,7 @@ export function AffixGuide({ language, form, word, open }: Props) {
       <Pressable accessibilityRole="button" onPress={() => void catalogue.refetch()} style={styles.fold}>
         <Text style={styles.foldText}>{t('Could not load word parts. Try again.')}</Text>
       </Pressable>
-    ) : <ActivityIndicator />;
+    ) : <LoadingMark />;
   }
   if (!catalogue.data.length && !form) return null;
   const selected = matchingGuides(catalogue.data, form ?? null);

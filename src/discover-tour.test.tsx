@@ -23,9 +23,10 @@ vi.mock('expo-router', () => ({
   useFocusEffect: () => {}, useLocalSearchParams: () => route, router: { push: (to: unknown) => route.pushed.push(to) },
 }));
 vi.mock('@/src/notice-context', () => ({ useNotice: () => (notice: unknown) => route.notices.push(notice) }));
+vi.mock('@/components/loading-mark', () => ({ LoadingMark: 'Spinner' }));
 vi.mock('react-native', () => ({
   Text: 'Text', TextInput: 'TextInput', View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView',
-  ActivityIndicator: 'ActivityIndicator', Keyboard: { dismiss: () => {} }, Platform: { get OS() { return 'ios'; } },
+  Keyboard: { dismiss: () => {} }, Platform: { get OS() { return 'ios'; } },
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null } }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -254,7 +255,7 @@ it('translates for Free members only on tap and retries without analyzing senses
     expect(visible(screen.root)).toContain('Translation unavailable');
     await tap();
     expect(route.translate).toHaveBeenLastCalledWith('EN', 'UK', sentences, 'discover');
-    expect(visible(screen.root)).toContain('Translating…');
+    expect(screen.root.findByProps({ accessibilityLabel: 'Translating…' }).type).toBe('Spinner');
     expect(visible(screen.root)).not.toContain('Translate into');
     await act(async () => result.resolve(['Я сидів на березі.', 'Банк був зачинений.']));
     await settle();

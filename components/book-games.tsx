@@ -3,6 +3,7 @@ import { useReducer, useState } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { api } from '@/src/api';
 import { Button, Field } from '@/components/ui';
 import { classicGames, type Game, Round, sampleBook, type Story, storyGames } from '@/src/book-games';
@@ -132,7 +133,7 @@ function GuidePicker({ back, choose }: { back(): void; choose(story: Story): voi
       <Button variant="text" onPress={() => selection ? setSelection(undefined) : back()}>{t('Back')}</Button>
       <Text style={styles.heading}>{t('Choose a book · includes spoilers')}</Text>
       {request.isError ? <Button variant="secondary" onPress={() => request.refetch()}>{t('Try again')}</Button>
-        : request.isPending ? <Text style={styles.body}>{t('Loading…')}</Text>
+        : request.isPending ? <LoadingMark />
         : data ? <Button onPress={() => choose({
           title: data.book.title,
           total: data.chapters.length,

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Button } from '@/components/ui';
 import { AvatarMark } from '@/components/avatar-mark';
 import { ShareIcon } from '@/components/share-icon';
@@ -42,7 +43,7 @@ export default function UserProfileScreen() {
     relationship.mutate({ id: profile.data.relationshipId, action });
   }
 
-  if (profile.isLoading) return <SafeAreaView style={styles.center}><Text style={styles.meta}>{t('Loading reader…')}</Text></SafeAreaView>;
+  if (profile.isLoading) return <SafeAreaView style={styles.center}><LoadingMark size={48} accessibilityLabel={t('Loading reader…')} /></SafeAreaView>;
   if (profile.isPaused && !profile.data) return <SafeAreaView style={styles.center}><Text style={styles.meta}>{t('You’re offline.')}</Text></SafeAreaView>;
   if (profile.isError || !profile.data) return (
     <SafeAreaView style={styles.center}>

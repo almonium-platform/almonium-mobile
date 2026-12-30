@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { LoadingMark } from '@/components/loading-mark';
 import { useOnline } from '@/src/use-online';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Channel } from 'stream-chat';
 
@@ -155,7 +156,7 @@ export default function ChatListScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           online && loading ? (
-            <ActivityIndicator style={styles.loader} color={colors.primary} />
+            <LoadingMark size={44} style={styles.loader} />
           ) : (
             <View style={styles.empty}>
               <Ionicons

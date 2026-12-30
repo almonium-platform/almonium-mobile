@@ -1,7 +1,8 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
+import { LoadingMark } from '@/components/loading-mark';
+import { createThemedStyles, fonts, titleLineHeight, shadows } from '@/src/theme';
 
 /**
  * A section of the settings page: kicker, optional title, rows separated by hairlines. The
@@ -84,17 +85,17 @@ export function ActionPill({
   busy?: boolean;
   tone?: 'default' | 'danger';
 }) {
-  const { colors } = useTheme();
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
       style={({ pressed }) => [styles.pill, disabled && styles.pillDisabled, pressed && styles.pressed]}>
       {busy ? (
-        <ActivityIndicator size="small" color={colors.primary} />
+        <LoadingMark size={20} />
       ) : (
         <Text style={[styles.pillText, tone === 'danger' && styles.pillTextDanger, disabled && styles.pillTextDisabled]}>{label}</Text>
       )}

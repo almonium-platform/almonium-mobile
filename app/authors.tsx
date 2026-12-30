@@ -3,9 +3,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { useDirectory } from '@/components/book-connections';
 import { Chip } from '@/components/library-controls';
 import { LibraryLanguages } from '@/components/library-languages';
@@ -54,7 +55,7 @@ export default function AuthorsScreen() {
             <Text style={styles.note}>{t('You’re offline.')}</Text> : directory.isError || books.isError ? <>
             <Text accessibilityRole="alert" style={styles.note}>{t('We couldn’t load the authors.')}</Text>
             <Button onPress={() => { void directory.refetch(); void books.refetch(); }}>{t('Try again')}</Button>
-          </> : <ActivityIndicator accessibilityLabel={t('Loading…')} color={colors.primary} />}
+          </> : <LoadingMark size={44} />}
         </View>
       ) : <>
         <View style={styles.search}>

@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { BookCover } from '@/components/book-cover';
 import { LibraryTabs } from '@/components/library-tabs';
 import { Button } from '@/components/ui';
@@ -70,7 +71,7 @@ export default function WantedScreen() {
         </View>
 
         {query.isLoading && !data ? (
-          <ActivityIndicator color={colors.primary} style={styles.loading} />
+          <LoadingMark size={44} style={styles.loading} />
         ) : query.isPaused && !data ? (
           <Text style={styles.status}>{t('You’re offline.')}</Text>
         ) : query.isError && !data ? (
@@ -110,7 +111,7 @@ export default function WantedScreen() {
                         hitSlop={6}
                         onPress={() => void read(row)}
                         style={({ pressed }) => [styles.read, pressed && styles.pressed]}>
-                        {opening === row.editionSlug ? <ActivityIndicator size="small" color={colors.action} /> : <Text style={styles.readText}>{t('Read')}</Text>}
+                        {opening === row.editionSlug ? <LoadingMark size={20} color={colors.action} /> : <Text style={styles.readText}>{t('Read')}</Text>}
                       </Pressable>
                     </View>
                   ))}

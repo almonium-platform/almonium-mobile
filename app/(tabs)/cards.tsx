@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -16,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { Almo } from '@/components/almo';
 import { AppHeader } from '@/components/app-header';
 import { Button, SectionLabel } from '@/components/ui';
@@ -79,7 +79,7 @@ export default function CardsScreen() {
     router.push({ pathname: '/item/[itemId]', params: { itemId: item.id, language } });
   }
 
-  if (!profile) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+  if (!profile) return <View style={styles.center}><LoadingMark size={44} /></View>;
 
   if (!language) {
     return (
@@ -117,7 +117,7 @@ export default function CardsScreen() {
           <Text style={styles.subhead}>
             {review.isLoading ? t('Your schedule is kept across every device.') : due ? t('{count} make a session. Nothing is lost by stopping.', { count: review.data?.sessionSize ?? Math.min(10, due) }) : t('Reading a page will give Almo more to ask you.')}
           </Text>
-          {review.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} />
+          {review.isLoading ? <LoadingMark size={44} style={styles.loader} />
             : due ? <Button onPress={() => router.push({ pathname: '/review', params: { language } })}>{t('Start review')}</Button>
               : <View style={styles.caughtUp}><Almo pose="asleep" height={84} /></View>}
           </>}
@@ -160,7 +160,7 @@ export default function CardsScreen() {
       )}
       ListEmptyComponent={
         query.isPaused && !query.data ? (missingReview ? null : <Text style={styles.offline}>{t('You’re offline.')}</Text>) : query.isLoading ? (
-          <ActivityIndicator style={styles.loader} size="large" color={colors.primary} />
+          <LoadingMark style={styles.loader} size={48} />
         ) : (
           <View style={styles.emptyInline}>
             <Ionicons name="layers-outline" size={38} color={colors.primary} />

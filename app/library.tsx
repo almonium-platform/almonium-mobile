@@ -1,9 +1,10 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { Collections, useCollections } from '@/components/book-discovery';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { LibraryTabs } from '@/components/library-tabs';
@@ -16,7 +17,7 @@ import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { downloadedBooks } from '@/src/offline-books';
 import { allEditions, libraryBooks, filterLibrary, libraryEntries, pagesOf, presentLevels, shelfRows } from '@/src/shelf';
-import { createThemedStyles, useTheme } from '@/src/theme';
+import { createThemedStyles } from '@/src/theme';
 
 /**
  * The library: every published work as a grid of covers, like the web's, pushed from the shelf.
@@ -26,7 +27,6 @@ import { createThemedStyles, useTheme } from '@/src/theme';
 export default function LibraryScreen() {
   const { t } = useTranslation();
   const styles = useStyles();
-  const { colors } = useTheme();
   const { firebaseUser, profile } = useAuth();
   const params = useLocalSearchParams<{ language?: string; browse?: string; subject?: string }>();
   const language = profile?.learners.find(learner => learner.active && learner.language === params.language)?.language
@@ -86,7 +86,7 @@ export default function LibraryScreen() {
             note={item.onShelf ? t('on your shelf') : t('{count} pages', { count: pagesOf(item.wordCount) })} onPress={() => openEdition(item.book)} />
         )}
         ListEmptyComponent={(catalogue.isLoading || query.isLoading) && !books.length ? (
-          <ActivityIndicator color={colors.primary} style={styles.loading} />
+          <LoadingMark size={44} style={styles.loading} />
         ) : catalogue.isPaused && !catalogue.data && !books.length ? (
           <Text style={styles.status}>{t('You’re offline.')}</Text>
         ) : catalogue.isError && !books.length ? (

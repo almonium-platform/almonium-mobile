@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { AvatarMark } from '@/components/avatar-mark';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
@@ -113,7 +114,7 @@ export default function PeopleScreen() {
                 {submittedSearch.length >= 3 && (
                   <View style={styles.results}>
                     {results.isPaused && !results.data ? <Text style={styles.emptyCopy}>{t('You’re offline.')}</Text> :
-                      results.isLoading ? <ActivityIndicator color={colors.primary} /> :
+                      results.isLoading ? <LoadingMark /> :
                       results.data?.length ? results.data.map((user) => <SearchResult key={user.id} user={user} />) :
                         <Text style={styles.emptyCopy}>{t('No reader matched @{handle}.', { handle: submittedSearch })}</Text>}
                   </View>
@@ -144,7 +145,7 @@ export default function PeopleScreen() {
         )}
         ListEmptyComponent={activeQuery.isPaused && !activeQuery.data ?
           <View style={styles.empty}><Text style={styles.emptyTitle}>{t('You’re offline.')}</Text></View> :
-          activeQuery.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : (
+          activeQuery.isLoading ? <LoadingMark size={44} style={styles.loader} /> : (
           <View style={styles.empty}>
             <Ionicons name={section === 'blocked' ? 'shield-outline' : 'people-outline'} size={40} color={colors.primary} />
             <Text style={styles.emptyTitle}>{section === 'friends' ? t('No friends here yet') : section === 'requests' ? t('No open requests') : t('Nobody is blocked')}</Text>

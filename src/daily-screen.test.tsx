@@ -8,6 +8,7 @@ const env = vi.hoisted(() => ({
   dark: false, api: {dailyRead: vi.fn(), createDailyRead: vi.fn(), dailyHistory: vi.fn(),
     discover: vi.fn(), recordEncounter: vi.fn(), bookmarkDailyRead: vi.fn()},
 }));
+vi.mock('@/components/loading-mark', () => ({ LoadingMark: 'Spinner' }));
 vi.mock('react-native', () => ({Text: 'Text', View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', AppState: {currentState: 'active'}}));
 vi.mock('expo-router', () => ({useLocalSearchParams: () => ({language: 'EN'})}));
 vi.mock('expo-crypto', () => ({randomUUID: () => 'visit'}));

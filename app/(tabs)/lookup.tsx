@@ -1,3 +1,4 @@
+import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
 import { WordHistory } from '@/components/word-history';
@@ -13,7 +14,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   ScrollView,
@@ -115,7 +115,7 @@ function PassageTranslation({ passage, sentences, language, fluent }: {
       </View>
     ))}
     {!lines?.length && !cached.isPending && (
-      translate.isPending ? <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translating…')}</Text> :
+      translate.isPending ? <LoadingMark accessibilityLabel={t('Translating…')} /> :
       translate.error instanceof ApiError && translate.error.status === 429 ?
         <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation limit reached. Try again later.')}</Text> : <>
         {translate.isError && <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation unavailable. Try again.')}</Text>}
@@ -443,7 +443,7 @@ export default function LookupScreen() {
           <AffixGuide key={affix ?? language} language={language} form={affix} open={openPart} />
         )}
 
-        {online && Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <ActivityIndicator color={colors.primary} />}
+        {online && Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <LoadingMark />}
         {Boolean(passage) && (resolution.isError || resolution.data?.status === 'failed') && (
           <Text style={styles.errorText}>{t('This text could not be broken down. Please try again.')}</Text>
         )}
@@ -461,7 +461,7 @@ export default function LookupScreen() {
             )}
             {!unresolved && showBreakdown && <>
               <MeaningMode definitions={!showTranslations} onChange={value => setShowTranslations(!value)} />
-              {showTranslations && translations.isFetching && <ActivityIndicator color={colors.primary} />}
+              {showTranslations && translations.isFetching && <LoadingMark />}
               {showTranslations && translations.isError && (
                 <View>
                   <Text style={styles.hint}>{t('Translations are unavailable. Showing definitions.')}</Text>
@@ -502,7 +502,7 @@ export default function LookupScreen() {
               })}
             </View>
             {unresolved && profile?.premium && (
-              online && resolvingHere && resolve.isPending ? <ActivityIndicator color={colors.primary} /> :
+              online && resolvingHere && resolve.isPending ? <LoadingMark /> :
               <Button onPress={() => {
                 routeVersion.current++;
                 setLookup(null);
@@ -523,7 +523,7 @@ export default function LookupScreen() {
 
         {online && lookupMutation.isPending && (
           <View style={styles.loading}>
-            <ActivityIndicator color={colors.primary} />
+            <LoadingMark />
             <Text style={styles.subhead}>{t('Opening the entry…')}</Text>
           </View>
         )}
@@ -1174,7 +1174,7 @@ export function WordSheet({
         ) : lookup.miss ? (
           <View style={styles.emptyNotice}>
             <View style={styles.emptyNoticeHeading}>
-              {online && wantedPolls(lookup) && <ActivityIndicator size="small" color={colors.primary} />}
+              {online && wantedPolls(lookup) && <LoadingMark size={20} />}
               <Text style={[styles.emptyNoticeTitle, styles.emptyNoticeHeadingText]}>
                 {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).title}
               </Text>
@@ -1212,7 +1212,8 @@ export function WordSheet({
         <Text style={styles.hint}>{t('Choose a meaning to save.')}</Text>
       ) : (
         <Button
-          disabled={!senseMeanings(selectedSense).length || saveMutation.isPending || saved}
+          loading={saveMutation.isPending}
+          disabled={!senseMeanings(selectedSense).length || saved}
           onPress={keepWord}>
           {saved ? t('Kept') : saveMutation.isPending ? t('Keeping…') : t('Keep this word')}
         </Button>

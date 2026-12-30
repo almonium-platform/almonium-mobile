@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { LibraryLink, openEdition, useDirectory } from '@/components/book-connections';
 import { BookCover } from '@/components/book-cover';
@@ -62,7 +63,7 @@ export default function CollectionScreen() {
     <Screen contentStyle={styles.page}>
       <Stack.Screen options={{ title: '' }} />
       {(directory.isPaused && !directory.data) || (shelf.isPaused && !shelf.data) ?
-        <Text style={styles.body}>{t('You’re offline.')}</Text> : directory.isPending || shelf.isPending ? <ActivityIndicator /> : !group || !books.length ? (
+        <Text style={styles.body}>{t('You’re offline.')}</Text> : directory.isPending || shelf.isPending ? <LoadingMark /> : !group || !books.length ? (
         <Text style={styles.body}>{t('This collection is unavailable.')}</Text>
       ) : <>
         <View style={styles.head}>
@@ -114,7 +115,7 @@ export default function CollectionScreen() {
               {volume.requestable && (!firebaseUser ? <LibraryLink label={t('Sign in to request this book')} onPress={signIn} />
                 : wanted.isPaused && !wanted.data ? <Text style={styles.note}>{t('You’re offline.')}</Text>
                 : wanted.isError ? <LibraryLink label={t('Try again')} onPress={() => void wanted.refetch()} />
-                : wanted.isPending ? <ActivityIndicator /> : (
+                : wanted.isPending ? <LoadingMark /> : (
                   <WantButton queueLink catalogWorkId={volume.catalogWorkId} language={language}
                     wanted={requests.some((request) => request.catalogWorkId === volume.catalogWorkId && request.language === language && request.wantedByMe)}
                     labels={{ want: t('Request in {language}', { language: languageName(language) }), wanted: t('Wanted in {language}', { language: languageName(language) }) }} />

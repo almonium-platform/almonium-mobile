@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingMark } from '@/components/loading-mark';
 import { AppHeader } from '@/components/app-header';
 import { BookCover } from '@/components/book-cover';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
@@ -154,7 +155,7 @@ export default function BooksScreen() {
   if (query.isLoading && !downloads.data?.length) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <LoadingMark size={48} />
       </View>
     );
   }

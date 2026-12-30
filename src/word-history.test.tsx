@@ -5,6 +5,7 @@ import {expect, it, vi} from 'vitest';
 import {WordHistory} from '@/components/word-history';
 
 const state = vi.hoisted(() => ({user: true, dark: false, history: vi.fn()}));
+vi.mock('@/components/loading-mark', () => ({ LoadingMark: 'Spinner' }));
 vi.mock('react-native', () => ({Text: 'Text', View: 'View', Pressable: 'Pressable'}));
 vi.mock('react-i18next', () => ({useTranslation: () => ({t: (text: string) => text})}));
 vi.mock('@/src/auth-context', () => ({useAuth: () => ({firebaseUser: state.user ? {uid: 'learner'} : null})}));
