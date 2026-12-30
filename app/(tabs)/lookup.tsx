@@ -654,7 +654,7 @@ function WordSheet({
   const transcriptionFolds = !leadsWithTranscription(lookup.pronunciationGuide) && pronunciations.some(item => !!item.ipa);
   const showsTranscription = leadsWithTranscription(lookup.pronunciationGuide) || transcriptionOpen;
   const canRespell = pronunciations.some(item => !!item.respelling);
-  const searched = lookup.entry.trim().normalize().toLowerCase();
+  const searched = (lookup.matchedText ?? lookup.entry).trim().normalize().toLowerCase();
   const usageProps = (phrase: string) => phrase.trim().normalize().toLowerCase() === searched
     ? { testID: 'usage-match', style: styles.usageMatch } : {};
   const player = usePronunciation(selectedSense?.headword || lookup.entry || '', learnerVariety || sheetLanguage.toLowerCase(), lookup);

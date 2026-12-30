@@ -312,6 +312,19 @@ it('renders every usage parent with its own word, sound and selected meaning', a
   }
 });
 
+it('highlights the usage under its noun when the query starts with an infinitive marker', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  route.recognized = true;
+  const response = {
+    entry: 'to marry into the royal family', matchedText: 'marry into the royal family', language: 'EN',
+    senses: [{index: 1, headword: 'royal family', definition: 'the family of a monarch',
+      collocations: ['the royal family', 'marry into the royal family']}],
+  };
+  const result = await renderSheet(response);
+  expect(result.title).toBe('royal family');
+  expect(result.matches).toEqual([response.matchedText]);
+});
+
 it.each(['marry into money', 'marry into sth'])('highlights %s under the parent sense', async phrase => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   route.recognized = true;
