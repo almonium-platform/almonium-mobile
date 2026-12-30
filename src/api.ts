@@ -1,3 +1,4 @@
+import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
 import { parseAffixes, parseFormations } from './affixes';
 import { parseCoverArt } from './cover-art';
@@ -436,6 +437,15 @@ export const api = {
   withdrawTranslation: (bookId: string, language: string) =>
     request<void>(`/books/${bookId}/language/${language}/orders`, { method: 'DELETE' }),
   cards: (language: string) => request<LearningCard[]>(`/cards/lang/${language}`),
+  recordEncounter: async (observation: Observation) => {
+    const entries = observation.entries.filter(entry => entry.trim() && entry.length <= 255);
+    for (let i = 0; i < entries.length; i += 50) {
+      await request<void>('/encounters', { method: 'POST', body: JSON.stringify({...observation,
+        entries: entries.slice(i, i + 50), context: observation.context?.slice(0, 2000), bookTitle: observation.bookTitle?.slice(0, 500)}) });
+    }
+  },
+  wordHistory: (language: string, entry: string, offset: number) =>
+    request<HistoryPage>(`/encounters/${encodeURIComponent(language)}?${new URLSearchParams({...entry && {entry}, offset: String(offset)})}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
   decks: (language: string) => request<Library>(`/study-decks/${language}`),
   deckPage: (language: string, fluent: string, rules: Rules, offset: number) =>

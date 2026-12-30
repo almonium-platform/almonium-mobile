@@ -1,3 +1,4 @@
+import { WordHistory } from '@/components/word-history';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -217,10 +218,11 @@ export default function ReviewScreen() {
               <Almo pose="asleep" height={126} style={styles.almo} />
               <Text style={styles.eyebrow}>{t('Nothing due')}</Text>
               <Text style={styles.overviewTitle}>{t('You are clear for now')}</Text>
-              <Text style={styles.stateCopy}>{t('Almo has nothing to ask you today. Reading a page will add more.')}</Text>
+              <Text style={styles.stateCopy}>{t('Save a word while reading to add it to your queue.')}</Text>
               <Button onPress={() => router.replace('/(tabs)/books')}>{t('Open your shelf')}</Button>
             </>
           )}
+          <WordHistory key={language} language={language} />
           <Button variant="text" onPress={() => router.push({ pathname: '/decks', params: { language } })}>{t('Explore decks')}</Button>
         </ScrollView>
       </SafeAreaView>
@@ -237,6 +239,8 @@ export default function ReviewScreen() {
         {feedback ? (
           <FeedbackState
             feedback={feedback}
+            language={current.language}
+            entry={current.promptType === 'MEANING_RECALL' ? current.prompt : feedback.expectedAnswer}
             prompt={current.prompt}
             sourceContext={current.sourceContext}
             submitting={submitting}
@@ -315,8 +319,10 @@ function SessionHeader({ completed, position, total, onClose }: { completed: num
   );
 }
 
-function FeedbackState({ feedback, prompt, sourceContext, submitting, mistypeRecorded, error, onMistype, onNext }: {
+function FeedbackState({ feedback, entry, language, prompt, sourceContext, submitting, mistypeRecorded, error, onMistype, onNext }: {
   feedback: ReviewAnswer;
+  entry: string;
+  language: string;
   prompt: string;
   sourceContext: string | null;
   submitting: boolean;
@@ -357,6 +363,7 @@ function FeedbackState({ feedback, prompt, sourceContext, submitting, mistypeRec
         </View>
       </View>
       {confused && <Text style={styles.confusionNote}>{t('{count, plural, =1 {First time these two have crossed.} other {# times these two have crossed.}}', { count: confused.directionCount })}</Text>}
+      <WordHistory language={language} entry={entry} revision={mistypeRecorded} />
       {feedback.leech && <Text style={styles.leechNotice}>{t('This prompt shape has paused. Review will bring the word back another way.')}</Text>}
       {!!error && <Text style={styles.error}>{error}</Text>}
       <Button loading={submitting} onPress={onNext}>{t('Next word')}</Button>

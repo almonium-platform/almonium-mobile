@@ -1,3 +1,4 @@
+import { WordHistory } from '@/components/word-history';
 import { AffixGuide } from '@/components/affix-guide';
 import { affixQuery } from '@/src/affixes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -82,6 +83,7 @@ function PassageTranslation({ passage, sentences, language, fluent }: {
   const { t } = useTranslation();
   const styles = useStyles();
   const client = useQueryClient();
+  const {firebaseUser} = useAuth();
   const queryKey = ['discover-translation', language, fluent, sentences];
   const cached = useQuery({
     queryKey,
@@ -91,7 +93,12 @@ function PassageTranslation({ passage, sentences, language, fluent }: {
   });
   const translate = useMutation({
     mutationFn: () => api.translatePassage(language, fluent, sentences, 'discover'),
-    onSuccess: lines => client.setQueryData(queryKey, lines),
+    onSuccess: lines => {
+      client.setQueryData(queryKey, lines);
+      if (firebaseUser && lines.length) void api.recordEncounter({
+        language, source: 'DISCOVER', kind: 'TRANSLATED', entries: [passage],
+      }).catch(() => {});
+    },
     retry: false,
   });
   const lines = translate.data ?? cached.data;
@@ -193,7 +200,7 @@ export default function LookupScreen() {
   });
   const routeVersion = useRef(0);
   const lookupMutation = useMutation({
-    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart }: { entry: string; wordStart?: number; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
+    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart }: { entry: string; wordStart?: number; refresh?: boolean; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
       return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved, wordStart);
     },
@@ -202,6 +209,12 @@ export default function LookupScreen() {
       void trackFirst('first_lookup', profile?.id);
       waiting.current = null;
       setLookup(result);
+      if (firebaseUser && !variables.refresh) {
+        void api.recordEncounter({language: result.language, entries: [result.entry], kind: 'INSPECTED',
+          source: 'DISCOVER', context: result.sourceContext || variables.sourceContext})
+          .then(() => queryClient.invalidateQueries({queryKey: ['word-history', firebaseUser.uid, result.language, result.entry]}))
+          .catch(() => {});
+      }
       const group = variables.targetLexemeId ? result.lexemes.find(word => word.id === variables.targetLexemeId)?.index ?? null : null;
       setFocusedGroup(group);
       setStartingSense(group !== null
@@ -580,7 +593,7 @@ export default function LookupScreen() {
                     onPremium={() => setPaywallContext('word-context')}
                     onResolve={async () => {
                       await api.requestResolution(wordTarget.targetLanguage ?? language, wordTarget.sourceContext!, wordTarget.entry, wordTarget.wordStart);
-                      if (wordTarget.version === routeVersion.current) lookupEntry(wordTarget);
+                      if (wordTarget.version === routeVersion.current) lookupEntry({...wordTarget, refresh: true});
                     }}
                   />
                 ) : null}
@@ -830,6 +843,7 @@ function WordSheet({
         </View>
       )}
 
+      {firebaseUser && <WordHistory language={lookup.language} entry={lookup.entry} revision={saved} />}
       {lookup.provider === 'lexicon' && lookup.language === language && (
         <AffixGuide language={lookup.language} word={lookup.entry} open={openPart} />
       )}

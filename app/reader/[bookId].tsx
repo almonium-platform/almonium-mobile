@@ -1,3 +1,6 @@
+import { WordHistory } from '@/components/word-history';
+import { randomUUID } from 'expo-crypto';
+import { newlyVisible, visibleWordsScript } from '@/src/encounters';
 import { Connections } from '@/components/book-connections';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -694,6 +697,24 @@ export default function ReaderScreen() {
   const enrichment = chaptersQuery.data;
   // The author's chapters; one the Studio cut by size holds several headings of the text.
   const chapterGroups = useMemo(() => groupReaderChapters(chapters, enrichment), [chapters, enrichment]);
+  const displayChapter = chapterPlace(chapterGroups, item => selection?.source
+    ? vocabularySequence(item) === selection.source.chapter : item.index === currentChapter)?.group.number;
+  const recorded = useRef<ReaderLookupSelection | null>(null);
+  useEffect(() => {
+    const word = selectionQuery.data;
+    if (!selection) recorded.current = null;
+    if (!firebaseUser || !selection || !word || recorded.current === selection) return;
+    recorded.current = selection;
+    void api.recordEncounter({language: word.language, entries: [word.entry], source: 'READER', kind: 'INSPECTED',
+      context: word.sourceContext || selection.context, bookTitle: editionTitle, chapter: displayChapter})
+      .then(() => queryClient.invalidateQueries({queryKey: ['word-history', firebaseUser.uid, word.language, word.entry]}))
+      .catch(() => {});
+  }, [selection, selectionQuery.data, firebaseUser, editionTitle, displayChapter, queryClient]);
+  const exposure = useMemo(() => ({id: randomUUID(), seen: new Set<string>(), bookId, uid: firebaseUser?.uid}), [bookId, firebaseUser?.uid]);
+  const saved = useMemo(() => savedLemmas(itemsQuery.data), [itemsQuery.data]);
+  useEffect(() => {
+    if (chaptersReady && firebaseUser && saved.size) webView.current?.injectJavaScript(visibleWordsScript);
+  }, [chaptersReady, firebaseUser, saved]);
   const chapterTitle = useCallback((chapter: ReaderChapter) => {
     const place = chapterPlace(chapterGroups, item => item.index === chapter.index);
     return place ? placeTitle(place, t) : t('Untitled chapter');
@@ -768,8 +789,17 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; manual?: boolean; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; words?: unknown; manual?: boolean; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
+        if (payload.type === 'visible-words') {
+          if (!firebaseUser || !sourceLanguage || looking.current) return;
+          const entries = newlyVisible(payload.words, saved, exposure.seen);
+          if (entries.length) void api.recordEncounter({language: sourceLanguage, source: 'READER', kind: 'DISPLAYED',
+            entries, visit: exposure.id, bookTitle: editionTitle,
+            chapter: chapterPlace(chapterGroups, item => item.index === currentChapter)?.group.number})
+            .catch(() => entries.forEach(entry => exposure.seen.delete(entry)));
+          return;
+        }
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
           setChapters(found);
@@ -1063,7 +1093,7 @@ export default function ReaderScreen() {
   const senseIndex = chosenSense ?? (lookup ? initialSenseIndex(lookup, selection?.context, selection?.senseId) : -1);
   const selectedSense = lookup?.senses[senseIndex];
   const learnerVariety = profile?.learners.find(learner => learner.language === lookup?.language)?.variety;
-  const saved = savedLemmas(itemsQuery.data);
+
   const showWords = wordsAvailable(chapters, primarySlug, readingVocabularyQuery.data);
   const levelRange = chapterLevelRange(chapters, enrichment);
   const wordsPosition = wordsChapter ? wordChapters.findIndex(chapter => chapter.index === wordsChapter.index) : -1;
@@ -1084,6 +1114,7 @@ export default function ReaderScreen() {
           </View>
         ) : lookup ? (
           <>
+            {firebaseUser && <WordHistory key={lookup.entry} entry={lookup.entry} language={lookup.language} revision={wordSaved} />}
             <ReaderWordHeading lookup={lookup} sense={selectedSense} preferred={learnerVariety} plainLetters={plainLetters} />
             {!authLoading && selection?.context && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
@@ -1479,7 +1510,7 @@ export default function ReaderScreen() {
       <Sheet visible={Boolean(passage) && !auth} onClose={() => setPassage(null)}>
         {passage && !authLoading && <ReaderTranslation
           key={JSON.stringify([passage, translationLanguage, firebaseUser?.uid])}
-          text={passage.text} source={passage.language}
+          text={passage.text} source={passage.language} bookTitle={editionTitle} chapter={displayChapter}
           target={passage.language === sourceLanguage ? translationLanguage : sourceLanguage}
           signIn={guest ? () => askAccount({ kind: 'signin' }) : undefined} />}
       </Sheet>
@@ -1653,13 +1684,18 @@ export default function ReaderScreen() {
 }
 
 /** A bottom-bar toggle: icon and label in a pill, tinted while its sheet is open. */
-function ReaderTranslation({ text, source, target, signIn }: {
+function ReaderTranslation({ text, source, target, signIn, bookTitle, chapter }: {
+  bookTitle?: string; chapter?: number;
   text: string; source: string; target: string; signIn?: () => void;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const translation = useMutation({
     mutationFn: () => api.translatePassage(source, target, [text], 'reader'),
+    onSuccess: lines => {
+      if (!signIn && lines.length) void api.recordEncounter({language: source, source: 'READER', kind: 'TRANSLATED',
+        entries: [text], bookTitle, chapter}).catch(() => {});
+    },
     retry: false,
   });
   return <>

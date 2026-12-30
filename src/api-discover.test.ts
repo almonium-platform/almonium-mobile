@@ -266,3 +266,19 @@ it('reads saved sense translations in a single public request without sending pa
   expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://api.example.test/v1/public/discover/translations/EN/UK',
     expect.objectContaining({method: 'POST', body: JSON.stringify(['shore', 'finance'])}));
 });
+
+it('uses the bearer credential for private observations and paged history', async () => {
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, {status: 204}))
+    .mockResolvedValueOnce(new Response(JSON.stringify({events: [], more: false})));
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    await api.recordEncounter({language: 'EN', source: 'DISCOVER', kind: 'INSPECTED', entries: ['go on']});
+    await api.wordHistory('EN', 'go on', 20);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/v1/encounters');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/encounters/EN?entry=go+on&offset=20');
+    for (const [, init] of fetchMock.mock.calls) expect(init.headers.Authorization).toBe('Bearer test-token');
+  } finally {
+    member.mockRestore();
+  }
+});
