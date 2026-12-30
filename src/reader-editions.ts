@@ -1,5 +1,5 @@
 import type { Translate } from './i18n';
-import type { BookDetails, BookEditionVariant } from './types';
+import type { BookDetails, BookEditionVariant, BookSummary } from './types';
 
 /**
  * The editions a book can be read with (design L): only ones in another language than the primary.
@@ -35,6 +35,13 @@ export function isOtherEditionTranslation(variant: BookEditionVariant, primary?:
   return primary?.editionType === 'adaptation'
     && ['machine_translation', 'human_translation'].includes(variant.editionType ?? '')
     && Boolean(variant.sourceEditionSlug) && variant.sourceEditionSlug !== primary.editionSlug;
+}
+
+type ShelfEdition = Pick<BookSummary, 'id' | 'workSlug' | 'editionSlug' | 'language' | 'title' | 'isTranslation'>;
+
+export function translatedEditions(book: Pick<BookDetails, 'workSlug' | 'language'>, shelf: ShelfEdition[]) {
+  return shelf.filter((edition): edition is ShelfEdition & { editionSlug: string } =>
+    edition.workSlug === book.workSlug && edition.isTranslation && edition.language !== book.language && !!edition.editionSlug);
 }
 
 export function originalEditionLink(book: Pick<BookDetails, 'isTranslation' | 'languageVariants'>, nativeEditions: BookEditionVariant[]) {

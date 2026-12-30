@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translationCredit, translationSourceId } from './reader-editions';
+import { chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translatedEditions, translationCredit, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -8,6 +8,15 @@ const adapted: BookEditionVariant = {id: 'two', editionSlug: 'b2', language: 'EN
 const ukrainian: BookEditionVariant = {id: 'three', aligned: true, editionSlug: 'uk', language: 'UK', cefrLevel: 'C1', editionType: 'machine_translation'};
 
 describe('edition-addressed reading', () => {
+  it('lists published translations in other languages of this work even without alignment', () => {
+    const book = { workSlug: 'dracula', language: 'EN' };
+    const translation = { ...ukrainian, ...book, language: 'UK', title: 'Дракула', aligned: false, isTranslation: true };
+    expect(translatedEditions(book, [
+      translation, { ...translation, language: 'EN' }, { ...translation, workSlug: 'other' },
+      { ...translation, editionSlug: undefined }, { ...translation, isTranslation: false },
+    ])).toEqual([translation]);
+  });
+
   it('links to the original even without alignment or a learner in its language', () => {
     const book = { isTranslation: true, languageVariants: [adapted, ukrainian, original] };
     expect(originalEditionLink(book, [adapted, original])).toEqual({ original, native: true });

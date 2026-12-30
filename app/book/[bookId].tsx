@@ -33,7 +33,7 @@ import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, originalEditionLink, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
+import { companionEditions, originalEditionLink, ownLanguageCompanion, translatedEditions, translationCredit } from '@/src/reader-editions';
 import type { BookDetails, BookEditionVariant } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
@@ -158,6 +158,7 @@ export default function BookDetailsScreen() {
   // when it is one they learn; the rest stay available as companions.
   const others = book.languageVariants.filter((variant) => variant.language !== book.language
     && (guest || profile?.learners.some((learner) => learner.active && learner.language === variant.language)));
+  const openWebEdition = (editionSlug: string) => void Linking.openURL(`${config.webBaseUrl}/books/${encodeURIComponent(editionSlug)}`);
   const originalLink = originalEditionLink(book, others);
   const originalTitle = book.originalTitle !== book.title ? book.originalTitle : null;
   const openVariant = (variant: BookEditionVariant) => router.replace({
@@ -190,7 +191,7 @@ export default function BookDetailsScreen() {
           {originalLink ? (
             <Pressable accessibilityRole="link" style={({ pressed }) => [styles.originalLink, pressed && styles.pressed]}
               onPress={() => originalLink.native ? openVariant(originalLink.original)
-                : void Linking.openURL(`${config.webBaseUrl}/books/${encodeURIComponent(originalLink.original.editionSlug!)}`)}>
+                : openWebEdition(originalLink.original.editionSlug!)}>
               <Text style={styles.originalTitle}>{originalTitle || [languageName(originalLink.original.language), t('Original')].join(' · ')}</Text>
             </Pressable>
           ) : originalTitle ? <Text style={styles.meta}>{originalTitle}</Text> : null}
@@ -246,7 +247,7 @@ export default function BookDetailsScreen() {
         </View>
       )}
 
-      <Editions book={book} others={others} onOpen={openVariant}
+      <Editions book={book} others={others} onOpen={openVariant} onOpenWeb={openWebEdition}
         note={[spelling ? t(spelling) : null, respelled ? t(respelled) : null].filter(Boolean).join(' · ')} />
 
       {guest ? (
@@ -308,9 +309,15 @@ function QuietAction({ icon, label, hint, disabled, onPress }: { icon: Component
  * One list to choose an edition from (as on the web's book page): what it is, its level and the words it asks
  * for. The bars compare the editions with each other, so an only edition has its figure and no bar.
  */
-function Editions({ book, others, note, onOpen }: { book: BookDetails; others: BookEditionVariant[]; note: string; onOpen(variant: BookEditionVariant): void }) {
+function Editions({ book, others, note, onOpen, onOpenWeb }: {
+  book: BookDetails; others: BookEditionVariant[]; note: string;
+  onOpen(variant: BookEditionVariant): void; onOpenWeb(slug: string): void;
+}) {
   const { t } = useTranslation();
   const styles = useStyles();
+  const { data: shelf } = useQuery({ queryKey: ['public-books'], queryFn: api.publicBooks, staleTime: 10 * 60_000 });
+  const translations = translatedEditions(book, shelf ?? []);
+  const also = others.filter(variant => !translations.some(edition => edition.id === variant.id));
   const here = book.languageVariants.filter((variant) => variant.language === book.language);
   const own: BookEditionVariant = here.find((variant) => variant.id === book.id) ?? book;
   const editions = here.some((variant) => variant.id === book.id) ? here : [own, ...here];
@@ -321,7 +328,7 @@ function Editions({ book, others, note, onOpen }: { book: BookDetails; others: B
     t('{headwords} different ones', { headwords: roundWords(book.vocabulary.headwords).toLocaleString() }),
     ...(book.vocabulary.sentenceWords === null ? [] : [t('about {count} words a sentence', { count: Math.round(book.vocabulary.sentenceWords) })]),
   ].join(' · ') : '';
-  if (rows.length < 2 && !counted && !others.length && !note) return null;
+  if (rows.length < 2 && !counted && !translations.length && !also.length && !note) return null;
   return (
     <View style={styles.block}>
       {(rows.length > 1 || counted) && (
@@ -353,11 +360,26 @@ function Editions({ book, others, note, onOpen }: { book: BookDetails; others: B
         </Text>
       )}
       {!!(facts || note) && <Text style={styles.note}>{[facts, note].filter(Boolean).join('\n')}</Text>}
-      {others.length > 0 && (
+      {translations.length > 0 && (
+        <View>
+          <SectionLabel>{t('Translations')}</SectionLabel>
+          {translations.map(edition => {
+            const native = others.find(variant => variant.id === edition.id);
+            return (
+              <Pressable key={edition.id} accessibilityRole="link" onPress={() => native ? onOpen(native) : onOpenWeb(edition.editionSlug)}
+                style={({ pressed }) => [styles.edition, pressed && styles.pressed]}>
+                <Text style={styles.editionName}>{languageName(edition.language)}</Text>
+                <Text style={styles.translationTitle}>{edition.title}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {also.length > 0 && (
         <View style={styles.also}>
           <SectionLabel>{t('Also in')}</SectionLabel>
           <View style={styles.variants}>
-            {others.map((variant) => (
+            {also.map((variant) => (
               <Pressable key={variant.id} accessibilityRole="button" onPress={() => onOpen(variant)} style={({ pressed }) => [styles.variant, pressed && styles.pressed]}>
                 <Text style={styles.variantText}>{[languageName(variant.language), variant.cefrLevel, sampleLabel(t, variant)].filter(Boolean).join(' · ')}</Text>
               </Pressable>
@@ -487,6 +509,7 @@ const useStyles = createThemedStyles((colors) => ({
   also: { gap: 10 },
   editionHead: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 },
   edition: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 8 },
+  translationTitle: { flex: 1, color: colors.primary, fontFamily: fonts.serif, fontSize: 15 },
   editionOn: { backgroundColor: colors.accentSoft },
   editionName: { width: 104, color: colors.ink, fontSize: 14 },
   editionTextOn: { color: colors.primary, fontFamily: fonts.sansSemibold },
