@@ -1,4 +1,4 @@
-import { parseAffixes } from './affixes';
+import { parseAffixes, parseFormations } from './affixes';
 import { parseCoverArt } from './cover-art';
 import type { Directory } from './directory';
 import type { ResolvedPassage } from './discover';
@@ -232,6 +232,10 @@ export const api = {
     return auth.currentUser
       ? request<ResolvedPassage>(path, {method: 'POST', body: JSON.stringify({text})})
       : publicPost<ResolvedPassage>(path, {text});
+  },
+  formations: async (language: string, word: string) => {
+    const path = `/public/lexicon/${encodeURIComponent(language.toLowerCase())}/formations?word=${encodeURIComponent(word)}`;
+    return parseFormations(await publicRequest<unknown>(path), language);
   },
   affixes: async (language: string) => {
     const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes?v=2`);

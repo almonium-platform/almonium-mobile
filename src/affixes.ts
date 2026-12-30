@@ -78,17 +78,20 @@ export function parseAffixes(value: unknown, language: string): AffixEntry[] {
   return value;
 }
 
-export function formations(entries: AffixEntry[], word: string) {
-  return entries.flatMap(entry => {
-    // Several senses can illustrate the same formation, e.g. attack → counterattack.
-    const bases = new Set<string>();
-    return entry.patterns.flatMap(pattern => pattern.examples
-      .filter(pair => pair.word === word && !bases.has(pair.base))
-      .map(pair => {
-        bases.add(pair.base);
-        return {entry, pair};
-      }));
-  });
+export interface WordFormation {
+  form: string;
+  kind: AffixEntry['kind'];
+  base: string;
+  baseAvailable: boolean;
+}
+
+export function parseFormations(value: unknown, language: string): WordFormation[] {
+  if (!Array.isArray(value) || !value.every(row =>
+    row && typeof row.base === 'string' && row.base.trim() &&
+    typeof row.baseAvailable === 'boolean' && validSpelling(row.form, row.kind, language))) {
+    throw new Error('Invalid word formation');
+  }
+  return value;
 }
 
 /** Highlight the longest visible spelling in an explicit example. Never infer a formation from this match. */

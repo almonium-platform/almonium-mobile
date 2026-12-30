@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { affixIn, affixQuery, formations, matchingGuides, parseAffixes } from './affixes';
+import { affixIn, affixQuery, matchingGuides, parseAffixes, parseFormations } from './affixes';
 
 it('recognizes affix notation independently of words and other languages', () => {
   expect(affixQuery(' Un‑ ', 'EN')).toBe('un-');
@@ -16,10 +16,10 @@ it('uses the named base for a spelling change and never infers from a matching e
     meaning: 'A quality', productivity: 'Works with many adjectives.', baseClass: 'adjective', resultClass: 'noun',
     examples: [{base: 'happy', word: 'happiness', baseAvailable: true, wordAvailable: false, gloss: 'the state of being happy'}],
   }]};
-  const catalogue = parseAffixes([guide], 'EN');
-  expect(formations(catalogue, 'happiness')[0].pair.base).toBe('happy');
-  expect(formations(catalogue, 'business')).toEqual([]);
-  expect(formations([{...catalogue[0], patterns: [...catalogue[0].patterns, ...catalogue[0].patterns]}], 'happiness')).toHaveLength(1);
+  const part = {kind: 'suffix', form: '-ness', base: 'happy', baseAvailable: true};
+  expect(parseFormations([part], 'EN')).toEqual([part]);
+  expect(parseFormations([], 'EN')).toEqual([]);
+  expect(() => parseFormations([{...part, form: 'ness'}], 'EN')).toThrow();
   expect(() => parseAffixes([{...guide, kind: 'circumfix'}], 'EN')).toThrow();
   expect(() => parseAffixes([guide], 'DE')).toThrow();
   expect(() => parseAffixes([{...guide, patterns: []}], 'EN')).toThrow();

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { affixIn, formations, matchingGuides } from '@/src/affixes';
+import { affixIn, matchingGuides } from '@/src/affixes';
 import { api } from '@/src/api';
 import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, shadows } from '@/src/theme';
 
@@ -21,7 +21,16 @@ export function AffixGuide({ language, form, word, open }: Props) {
   const [expanded, setExpanded] = useState(false);
   const catalogue = useQuery({
     queryKey: ['affixes', language],
+    enabled: !word,
     queryFn: () => api.affixes(language),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+
+  const parts = useQuery({
+    queryKey: ['formations', language, word],
+    queryFn: () => api.formations(language, word!),
+    enabled: !!word,
     staleTime: 60 * 60_000,
     retry: false,
   });
@@ -35,6 +44,16 @@ export function AffixGuide({ language, form, word, open }: Props) {
     );
   }
 
+  if (word) {
+    return <>{(parts.data ?? []).map((part, index) => (
+      <View key={index} style={styles.formation}>
+        <Text style={styles.label}>{t('Word formation')}</Text>
+        {part.kind === 'prefix' ? link(part.form) : link(part.base, part.baseAvailable)}
+        <Text style={styles.label}>+</Text>
+        {part.kind === 'prefix' ? link(part.base, part.baseAvailable) : link(part.form)}
+      </View>
+    ))}</>;
+  }
   if (!catalogue.data) {
     if (!form) return null;
     return catalogue.isError ? (
@@ -42,16 +61,6 @@ export function AffixGuide({ language, form, word, open }: Props) {
         <Text style={styles.foldText}>{t('Could not load word parts. Try again.')}</Text>
       </Pressable>
     ) : <ActivityIndicator />;
-  }
-  if (word) {
-    return <>{formations(catalogue.data, word).map(({ entry, pair }, index) => (
-      <View key={index} style={styles.formation}>
-        <Text style={styles.label}>{t('Word formation')}</Text>
-        {entry.kind === 'prefix' ? link(entry.form) : link(pair.base, pair.baseAvailable)}
-        <Text style={styles.label}>+</Text>
-        {entry.kind === 'prefix' ? link(pair.base, pair.baseAvailable) : link(entry.form)}
-      </View>
-    ))}</>;
   }
   if (!catalogue.data.length && !form) return null;
   const selected = matchingGuides(catalogue.data, form ?? null);

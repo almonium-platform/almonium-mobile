@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 
+import { AffixGuide } from '@/components/affix-guide';
 import { ReaderWordHeading } from '@/components/reader-word-heading';
 import LookupScreen from '../app/(tabs)/lookup';
 import { parseBookExamples } from './book-examples';
@@ -49,6 +50,8 @@ vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
   resolvePassage: async () => route.cached() ?? {status: 'unresolved'},
   contextAllowance: route.allowance,
   requestResolution: route.resolveWord,
+  formations: async (language: string, word: string) => language === 'EN' && word === 'unkind'
+    ? [{form: 'un-', kind: 'prefix', base: 'kind', baseAvailable: false}] : [],
   affixes: async (language: string) => language === 'EN' ? [{
     language: 'en', kind: 'suffix', form: '-ness', variants: [], caution: 'Watch the spelling.',
     patterns: [{baseClass: 'adjective', resultClass: 'noun', meaning: 'A quality', productivity: 'Works with many adjectives.',
@@ -331,6 +334,30 @@ it('keeps the headword intact and puts the dotted spelling alongside the pronunc
   expect(result.title).toContain('record');
   expect(result.readings[0]).toContain('rec·ord');
   expect(result.readings[0]).toContain('/ˈɹɛk.ɚd/');
+});
+
+it('links a reviewed split directly to the guide and leaves an unavailable base as text', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const client = new QueryClient();
+  const open = vi.fn();
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<QueryClientProvider client={client}>
+      <AffixGuide language="EN" word="unkind" open={open} />
+    </QueryClientProvider>);
+  });
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    const links = screen.root.findAllByProps({accessibilityRole: 'link'});
+    expect(links.map(visible)).toEqual(['un-']);
+    expect(visible(screen.root)).toContain('kind');
+    links[0].props.onPress();
+    expect(open).toHaveBeenCalledWith('un-');
+    expect(client.getQueryData(['affixes', 'EN'])).toBeUndefined();
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
 });
 
 it('opens a marked suffix directly as a guide and shows the changed spelling', async () => {
