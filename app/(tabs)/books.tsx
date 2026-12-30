@@ -13,6 +13,7 @@ import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { Sheet } from '@/components/sheet';
 import { useOnline } from '@/src/use-online';
 import { useShelfAction } from '@/src/use-shelf-action';
+import { BookGames } from '@/components/book-games';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
@@ -64,6 +65,7 @@ export default function BooksScreen() {
   // Without a connection the shelf is what was cached plus what was downloaded; nothing else changes.
   const offline = !online || (query.isError && Boolean(query.data));
 
+  const [games, setGames] = useState(false);
   const [tab, setTab] = useState<ShelfTab>('reading');
   const [selected, setSelected] = useState<ShelfRow | null>(null);
   const certificateRequest = useRef(0);
@@ -172,6 +174,9 @@ export default function BooksScreen() {
 
   return (
     <View style={styles.screen}>
+      <Sheet visible={games} onClose={() => setGames(false)}>
+        {games && <BookGames onClose={() => setGames(false)} />}
+      </Sheet>
       <AppHeader language={language} onLanguageChange={activeLanguages.length > 1 ? chooseLanguage : undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
@@ -190,6 +195,7 @@ export default function BooksScreen() {
               </Pressable>
             ))}
           </ScrollView>
+          <Button variant="text" onPress={() => setGames(true)}>{t('Book games')}</Button>
           {tab === 'recent' && !offline && rows.length > 0 && option(t('Clear history'), clearHistory)}
           {rows.map((row, index) => {
             const dim = offline && !row.offline;

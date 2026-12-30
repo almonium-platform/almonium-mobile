@@ -349,6 +349,12 @@ export const api = {
   following: () => request<string[]>('/books/author-follows'),
   followAuthor: (person: string, follow: boolean) =>
     request<void>(`/books/author-follows/${encodeURIComponent(person)}`, { method: follow ? 'PUT' : 'DELETE' }),
+  gameBooks: () => publicRequest<{ workSlug: string; title: string; author: string; language: string; translations?: string[] }[]>('/public/summaries'),
+  gameGuide: (work: string, language?: string) => publicRequest<{
+    book: { title: string };
+    chapters: { recap: string }[];
+    characters?: { label: string; explanation: string }[];
+  }>(`/public/summaries/${encodeURIComponent(work)}${language ? '/' + encodeURIComponent(language) : ''}`),
   directory: () => publicRequest<Directory>('/public/library'),
   coverArt: () => publicRequest<unknown>('/public/covers').then(parseCoverArt),
   publicBooks: () =>

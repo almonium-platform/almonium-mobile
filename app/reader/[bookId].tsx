@@ -32,6 +32,8 @@ import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
 import { GuestHeader } from '@/components/guest-header';
 import { RestAsk } from '@/components/rest-ask';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
+import { BookGames } from '@/components/book-games';
+import { readerStory } from '@/src/book-games';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button, SectionLabel } from '@/components/ui';
@@ -369,6 +371,7 @@ export default function ReaderScreen() {
   const [fontCss, setFontCss] = useState('');
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [showingCast, setShowingCast] = useState(false);
+  const [games, setGames] = useState<'contents' | 'finished'>();
   const [contentsVisible, setContentsVisible] = useState(false);
   const [wordsVisible, setWordsVisible] = useState(false);
   // The Words sheet follows the chapter being read until its arrows move it; null means follow.
@@ -1059,6 +1062,14 @@ export default function ReaderScreen() {
     );
   }
 
+  function bookGames() {
+    const story = readerStory(bookTitle, cast ?? [],
+      chapterGroups.filter(group => !group.parts[0].front),
+      page => page.index < currentChapter || (progress === 100 && !sample),
+      page => chapterEnrichment(page, enrichment)?.descriptions[0]);
+    return <BookGames key={story.scenes.filter(scene => scene.text).length} story={story} onClose={() => setGames(undefined)} />;
+  }
+
   function openContents() {
     setShowingCast(false);
     setRevealedChapter(null);
@@ -1403,7 +1414,9 @@ export default function ReaderScreen() {
       )}
 
       {/* Contents: title and level per row; the description on the chapter being read, or on a row tapped once. */}
-      <Sheet visible={contentsVisible} onClose={() => setContentsVisible(false)} scroll={false} contentStyle={styles.contentsFrame}>
+      <Sheet visible={contentsVisible} onClose={() => { setGames(undefined); setContentsVisible(false); }}
+        scroll={games === 'contents'} contentStyle={games === 'contents' ? undefined : styles.contentsFrame}>
+        {games === 'contents' ? bookGames() : <>
         <View style={styles.settingsHeading}>
           <View style={styles.sheetHeadingCopy}>
             <Text style={styles.sheetTitle}>{t('Contents')}</Text>
@@ -1418,6 +1431,7 @@ export default function ReaderScreen() {
             <Ionicons name="close" size={20} color={colors.muted} />
           </Pressable>
         </View>
+        <Button variant="text" onPress={() => setGames('contents')}>{t('Book games')}</Button>
         {cast && (
           <View style={styles.contentsTabs}>
             <Pressable accessibilityRole="tab" accessibilityState={{ selected: !showingCast }}
@@ -1484,6 +1498,7 @@ export default function ReaderScreen() {
             </>
           )}
         </ScrollView>
+        </>}
       </Sheet>
 
       {/* Words: the chapter's list, which swaps to the word itself when a row is tapped. */}
@@ -1704,7 +1719,9 @@ export default function ReaderScreen() {
       </Sheet>
 
       {/* Book finished: one of the two earned events on the phone. The words are the trophy. */}
-      <Sheet visible={finished} onClose={() => setFinished(false)}>
+      <Sheet visible={finished} onClose={() => { setGames(undefined); setFinished(false); }}>
+        {games === 'finished' ? bookGames() : <>
+        <Button variant="text" onPress={() => setGames('finished')}>{t('Play book games')}</Button>
         {finished && <Connections id={bookId} onContinue={() => setFinished(false)} />}
         <View style={styles.certificate}>
           <View style={styles.certificateInner}>
@@ -1746,6 +1763,7 @@ export default function ReaderScreen() {
           style={styles.shareAction}>
           <Text style={styles.capLink}>{t('Share')}</Text>
         </Pressable>
+        </>}
       </Sheet>
 
       <PaywallModal context={paywallContext ?? 'general'} visible={Boolean(paywallContext)} onClose={() => setPaywallContext(null)} />
