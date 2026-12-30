@@ -181,3 +181,18 @@ UI for a feature:
 - **Coordinate DTO changes.** `streamChatToken` rides on the user payload both
   clients read; changing its shape breaks the other client silently, at
   connect time, in a way no test here will catch.
+
+## Shared links in conversations
+
+Paste a single Almonium URL at the end of a message. Both clients keep the
+original Stream text for search, copy, quotes and Saved Messages. The text
+before the link is the caption. The preview comes from the receiving app,
+so a sender cannot supply a fake title, room status or separate destination.
+
+The two clients keep matching parsers in `chat-embed.ts`. They accept the
+configured website's `/c/{publicId}`, `/d/{shareId}`, `/books/{slug}`,
+`/dictionary/{language}/{word}` (including a shared sense or word), and
+`/play/cardgame/{roomId}`. Cards, decks and books use public reads. A
+dictionary image uses the same sense prefix as the link. A room preview
+reads the table once on display with the viewer's credentials. Opening the
+table leaves joining to the player. A preview never records a share open.

@@ -523,6 +523,8 @@ export const api = {
       body: JSON.stringify({ id: cardId, language, ...updates }),
     }),
   deleteCard: (cardId: string) => request<void>(`/cards/${cardId}`, { method: 'DELETE' }),
+  cardgameRoom: (id: string) =>
+    request<{ status: 'LOBBY' | 'ACTIVE' | 'FINISHED'; players: unknown[]; seats: number }>(`/cardgame/rooms/${encodeURIComponent(id)}`),
   publicSharedCard: (publicId: string) => publicRequest<SharedCardView>(`/public/shares/cards/${publicId}`),
   publicSharedDeck: (shareId: string) =>
     publicRequest<SharedDeckView>(`/public/shares/decks/${encodeURIComponent(shareId)}`),

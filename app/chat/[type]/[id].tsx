@@ -20,6 +20,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TFunction } from 'i18next';
 import type { Channel } from 'stream-chat';
 
+import { ChatPreview, openEmbed } from '@/components/chat-embed';
+import { chatEmbed } from '@/src/chat-embed';
 import { ChatAvatar } from '@/components/chat-avatar';
 import { MessageActionsSheet, type MessageAction } from '@/components/message-actions';
 import { relativeTime } from '@/src/card-utils';
@@ -517,8 +519,18 @@ function Bubble({
   const { colors } = useTheme();
   const styles = useStyles();
 
+  const embed = message.deleted ? null : chatEmbed(message.text, config.webBaseUrl);
+  const showNotice = useNotice();
   return (
     <Pressable
+      accessibilityRole={embed ? 'link' : undefined}
+      onPress={embed ? async () => {
+        try {
+          await openEmbed(embed);
+        } catch {
+          showNotice({ title: t('Could not open this link.') });
+        }
+      } : undefined}
       disabled={!onLongPress}
       onLongPress={onLongPress}
       delayLongPress={300}
@@ -546,15 +558,21 @@ function Bubble({
           </Text>
         </View>
       )}
-      <View style={styles.bubbleLine}>
-        <Text
+      {embed && (
+        <>
+          {!!embed.caption && <Text style={[styles.messageText, message.own && styles.messageTextOwn]}>{embed.caption}</Text>}
+          <ChatPreview link={embed} />
+        </>
+      )}
+      <View style={[styles.bubbleLine, embed && { justifyContent: 'flex-end' }]}>
+        {!embed && <Text
           style={[
             styles.messageText,
             message.own && styles.messageTextOwn,
             message.deleted && styles.messageTextDeleted,
           ]}>
           {message.text}
-        </Text>
+        </Text>}
         <View style={styles.meta}>
           <Text style={[styles.stamp, message.own && styles.stampOwn]}>{clockTime(message.createdAt)}</Text>
           {read && <Ionicons name="checkmark-done" size={13} color={colors.white} style={styles.readMark} />}
