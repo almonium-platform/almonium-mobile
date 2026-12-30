@@ -625,11 +625,12 @@ export default function LookupScreen() {
 }
 
 /** Each parent entry owns its selection, pronunciation player, examples and save state. */
-function WordSheet({
-  lookup, language, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children,
+export function WordSheet({
+  lookup, language, sourceTitle, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children,
 }: {
   lookup: DiscoverLookup;
   language: string;
+  sourceTitle?: string;
   startingSense: number;
   focusedGroup: number | null;
   targetHeading: React.RefObject<View | null>;
@@ -714,6 +715,7 @@ function WordSheet({
       draft.partOfSpeech = selectedSense.partOfSpeech || undefined;
       draft.selectedSense = `${selectedSense.index}: ${meanings.join(', ')}`;
       draft.sourceContext = lookup.sourceContext || undefined;
+      if (sourceTitle) draft.sourceBookTitle = sourceTitle;
       await api.createCard(draft);
     },
     onSuccess: async () => {

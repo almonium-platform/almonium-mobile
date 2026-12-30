@@ -282,3 +282,24 @@ it('uses the bearer credential for private observations and paged history', asyn
     member.mockRestore();
   }
 });
+
+it('creates a daily story only on request and keeps reads and bookmarks private', async () => {
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'daily'} as NonNullable<typeof auth.currentUser>);
+  const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    await api.dailyRead('EN');
+    await api.createDailyRead('EN', false);
+    await api.dailyHistory('EN', true, '2026-12-30');
+    await api.openDailyRead('EN', 'story');
+    await api.bookmarkDailyRead('EN', 'story', false);
+    const offset = -new Date().getTimezoneOffset();
+    expect(fetchMock.mock.calls.map(([url, init]) => [url.split('/daily-reads/')[1], init.method ?? 'GET'])).toEqual([
+      [`EN?offset=${offset}`, 'GET'], [`EN?offset=${offset}&queue=false`, 'POST'],
+      ['EN/history?saved=true&before=2026-12-30', 'GET'], ['EN/story', 'GET'], ['EN/story/bookmark?saved=false', 'PUT'],
+    ]);
+    for (const [, init] of fetchMock.mock.calls) expect(init.headers.Authorization).toBe('Bearer daily');
+  } finally {
+    member.mockRestore();
+  }
+});

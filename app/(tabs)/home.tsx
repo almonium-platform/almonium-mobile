@@ -97,6 +97,10 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>
+        <Pressable accessibilityRole="link" style={({pressed}) => [styles.inlineAction, {minHeight: 44}, pressed && styles.pressed]}
+          onPress={() => router.push({pathname: '/daily-read', params: {language}})}>
+          <Text style={styles.link}>{t('Your daily read')}</Text>
+        </Pressable>
         {loading ? (
           <View style={styles.loadingCard}><ActivityIndicator size="large" color={colors.primary} /></View>
         ) : !hasActivity ? (

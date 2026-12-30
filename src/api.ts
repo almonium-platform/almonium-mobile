@@ -1,3 +1,4 @@
+import type { DailyShelf, DailyHistory, Issue } from './daily-read';
 import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
 import { parseAffixes, parseFormations } from './affixes';
@@ -447,6 +448,15 @@ export const api = {
   wordHistory: (language: string, entry: string, offset: number) =>
     request<HistoryPage>(`/encounters/${encodeURIComponent(language)}?${new URLSearchParams({...entry && {entry}, offset: String(offset)})}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
+  dailyRead: (language: string) =>
+    request<DailyShelf>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}`),
+  createDailyRead: (language: string, queue: boolean) =>
+    request<Issue>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}&queue=${queue}`, {method: 'POST'}),
+  dailyHistory: (language: string, saved: boolean, before?: string) =>
+    request<DailyHistory>(`/daily-reads/${language}/history?saved=${saved}${before ? '&before=' + before : ''}`),
+  openDailyRead: (language: string, id: string) => request<Issue>(`/daily-reads/${language}/${id}`),
+  bookmarkDailyRead: (language: string, id: string, saved: boolean) =>
+    request<void>(`/daily-reads/${language}/${id}/bookmark?saved=${saved}`, {method: 'PUT'}),
   decks: (language: string) => request<Library>(`/study-decks/${language}`),
   deckCount: (language: string, rules: Rules, signal?: AbortSignal) =>
     request<{ words: number; meanings: number }>(`/study-decks/${language}/count`, {
