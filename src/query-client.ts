@@ -16,11 +16,13 @@ focusManager.setEventListener((setFocused) => {
 });
 
 onlineManager.setEventListener((setOnline) =>
-  NetInfo.addEventListener((state) => setOnline(Boolean(state.isConnected))),
+  NetInfo.addEventListener((state) => setOnline(state.isConnected !== false && state.isInternetReachable !== false)),
 );
 
 export const queryClient = new QueryClient({
   defaultOptions: {
+    // User actions finish now. The API rejects offline requests, and local actions still work.
+    mutations: { networkMode: 'always' },
     queries: {
       staleTime: 30_000,
       retry: (failureCount, error) => {
@@ -30,6 +32,9 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// The manifest is on the device, including on a cold start with no network.
+queryClient.setQueryDefaults(['offline-books'], { networkMode: 'always' });
 
 export const queryPersister = createAsyncStoragePersister({
   storage: AsyncStorage,

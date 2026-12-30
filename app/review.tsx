@@ -163,6 +163,12 @@ export default function ReviewScreen() {
     return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
   }
 
+  if (summary.isPaused && !session && !result) {
+    return <SafeAreaView style={styles.center}>
+      <Text style={styles.stateTitle}>{t('You’re offline.')}</Text>
+      <Button variant="secondary" onPress={leave}>{t('Back to Review')}</Button>
+    </SafeAreaView>;
+  }
   if ((summary.isError && !summary.data) || !language) {
     return (
       <SafeAreaView style={styles.center}>

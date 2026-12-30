@@ -87,6 +87,8 @@ export default function LibraryScreen() {
         )}
         ListEmptyComponent={(catalogue.isLoading || query.isLoading) && !books.length ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : catalogue.isPaused && !catalogue.data && !books.length ? (
+          <Text style={styles.status}>{t('You’re offline.')}</Text>
         ) : catalogue.isError && !books.length ? (
           <View style={styles.empty}>
             <Text style={styles.status}>{catalogue.error instanceof Error ? catalogue.error.message : t('The library would not open.')}</Text>

@@ -207,7 +207,8 @@ export default function InboxScreen() {
             </View>
           </Pressable>
         )}
-        ListEmptyComponent={
+        ListEmptyComponent={query.isPaused && !query.data ?
+          <View style={styles.empty}><Text style={styles.emptyTitle}>{t('You’re offline.')}</Text></View> :
           <View style={styles.empty}>
             <Ionicons
               name={query.isError ? 'cloud-offline-outline' : 'notifications-off-outline'}

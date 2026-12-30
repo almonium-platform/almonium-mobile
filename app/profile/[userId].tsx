@@ -43,6 +43,7 @@ export default function UserProfileScreen() {
   }
 
   if (profile.isLoading) return <SafeAreaView style={styles.center}><Text style={styles.meta}>{t('Loading reader…')}</Text></SafeAreaView>;
+  if (profile.isPaused && !profile.data) return <SafeAreaView style={styles.center}><Text style={styles.meta}>{t('You’re offline.')}</Text></SafeAreaView>;
   if (profile.isError || !profile.data) return (
     <SafeAreaView style={styles.center}>
       <Ionicons name="person-outline" size={42} color={colors.primary} />

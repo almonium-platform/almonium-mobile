@@ -141,6 +141,9 @@ export default function BookDetailsScreen() {
     );
   }
 
+  if (query.isPaused && !query.data) {
+    return <Screen contentStyle={styles.center}><Text style={styles.errorText}>{t('You’re offline.')}</Text></Screen>;
+  }
   if (query.isError || !query.data) {
     return (
       <Screen contentStyle={styles.center}>

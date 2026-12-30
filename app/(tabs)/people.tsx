@@ -110,7 +110,8 @@ export default function PeopleScreen() {
                 </View>
                 {submittedSearch.length >= 3 && (
                   <View style={styles.results}>
-                    {results.isLoading ? <ActivityIndicator color={colors.primary} /> :
+                    {results.isPaused && !results.data ? <Text style={styles.emptyCopy}>{t('You’re offline.')}</Text> :
+                      results.isLoading ? <ActivityIndicator color={colors.primary} /> :
                       results.data?.length ? results.data.map((user) => <SearchResult key={user.id} user={user} />) :
                         <Text style={styles.emptyCopy}>{t('No reader matched @{handle}.', { handle: submittedSearch })}</Text>}
                   </View>
@@ -139,7 +140,9 @@ export default function PeopleScreen() {
             </View>
           </View>
         )}
-        ListEmptyComponent={activeQuery.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : (
+        ListEmptyComponent={activeQuery.isPaused && !activeQuery.data ?
+          <View style={styles.empty}><Text style={styles.emptyTitle}>{t('You’re offline.')}</Text></View> :
+          activeQuery.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} /> : (
           <View style={styles.empty}>
             <Ionicons name={section === 'blocked' ? 'shield-outline' : 'people-outline'} size={40} color={colors.primary} />
             <Text style={styles.emptyTitle}>{section === 'friends' ? t('No friends here yet') : section === 'requests' ? t('No open requests') : t('Nobody is blocked')}</Text>

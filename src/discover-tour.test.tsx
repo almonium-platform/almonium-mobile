@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 
@@ -118,6 +118,36 @@ async function renderSheet(response: {entry: string; language: string; senses: u
     client.clear();
   }
 }
+
+it.each(['book', 'two words', 'a '.repeat(120).trim()])('keeps offline input editable and submits %s from the keyboard after reconnect', async text => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.assign(route, {text: '', language: 'EN', response: {entry: text, language: 'EN', senses: []}});
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  onlineManager.setOnline(false);
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    const field = () => screen.root.find(node => !!node.props.onSubmitEditing);
+    expect(field().props.submitBehavior).toBe('blurAndSubmit');
+    await act(async () => field().props.onChangeText(text));
+    await act(async () => field().props.onSubmitEditing());
+    expect(visible(screen.root)).toContain('You’re offline.');
+    expect(visible(screen.root)).not.toContain('Opening the entry…');
+    expect(screen.root.findByProps({accessibilityLabel: 'Look up'}).props.disabled).toBe(false);
+    expect(client.getMutationCache().getAll()).toHaveLength(0);
+    await act(async () => onlineManager.setOnline(true));
+    expect(visible(screen.root)).not.toContain('You’re offline.');
+    expect(field().props.value).toBe(text);
+    route.text = text;
+    await act(async () => field().props.onSubmitEditing());
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(visible(screen.root)).toContain(text === 'book' ? 'book' : 'Your sentence');
+  } finally {
+    await act(async () => screen.unmount());
+    onlineManager.setOnline(true);
+    client.clear();
+  }
+});
 
 it('shows a saved whole-text breakdown with a single row per expression without requesting another analysis', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

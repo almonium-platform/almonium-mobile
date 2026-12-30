@@ -39,6 +39,7 @@ import { api, ApiError } from '@/src/api';
 import { GoogleTranslateCredit } from '@/components/google-translate-credit';
 import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
+import { useOnline } from '@/src/use-online';
 import { useAuth } from '@/src/auth-context';
 import { restInOriginal } from '@/src/book-sample';
 import { isUnavailableInCountry } from '@/src/http-errors';
@@ -400,11 +401,14 @@ export default function ReaderScreen() {
   const textQuery = useQuery({
     // A published edition's text is public by slug for guest and member alike, so signing in mid-book never reloads it.
     queryKey: slug ? ['public-book-text', slug] : ['book-text', firebaseUser?.uid, bookId],
+    // Try storage before pausing a missing download until reconnect.
+    networkMode: 'offlineFirst',
     queryFn: async () => (await readDownloadedBook(bookId)) ?? (slug ? api.publicBookText(slug) : api.bookText(bookId)),
     enabled: canOpen,
     staleTime: 10 * 60_000,
   });
   const infoQuery = useQuery({
+    networkMode: 'offlineFirst',
     queryKey: guest ? ['public-book-info', slug] : ['book-info', firebaseUser?.uid, bookId],
     queryFn: async () => {
       if (guest) {
@@ -474,18 +478,19 @@ export default function ReaderScreen() {
   const companion = companionChoice === noCompanion ? undefined
     : chooseCompanion(variants, bookId, companionChoice ?? params.parallel, profile?.fluentLangs ?? []);
   const parallelLanguage = companion?.language;
-  const parallelActive = settings.parallel !== 'off' && Boolean(companion?.editionSlug && primarySlug);
+  const wantsParallel = settings.parallel !== 'off' && Boolean(companion?.editionSlug && primarySlug);
   const parallelMode = parallelModes.find(mode => mode.value === settings.parallel);
   const canStudyCompanion = guest || profile?.learners.some(learner => learner.active && learner.language === companion?.language);
-  const swapParams = parallelActive && canStudyCompanion
-    ? swapReaderParams(primaryEdition, companion, readingChapter?.anchor)
-    : undefined;
   const parallelQuery = useQuery({
     queryKey: ['book-parallel-edition', primarySlug, companion?.editionSlug],
     queryFn: () => api.publicParallelEditionText(primarySlug!, companion!.editionSlug!),
-    enabled: parallelActive && !authLoading,
+    enabled: wantsParallel && !authLoading,
     staleTime: 10 * 60_000,
   });
+  const parallelActive = wantsParallel && !(parallelQuery.isPaused && !parallelQuery.data);
+  const swapParams = parallelActive && canStudyCompanion
+    ? swapReaderParams(primaryEdition, companion, readingChapter?.anchor)
+    : undefined;
   const lookupLanguage = readerLookupLanguage(selection, sourceLanguage);
   const translationLanguage = guest
     ? guestTranslationLanguage(getLocales().map((locale) => locale.languageTag), lookupLanguage)
@@ -1083,6 +1088,7 @@ export default function ReaderScreen() {
   const loading = !settingsLoaded || companionChoice === undefined || authLoading || textQuery.isLoading || infoQuery.isLoading || (parallelActive && parallelQuery.isLoading);
   // 451 on the book itself is a plain page of its own; on the companion it is a reason in the usual error.
   const unavailable = isUnavailableInCountry(textQuery.error) || isUnavailableInCountry(infoQuery.error);
+  const offline = (textQuery.isPaused && !textQuery.data) || (infoQuery.isPaused && !infoQuery.data);
   const error = unavailable ? null : textQuery.error || infoQuery.error || (parallelActive ? parallelQuery.error : null);
   const errorMessage = isUnavailableInCountry(error)
     ? t('It isn’t available in your country.')
@@ -1213,6 +1219,7 @@ export default function ReaderScreen() {
           <Text style={styles.status}>{t('Opening at your last page…')}</Text>
         </View>
       )}
+      {offline && !loading && !unavailable && !error && <View style={styles.center}><Text style={styles.status}>{t('You’re offline.')}</Text></View>}
       {error && (
         <View style={styles.center}>
           <Text style={styles.errorTitle}>{t('This page would not open.')}</Text>
@@ -1690,6 +1697,7 @@ function ReaderTranslation({ text, source, target, signIn, bookTitle, chapter }:
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
+  const online = useOnline();
   const translation = useMutation({
     mutationFn: () => api.translatePassage(source, target, [text], 'reader'),
     onSuccess: lines => {
@@ -1703,7 +1711,7 @@ function ReaderTranslation({ text, source, target, signIn, bookTitle, chapter }:
     {translation.data ? <>
       <Text selectable style={styles.sheetTitle}>{translation.data[0]}</Text>
       <GoogleTranslateCredit />
-    </> : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
+    </> : !online ? <Text style={styles.status}>{t('You’re offline.')}</Text> : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
       {translation.isError && <Text style={styles.status}>{translation.error instanceof ApiError && translation.error.status === 429
         ? t('Translation limit reached. Try again later.') : t('Translation unavailable. Try again.')}</Text>}
       <Button onPress={signIn ?? (() => translation.mutate())}>

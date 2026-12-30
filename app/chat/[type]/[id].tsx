@@ -1,3 +1,4 @@
+import { useOnline } from '@/src/use-online';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -57,6 +58,7 @@ export default function ChatRoomScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const showNotice = useNotice();
+  const online = useOnline();
   const { client, status, error, userId } = useChat();
   const params = useLocalSearchParams<{
     type: string;
@@ -204,13 +206,17 @@ export default function ChatRoomScreen() {
   }, [dividerIndex, ready]);
 
   const title = snapshot.title || params.title || t('Chat');
-  const unavailable = status !== 'ready' ? chatUnavailableCopy(status, error) : roomError;
+  const unavailable = !online ? t('You’re offline.') : status !== 'ready' ? chatUnavailableCopy(status, error) : roomError;
   const empty = emptyCopy(type, channelId, t);
 
   async function send() {
     const channel = channelRef.current;
     const text = draft.trim();
     if (!channel || !text || sending) return;
+    if (!online) {
+      showNotice({ title: t('You’re offline.') });
+      return;
+    }
     setSending(true);
     try {
       await channel.sendMessage({ text, ...(replyTo ? { quoted_message_id: replyTo.id } : {}) });
@@ -340,7 +346,7 @@ export default function ChatRoomScreen() {
             );
           }}
           ListFooterComponent={
-            hasOlder && rows.length > 0 ? (
+            online && hasOlder && rows.length > 0 ? (
               <ActivityIndicator style={styles.olderLoader} color={colors.metadata} />
             ) : null
           }

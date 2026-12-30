@@ -121,6 +121,8 @@ export default function GuestLibraryScreen() {
         ListEmptyComponent={
           books.isLoading ? (
             <ActivityIndicator color={colors.primary} style={styles.loading} />
+          ) : books.isPaused && !books.data ? (
+            <Text style={styles.status}>{t('You’re offline.')}</Text>
           ) : books.isError ? (
             <View style={styles.empty}>
               <Text style={styles.status}>{books.error instanceof Error ? books.error.message : t('The library would not open.')}</Text>

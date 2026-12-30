@@ -78,6 +78,12 @@ export function SharedLinkScreen({ kind, id }: { kind: 'card' | 'deck'; id: stri
   if (view.isLoading) {
     return <View style={styles.center}><Text style={styles.copy}>{t('Opening the link…')}</Text></View>;
   }
+  if (view.isPaused && !view.data) {
+    return <SafeAreaView style={styles.center}>
+      <Text style={styles.copy}>{t('You’re offline.')}</Text>
+      <Button onPress={() => router.replace('/')}>{t('Open Almonium')}</Button>
+    </SafeAreaView>;
+  }
   if (view.isError || !view.data || view.data.status !== 'ACTIVE') {
     return (
       <SafeAreaView style={styles.center}>

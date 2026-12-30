@@ -82,6 +82,9 @@ export default function LearningItemScreen() {
     }
   }
 
+  if (cardQuery.isPaused && !cardQuery.data) {
+    return <Screen contentStyle={styles.center}><Text style={styles.caption}>{t('You’re offline.')}</Text></Screen>;
+  }
   if (cardQuery.isError) {
     return (
       <Screen contentStyle={styles.center}>

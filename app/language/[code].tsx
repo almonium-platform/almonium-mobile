@@ -97,7 +97,7 @@ export default function LanguageRecordScreen() {
                 ? t('Set aside on {date}. Everything is kept.', { date: formatDay(languageRhythm.setAsideAt) })
                 : t('Set aside. Everything is kept.')}
           </Text>
-          {!active && (
+          {!active && policy.isPaused ? <Text style={styles.copy}>{t('You’re offline.')}</Text> : !active && (
             <View style={styles.activate}>
               <Button loading={activate.isPending} disabled={inCooldown || policy.isLoading} onPress={() => activate.mutate()}>
                 {t('Make active')}
@@ -130,7 +130,7 @@ export default function LanguageRecordScreen() {
         <View style={styles.section}>
           <Text style={styles.eyebrow}>{t('Your words')}</Text>
           <Text style={styles.sectionTitle}>
-            {due
+            {(review.isPaused && !review.data) || (cards.isPaused && !cards.data && !stats.data) ? t('You’re offline.') : due
               ? active ? t('{count} due', { count: due }) : t('{count} due when you come back', { count: due })
               : wordsKept ? t('Nothing due right now') : t('Nothing kept yet')}
           </Text>

@@ -50,7 +50,8 @@ export default function AuthorsScreen() {
       }} />
       {!directory.data || (selected && !books.data) ? (
         <View style={styles.message}>
-          {directory.isError || books.isError ? <>
+          {(directory.isPaused && !directory.data) || (books.isPaused && !books.data && selected) ?
+            <Text style={styles.note}>{t('You’re offline.')}</Text> : directory.isError || books.isError ? <>
             <Text accessibilityRole="alert" style={styles.note}>{t('We couldn’t load the authors.')}</Text>
             <Button onPress={() => { void directory.refetch(); void books.refetch(); }}>{t('Try again')}</Button>
           </> : <ActivityIndicator accessibilityLabel={t('Loading…')} color={colors.primary} />}

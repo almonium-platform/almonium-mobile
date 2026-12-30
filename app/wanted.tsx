@@ -71,6 +71,8 @@ export default function WantedScreen() {
 
         {query.isLoading && !data ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : query.isPaused && !data ? (
+          <Text style={styles.status}>{t('You’re offline.')}</Text>
         ) : query.isError && !data ? (
           <View style={styles.empty}>
             <Text style={styles.status}>{query.error instanceof Error ? query.error.message : t('Something went wrong. Try again.')}</Text>

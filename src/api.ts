@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import type { DailyShelf, DailyHistory, Issue } from './daily-read';
 import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
@@ -64,8 +65,13 @@ export class ApiError extends Error {
   }
 }
 
+function requireConnection() {
+  if (!onlineManager.isOnline()) throw new ApiError(t('You’re offline.'), 0);
+}
+
 /** Gives up after `timeoutMs`, or the moment the caller's own `init.signal` is aborted. */
 async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 15_000) {
+  requireConnection();
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timeout = setTimeout(abort, timeoutMs);
@@ -74,6 +80,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
+    requireConnection();
     if (error instanceof Error && error.name === 'AbortError') {
       throw new ApiError(t('The server took too long to respond'), 0);
     }
@@ -93,6 +100,7 @@ async function authorizedFetch(path: string, init: RequestInit = {}, forceRefres
   const user = auth.currentUser;
   if (!user) throw new ApiError(t('Sign in required'), 401);
 
+  requireConnection();
   const token = await user.getIdToken(forceRefresh);
   return fetchWithTimeout(`${config.apiBaseUrl}${path}`, {
     ...init,
@@ -218,7 +226,7 @@ export const api = {
         const temporary = error instanceof ApiError
           ? [0, 408, 500, 502, 503, 504].includes(error.status)
           : error instanceof TypeError;
-        if (!accepted || !temporary || failures >= 3) throw error;
+        if (!onlineManager.isOnline() || !accepted || !temporary || failures >= 3) throw error;
         await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** failures));
         failures++;
         continue;

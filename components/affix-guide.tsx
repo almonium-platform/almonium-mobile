@@ -56,6 +56,7 @@ export function AffixGuide({ language, form, word, open }: Props) {
   }
   if (!catalogue.data) {
     if (!form) return null;
+    if (catalogue.isPaused) return null;
     return catalogue.isError ? (
       <Pressable accessibilityRole="button" onPress={() => void catalogue.refetch()} style={styles.fold}>
         <Text style={styles.foldText}>{t('Could not load word parts. Try again.')}</Text>

@@ -134,6 +134,7 @@ export default function DecksScreen() {
       </View>
       <Title>{deck?.title ?? t('Decks')}</Title>
       {!firebaseUser || !language ? <Body>{t('Choose an active language and try again.')}</Body>
+        : !data && library.isPaused ? <Body>{t('You’re offline.')}</Body>
         : !data && library.isError ? <>
           <Body>{t('Couldn’t load your decks.')}</Body>
           <Button onPress={() => library.refetch()}>{t('Try again')}</Button>
@@ -160,7 +161,7 @@ export default function DecksScreen() {
               {data.active && !!deck.id && !dirty && <Body muted>{t('Saved')}</Body>}
             </View>
           </>}
-          {!result && page.isError ? <>
+          {!result && page.isPaused ? <Body>{t('You’re offline.')}</Body> : !result && page.isError ? <>
             <Body>{t('Couldn’t load these meanings.')}</Body>
             <Button onPress={() => page.refetch()}>{t('Try again')}</Button>
           </> : !result ? <ActivityIndicator color={colors.primary} />
@@ -281,7 +282,7 @@ function Builder({uid, language, initial, facets, close, preview}: {
             ? t('{words, plural, one {# word} other {# words}} · {meanings, plural, one {# meaning} other {# meanings}}', {
                 words: count.data.words, meanings: count.data.meanings,
               })
-            : count.isError ? t('Count unavailable') : t('Counting…')}
+            : count.isPaused ? t('You’re offline.') : count.isError ? t('Count unavailable') : t('Counting…')}
         </Text>
         <Text numberOfLines={2} style={styles.meta}>{summary}</Text>
       </View>

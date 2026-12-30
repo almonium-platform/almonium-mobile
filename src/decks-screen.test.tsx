@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 import './i18n';
@@ -47,6 +47,25 @@ async function renderDecks() {
   await settle();
   return {press, screen, close: () => act(() => { screen.unmount(); client.clear(); })};
 }
+
+it('replaces an offline deck spinner with a message and loads the decks on reconnect', async () => {
+  api.decks.mockResolvedValue(library);
+  onlineManager.setOnline(false);
+  const {screen, close} = await renderDecks();
+  try {
+    expect(JSON.stringify(screen.toJSON())).toContain('You’re offline.');
+    expect(JSON.stringify(screen.toJSON())).not.toContain('Spinner');
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(JSON.stringify(screen.toJSON())).toContain('Greetings');
+  } finally {
+    await close();
+    onlineManager.setOnline(true);
+    api.decks.mockClear();
+  }
+});
 
 it('opens the selected language, previews a rule, keeps a revealed sense and saves the deck', async () => {
   api.decks.mockResolvedValue(library);

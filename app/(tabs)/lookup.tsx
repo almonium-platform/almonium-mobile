@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PronunciationButton, accentName } from '@/components/pronunciation-button';
+import { useOnline } from '@/src/use-online';
 import { usePronunciation } from '@/src/use-pronunciation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -128,6 +129,7 @@ export default function LookupScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
+  const online = useOnline();
   const params = useLocalSearchParams<{ text?: string }>();
   const { firebaseUser, profile } = useAuth();
   const queryClient = useQueryClient();
@@ -247,13 +249,20 @@ export default function LookupScreen() {
   });
 
   const {mutate: lookupEntry, reset: resetLookup} = lookupMutation;
-  const {mutate: recognizeEntry} = recognition;
+  const {mutate: recognizeEntry, reset: resetRecognition} = recognition;
+  // Discard an interrupted search so it cannot overwrite a newer entry after reconnect.
+  useEffect(() => {
+    if (online || !(lookupMutation.isPending || recognition.isPending)) return;
+    routeVersion.current++;
+    resetRecognition();
+    resetLookup();
+  }, [online, lookupMutation.isPending, recognition.isPending, resetLookup, resetRecognition]);
   const {refetch: refetchPassage} = resolution;
   const routeInput = useCallback((text: string) => {
     const version = ++routeVersion.current;
     const form = affixQuery(text, language);
     setAffix(form);
-    if (form) {
+    if (form || !online) {
       setPassage('');
       setLookup(null);
       resetLookup();
@@ -278,7 +287,7 @@ export default function LookupScreen() {
         lookupEntry({entry: text, version});
       } else showPassage();
     }});
-  }, [language, passage, refetchPassage, recognizeEntry, lookupEntry, resetLookup]);
+  }, [online, language, passage, refetchPassage, recognizeEntry, lookupEntry, resetLookup]);
 
   useEffect(() => {
     const sharedText = typeof params.text === 'string' ? params.text.trim().slice(0, 500) : '';
@@ -291,7 +300,7 @@ export default function LookupScreen() {
   // While the entry is being written the sheet asks, quietly, how the writing stands, one held request after
   // another, and once it is published looks the word up again, a single time, and shows it. It stops when the
   // reader looks something else up or leaves the tab, and after five minutes says "later" instead.
-  const awaited = lookup && !lookupMutation.isPending && wantedPolls(lookup) ? lookup : null;
+  const awaited = online && lookup && !lookupMutation.isPending && wantedPolls(lookup) ? lookup : null;
   useFocusEffect(
     useCallback(() => {
       if (!awaited) return;
@@ -355,9 +364,10 @@ export default function LookupScreen() {
     void AsyncStorage.setItem(lookupLanguageKey, next);
   }
 
+  const searching = lookupMutation.isPending || recognition.isPending;
   function submit() {
     const input = search.trim().replace(/\s+/g, ' ');
-    if (!input) return;
+    if (!input || searching) return;
     Keyboard.dismiss();
     routeInput(input);
   }
@@ -374,6 +384,11 @@ export default function LookupScreen() {
     if (!entry) return;
     setAffix(null);
     setSearch(entry);
+    if (!online) {
+      setLookup(null);
+      scroll.current?.scrollTo({y: 0, animated: false});
+      return;
+    }
     lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId, wordStart, tokenIndex });
   }
 
@@ -403,6 +418,7 @@ export default function LookupScreen() {
             placeholder={t('A word or a sentence in {language}', { language: languageName(language) })}
             placeholderTextColor={colors.metadata}
             returnKeyType="search"
+            submitBehavior="blurAndSubmit"
             multiline
             maxLength={firebaseUser ? 500 : 400}
             style={styles.input}
@@ -412,19 +428,20 @@ export default function LookupScreen() {
               <Ionicons name="close-circle" size={20} color={colors.metadata} />
             </Pressable>
           )}
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Look up')} accessibilityState={{ busy: lookupMutation.isPending }}
-            disabled={!search.trim() || lookupMutation.isPending} onPress={submit}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Look up')} accessibilityState={{ busy: searching }}
+            disabled={!search.trim() || searching} onPress={submit}
             style={({ pressed }) => [styles.submit, !search.trim() && styles.submitOff, pressed && styles.submitPressed]}>
             <Ionicons name="arrow-forward" size={20} color={search.trim() ? colors.onPrimary : colors.metadata} />
           </Pressable>
         </View>
-        {recognition.isError && <Text style={styles.saveError}>{t('Could not check this expression. Please try again.')}</Text>}
+        {!online && <Text accessibilityLiveRegion="polite" style={styles.subhead}>{t('You’re offline.')}</Text>}
+        {online && recognition.isError && <Text style={styles.saveError}>{t('Could not check this expression. Please try again.')}</Text>}
 
         {(affix || (!lookup && !search.trim() && !passage && !lookupMutation.isPending)) && (
           <AffixGuide key={affix ?? language} language={language} form={affix} open={openPart} />
         )}
 
-        {Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <ActivityIndicator color={colors.primary} />}
+        {online && Boolean(passage) && (resolution.isPending || resolution.data?.status === 'pending') && <ActivityIndicator color={colors.primary} />}
         {Boolean(passage) && (resolution.isError || resolution.data?.status === 'failed') && (
           <Text style={styles.errorText}>{t('This text could not be broken down. Please try again.')}</Text>
         )}
@@ -493,7 +510,7 @@ export default function LookupScreen() {
               })}
             </View>
             {unresolved && profile?.premium && (
-              resolvingHere && resolve.isPending ? <ActivityIndicator color={colors.primary} /> :
+              online && resolvingHere && resolve.isPending ? <ActivityIndicator color={colors.primary} /> :
               <Button onPress={() => {
                 routeVersion.current++;
                 setLookup(null);
@@ -512,14 +529,14 @@ export default function LookupScreen() {
           </View>
         )}
 
-        {lookupMutation.isPending && (
+        {online && lookupMutation.isPending && (
           <View style={styles.loading}>
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.subhead}>{t('Opening the entry…')}</Text>
           </View>
         )}
 
-        {lookupMutation.isError && (
+        {online && lookupMutation.isError && (
           <View style={styles.error}>
             <Ionicons name="cloud-offline-outline" size={22} color={colors.danger} />
             <Text style={styles.errorText}>
@@ -670,6 +687,7 @@ export function WordSheet({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
+  const online = useOnline();
   const { firebaseUser, profile } = useAuth();
   const queryClient = useQueryClient();
   const showNotice = useNotice();
@@ -780,6 +798,8 @@ export function WordSheet({
     try {
       const book = await queryClient.fetchQuery({
         queryKey: ['public-book', editionSlug],
+        networkMode: 'always',
+        retry: false,
         queryFn: () => api.publicBook(editionSlug),
         staleTime: 10 * 60_000,
       });
@@ -1153,7 +1173,7 @@ export function WordSheet({
         ) : lookup.miss ? (
           <View style={styles.emptyNotice}>
             <View style={styles.emptyNoticeHeading}>
-              {wantedPolls(lookup) && <ActivityIndicator size="small" color={colors.primary} />}
+              {online && wantedPolls(lookup) && <ActivityIndicator size="small" color={colors.primary} />}
               <Text style={[styles.emptyNoticeTitle, styles.emptyNoticeHeadingText]}>
                 {missCopy(lookup.miss, lookup.entry, languageName(lookup.language), t, lookup.wanted).title}
               </Text>

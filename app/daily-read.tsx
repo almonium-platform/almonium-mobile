@@ -80,7 +80,8 @@ function Daily({uid, language}: {uid: string; language: string}) {
     {story ? <Story key={story.id} issue={story} uid={uid} language={language} /> :
       <ScrollView key={tab} contentContainerStyle={styles.content}>
         <SectionLabel>{languageName(language)}</SectionLabel>
-        {query.isPaused || query.isError ? <Button variant="text" onPress={() => void query.refetch()}>{t('Couldn’t load your reads. Try again')}</Button>
+        {query.isPaused && !query.data ? <Body>{t('You’re offline.')}</Body>
+          : query.isError ? <Button variant="text" onPress={() => void query.refetch()}>{t('Couldn’t load your reads. Try again')}</Button>
           : query.isPending ? <Body>{t('Opening story…')}</Body>
           : tab === 'today' && data ? <>
             <Title>{t('A story for {day}', {day: date(data.day)})}</Title>
@@ -239,7 +240,7 @@ function DailyWord({selection, language, title, open, close}: {
         openWord={(entry, context, code, sense, resolved) => open({entry, context, language: code, sense, resolved})}
         openPart={entry => open({entry})} onLimit={() => setLimit(true)} requestEntry={null}>
         <Button variant="text" onPress={close}>{t('Back to the story')}</Button>
-      </WordSheet> : lookup.isError || lookup.isPaused ?
+      </WordSheet> : lookup.isPaused ? <Body>{t('You’re offline.')}</Body> : lookup.isError ?
         <Button variant="text" onPress={() => void lookup.refetch()}>{t('Couldn’t open this word. Try again')}</Button>
         : <Body>{t('Opening the entry…')}</Body>}
     </Sheet>

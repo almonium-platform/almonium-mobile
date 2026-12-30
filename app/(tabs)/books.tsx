@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { onlineManager, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { AppHeader } from '@/components/app-header';
 import { BookCover } from '@/components/book-cover';
 import { BookTile, tileGap, useTileGrid } from '@/components/book-tile';
 import { Sheet } from '@/components/sheet';
+import { useOnline } from '@/src/use-online';
 import { useShelfAction } from '@/src/use-shelf-action';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
@@ -33,11 +34,7 @@ export default function BooksScreen() {
   const styles = useStyles();
   const { firebaseUser, profile } = useAuth();
   const showNotice = useNotice();
-  const online = useSyncExternalStore(
-    useCallback((listen: () => void) => onlineManager.subscribe(listen), []),
-    () => onlineManager.isOnline(),
-    () => true,
-  );
+  const online = useOnline();
   const activeLanguages = useMemo(
     () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) || [],
     [profile?.learners],

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useOnline } from '@/src/use-online';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
@@ -50,6 +51,7 @@ export default function ChatListScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
+  const online = useOnline();
   const { client, status, error, userId } = useChat();
   const channels = useRef<Channel[]>([]);
   const [rows, setRows] = useState<ChannelRow[]>([]);
@@ -64,7 +66,7 @@ export default function ChatListScreen() {
   }, [userId]);
 
   const load = useCallback(async () => {
-    if (!client || !userId) return;
+    if (!online || !client || !userId) return;
     setListError(null);
     setLoading(true);
     try {
@@ -79,7 +81,7 @@ export default function ChatListScreen() {
     } finally {
       setLoading(false);
     }
-  }, [client, rebuild, t, userId]);
+  }, [online, client, rebuild, t, userId]);
 
   useEffect(() => {
     if (!client) {
@@ -97,7 +99,7 @@ export default function ChatListScreen() {
     return () => subscription.unsubscribe();
   }, [client, rebuild]);
 
-  const unavailable = status !== 'ready' ? chatUnavailableCopy(status, error) : listError;
+  const unavailable = !online ? t('You’re offline.') : status !== 'ready' ? chatUnavailableCopy(status, error) : listError;
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -107,7 +109,7 @@ export default function ChatListScreen() {
         contentContainerStyle={styles.list}
         refreshControl={
           client ? (
-            <RefreshControl refreshing={loading && rows.length > 0} onRefresh={load} tintColor={colors.primary} />
+            <RefreshControl refreshing={online && loading && rows.length > 0} onRefresh={load} tintColor={colors.primary} />
           ) : undefined
         }
         ListHeaderComponent={
@@ -152,7 +154,7 @@ export default function ChatListScreen() {
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
-          loading ? (
+          online && loading ? (
             <ActivityIndicator style={styles.loader} color={colors.primary} />
           ) : (
             <View style={styles.empty}>

@@ -36,7 +36,8 @@ export function UnlockSheet({ catalogWorkId, title, visible, onClose }: {
         <Text style={styles.eyebrow} numberOfLines={1}>{title}</Text>
         <Text accessibilityRole="header" style={styles.title}>{t('Where it’s free to read')}</Text>
       </View>
-      {query.isPending && <ActivityIndicator style={styles.spinner} />}
+      {query.isPaused && !query.data && <Text style={styles.note}>{t('You’re offline.')}</Text>}
+      {query.isLoading && <ActivityIndicator style={styles.spinner} />}
       {query.isError && <Text style={styles.note}>{t('The list didn’t load. Try again in a moment.')}</Text>}
       {groups.map((group) => (
         <View key={group.year ?? 'unknown'} style={styles.group}>

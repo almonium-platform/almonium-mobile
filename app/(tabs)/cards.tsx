@@ -65,6 +65,7 @@ export default function CardsScreen() {
         item.sourceContext?.toLocaleLowerCase().includes(needle);
     });
   }, [query.data, search]);
+  const missingReview = review.isPaused && !review.data;
   const due = review.data?.dueCount ?? 0;
 
   function chooseLanguage(code: string) {
@@ -107,6 +108,7 @@ export default function CardsScreen() {
       }
       ListHeaderComponent={
         <View style={styles.header}>
+          {missingReview ? <Text style={styles.hero}>{t('You’re offline.')}</Text> : <>
           <Text style={styles.hero}>
             {review.isLoading ? t('Gathering what is due') : due ? t('{count, plural, one {# word is due} other {# words are due}}', { count: due }) : t('You are clear for now')}
           </Text>
@@ -116,6 +118,7 @@ export default function CardsScreen() {
           {review.isLoading ? <ActivityIndicator style={styles.loader} color={colors.primary} />
             : due ? <Button onPress={() => router.push({ pathname: '/review', params: { language } })}>{t('Start review')}</Button>
               : <View style={styles.caughtUp}><Almo pose="asleep" height={84} /></View>}
+          </>}
           <View style={styles.listHead}>
             <SectionLabel>{t('Saved words')}{query.data?.length ? ` · ${query.data.length}` : ''}</SectionLabel>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/item/new', params: { language } })} style={({ pressed }) => pressed && styles.pressed}>
@@ -153,7 +156,7 @@ export default function CardsScreen() {
         </Pressable>
       )}
       ListEmptyComponent={
-        query.isLoading ? (
+        query.isPaused && !query.data ? (missingReview ? null : <Text style={styles.offline}>{t('You’re offline.')}</Text>) : query.isLoading ? (
           <ActivityIndicator style={styles.loader} size="large" color={colors.primary} />
         ) : (
           <View style={styles.emptyInline}>

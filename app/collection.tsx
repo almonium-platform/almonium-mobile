@@ -61,7 +61,8 @@ export default function CollectionScreen() {
   return (
     <Screen contentStyle={styles.page}>
       <Stack.Screen options={{ title: '' }} />
-      {directory.isPending || shelf.isPending ? <ActivityIndicator /> : !group || !books.length ? (
+      {(directory.isPaused && !directory.data) || (shelf.isPaused && !shelf.data) ?
+        <Text style={styles.body}>{t('You’re offline.')}</Text> : directory.isPending || shelf.isPending ? <ActivityIndicator /> : !group || !books.length ? (
         <Text style={styles.body}>{t('This collection is unavailable.')}</Text>
       ) : <>
         <View style={styles.head}>
@@ -111,6 +112,7 @@ export default function CollectionScreen() {
             ? <WorkRow key={volume.workSlug} row={row} number={ordered ? number : null} start={row.editions.some((edition) => edition.id === start?.id)} language={language} />
             : volume.catalogWorkId ? <MissingRow key={volume.catalogWorkId} volume={volume} number={ordered ? number : null}>
               {volume.requestable && (!firebaseUser ? <LibraryLink label={t('Sign in to request this book')} onPress={signIn} />
+                : wanted.isPaused && !wanted.data ? <Text style={styles.note}>{t('You’re offline.')}</Text>
                 : wanted.isError ? <LibraryLink label={t('Try again')} onPress={() => void wanted.refetch()} />
                 : wanted.isPending ? <ActivityIndicator /> : (
                   <WantButton queueLink catalogWorkId={volume.catalogWorkId} language={language}
@@ -194,6 +196,7 @@ function FollowPill({ label, selected = false, busy = false, onPress }: { label:
 
 function AuthorFollow({ person, uid }: { person: string; uid: string }) {
   const { t } = useTranslation();
+  const styles = useStyles();
   const notice = useNotice();
   const client = useQueryClient();
   const queryKey = ['author-follows', uid];
@@ -207,6 +210,7 @@ function AuthorFollow({ person, uid }: { person: string; uid: string }) {
     },
     onError: () => notice({ title: t('Something went wrong. Try again.'), tone: 'error' }),
   });
+  if (query.isPaused && !query.data) return <Text style={styles.note}>{t('You’re offline.')}</Text>;
   if (query.isError) return <LibraryLink label={t('Try again')} onPress={() => void query.refetch()} />;
   return <FollowPill label={following ? t('Following') : t('Follow')} selected={following} busy={query.isPending || update.isPending} onPress={() => update.mutate(!following)} />;
 }

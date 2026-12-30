@@ -101,8 +101,11 @@ export default function HomeScreen() {
           onPress={() => router.push({pathname: '/daily-read', params: {language}})}>
           <Text style={styles.link}>{t('Your daily read')}</Text>
         </Pressable>
+        {(shelf.isPaused || cards.isPaused || review.isPaused) && <Text style={styles.copy}>{t('You’re offline.')}</Text>}
         {loading ? (
           <View style={styles.loadingCard}><ActivityIndicator size="large" color={colors.primary} /></View>
+        ) : !hasActivity && ((shelf.isPaused && !shelf.data) || (cards.isPaused && !cards.data)) ? (
+          <Button onPress={() => router.push('/(tabs)/books')}>{t('Open the library')}</Button>
         ) : !hasActivity ? (
           <View style={styles.card}>
             <Almo pose="standing" height={96} style={styles.almo} />
@@ -150,7 +153,7 @@ export default function HomeScreen() {
 
         {!loading && (
           <>
-            {hasActivity && (
+            {hasActivity && !(review.isPaused && !review.data) && (
               <View style={[styles.section, styles.dueRow]}>
                 <View style={styles.dueCopy}>
                   <SectionLabel>{t('Due today')}</SectionLabel>
@@ -202,7 +205,7 @@ export default function HomeScreen() {
               </View>
             )}
 
-            {!profile?.premium && (
+            {!profile?.premium && !(cards.isPaused && !cards.data) && (
               <Text style={[styles.section, styles.copy]}>
                 {t('{count} of {limit} free words kept.', { count: savedCount, limit: freeSavedItemLimit })}{' '}
                 <Text onPress={() => router.push('/membership')} style={styles.link}>{t('See what Premium adds')}</Text>
