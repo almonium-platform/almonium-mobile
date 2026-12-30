@@ -253,6 +253,13 @@ export const api = {
     const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes?v=2`);
     return parseAffixes(data, language);
   },
+  grammarTranslation: (ref: string, fluent: string) => {
+    type Translation = {status: string; notes?: {label: string; explanation: string}[]};
+    const path = `/discover/grammar/${encodeURIComponent(fluent)}`;
+    return auth.currentUser
+      ? request<Translation>(path, {method: 'POST', body: JSON.stringify({ref})})
+      : publicPost<Translation>(`/public${path}`, {ref});
+  },
   discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false, wordStart?: number, verbForm?: string) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);

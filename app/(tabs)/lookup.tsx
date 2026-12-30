@@ -25,6 +25,7 @@ import {
   type ViewProps,
 } from 'react-native';
 
+import { GrammarNote } from '@/components/context-grammar';
 import { AppHeader } from '@/components/app-header';
 import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
@@ -537,10 +538,7 @@ export default function LookupScreen() {
                       </Text>
                       {showTranslations && translations.isSuccess && !translation && !!token.unit.definition &&
                         <Text style={styles.hint}>{t('No translation available')}</Text>}
-                      {token.unit.grammar && <View style={styles.grammar}>
-                        <Text style={styles.breakdownTitle}>{token.unit.grammar.label}</Text>
-                        <Text style={styles.subhead}>{token.unit.grammar.explanation}</Text>
-                      </View>}
+                      {token.unit.grammar && <GrammarNote note={token.unit.grammar} language={language} />}
                       {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
                     </>}
                   </Pressable>
@@ -669,10 +667,7 @@ export default function LookupScreen() {
                   </>
                 )}>
                 {index === 0 && !alone && wordTarget && grammar && (
-                  <View style={styles.grammar}>
-                    <Text style={styles.breakdownTitle}>{grammar.label}</Text>
-                    <Text style={styles.subhead}>{grammar.explanation}</Text>
-                  </View>
+                  <GrammarNote note={grammar} language={lookup.language} />
                 )}
                 {index === 0 && wordTarget && pieces.length > 0 && (
                   alone ? <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => separate.reset()}>
@@ -1318,7 +1313,6 @@ const useStyles = createThemedStyles((colors) => ({
   submitPressed: { opacity: 0.8 },
   card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   breakdownToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
-  grammar: { gap: 3, paddingStart: 10, borderStartWidth: 2, borderColor: colors.primary, marginVertical: 6 },
   breakdownTitle: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15, flexShrink: 1 },
   breakdownRow: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.border },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },

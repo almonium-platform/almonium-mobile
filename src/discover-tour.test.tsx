@@ -15,7 +15,7 @@ import { parseDiscoverLookup } from './discover';
 // primitives and device services have no implementation in the Node test environment.
 const route = vi.hoisted(() => ({
   text: '', language: '', level: '', lead: '', response: {}, recognized: false, premium: false,
-  allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translate: vi.fn(), translations: vi.fn(),
+  grammar: vi.fn(), allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translate: vi.fn(), translations: vi.fn(),
   // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
   examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
 }));
@@ -55,6 +55,7 @@ vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
 vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
   translatePassage: async (...args: unknown[]) => route.translate(...args) ?? [],
+  grammarTranslation: route.grammar,
   senseTranslations: route.translations,
   resolvePassage: async () => route.cached() ?? {status: 'unresolved'},
   contextAllowance: route.allowance,
@@ -758,10 +759,14 @@ it('can open a single word of a matched phrase and return without spending an at
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const text = 'She turned the job down';
   Object.assign(route, {text, language: 'EN', recognized: false, response: {
-    contextGrammar: {label: 'Past simple', explanation: 'Turned describes a completed action.', verbForm: 'past'},
+    contextGrammar: {ref: 'saved', index: 1, label: 'Past simple', explanation: 'Turned describes a completed action.', verbForm: 'past'},
     entry: 'turn down', language: 'EN', resolutionStatus: 'matched', contextParts: [[4,10],[19,23]],
     senses: [{index: 1, headword: 'turn down', definition: 'refuse an offer'}],
   }});
+  route.grammar.mockResolvedValue({status: 'completed', notes: [
+    {label: 'Інший час', explanation: 'Інший приклад'},
+    {label: 'Минулий простий час', explanation: '“Turned” позначає завершену дію.'},
+  ]});
   route.cached.mockReset();
   route.resolveWord.mockReset();
   const client = new QueryClient();
@@ -778,6 +783,9 @@ it('can open a single word of a matched phrase and return without spending an at
     };
     await press('down');
     expect(visible(screen.root)).toContain('Look up separately');
+    await settle();
+    expect(route.grammar).toHaveBeenCalledWith('saved', 'UK');
+    expect(visible(screen.root)).toContain('“Turned” позначає завершену дію.');
     expect(visible(screen.root)).toContain('Past simple');
     await press('down');
     expect(visible(screen.root)).toContain('towards a lower place');

@@ -134,6 +134,8 @@ export interface DiscoverLexeme {
 }
 
 export interface ContextGrammar {
+  ref?: string;
+  index?: number;
   label: string;
   explanation: string;
   verbForm?: string;
@@ -388,7 +390,10 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     ...(text(data.matchedText) && {matchedText: text(data.matchedText)}),
     entry: text(data.entry) ?? '',
     ...(grammar && typeof grammar.label === 'string' && typeof grammar.explanation === 'string' && {
-      contextGrammar: {label: grammar.label, explanation: grammar.explanation, verbForm: text(grammar.verbForm) ?? undefined},
+      contextGrammar: {
+        label: grammar.label, explanation: grammar.explanation, verbForm: text(grammar.verbForm) ?? undefined,
+        ref: text(grammar.ref) ?? undefined, index: typeof grammar.index === 'number' ? grammar.index : undefined,
+      },
     }),
     ...(Array.isArray(data.contextParts) && {contextParts: data.contextParts.filter((part): part is [number, number] =>
       Array.isArray(part) && part.length === 2 && part.every(Number.isInteger) && part[0] >= 0 && part[1] > part[0])}),

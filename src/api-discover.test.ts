@@ -322,3 +322,19 @@ it('keeps story creation open through provider failover but still times it out',
     member.mockRestore();
   }
 });
+
+it('only requests new grammar translations with a member token', async () => {
+  const send = vi.fn().mockImplementation(async () => new Response('{"status":"pending"}', {status: 202}));
+  vi.stubGlobal('fetch', send);
+  await api.grammarTranslation('saved', 'ES');
+  expect(send).toHaveBeenCalledWith('https://api.example.test/v1/public/discover/grammar/ES',
+    expect.objectContaining({body: '{"ref":"saved"}'}));
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'token'} as NonNullable<typeof auth.currentUser>);
+  try {
+    expect(await api.grammarTranslation('saved', 'ES')).toEqual({status: 'pending'});
+    expect(send).toHaveBeenLastCalledWith('https://api.example.test/v1/discover/grammar/ES',
+      expect.objectContaining({headers: expect.objectContaining({Authorization: 'Bearer token'})}));
+  } finally {
+    member.mockRestore();
+  }
+});
