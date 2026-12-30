@@ -38,6 +38,18 @@ try {
     release();
     await mark.waitFor({ state: 'hidden', timeout: 5000 });
     await page.getByText(reduced ? 'Try again' : 'No published books yet.', { exact: true }).waitFor();
+    // Restoring a reader's place uses a quiet text status, even with full motion enabled.
+    let releaseBook;
+    const bookPending = new Promise(resolve => { releaseBook = resolve; });
+    await page.route('**/v1/public/books/test-en**', async route => {
+      await bookPending;
+      await route.fulfill({ status: 400, json: {} });
+    });
+    await page.goto('http://localhost:8099/reader/11111111-1111-4111-8111-111111111111?slug=test-en&language=EN');
+    await page.getByText('Opening at your last page…', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('progressbar').count(), 0);
+    releaseBook();
+    await page.getByText('This page would not open.', { exact: true }).waitFor();
     await page.close();
   }
 } finally {

@@ -1269,8 +1269,9 @@ export default function ReaderScreen() {
       {unavailable && <UnavailableInCountry guest={guest} />}
       {loading && !unavailable && (
         <View style={styles.center}>
-          <LoadingMark size={48} color={night ? darkColors.primary : undefined} />
-          <Text style={styles.status}>{t('Opening at your last page…')}</Text>
+          <Text accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={styles.status}>
+            {t('Opening at your last page…')}
+          </Text>
         </View>
       )}
       {offline && !loading && !unavailable && !error && <View style={styles.center}><Text style={styles.status}>{t('You’re offline.')}</Text></View>}
