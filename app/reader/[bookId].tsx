@@ -1134,7 +1134,10 @@ export default function ReaderScreen() {
     );
   }
 
-  const loading = !settingsLoaded || companionChoice === undefined || authLoading || textQuery.isLoading || infoQuery.isLoading || (parallelActive && parallelQuery.isLoading);
+  // The book can arrive before the saved position has been restored.
+  const restoringPosition = Boolean(infoQuery.data) && progress === null;
+  const loading = !settingsLoaded || companionChoice === undefined || authLoading || restoringPosition
+    || textQuery.isLoading || infoQuery.isLoading || (parallelActive && parallelQuery.isLoading);
   // 451 on the book itself is a plain page of its own; on the companion it is a reason in the usual error.
   const unavailable = isUnavailableInCountry(textQuery.error) || isUnavailableInCountry(infoQuery.error);
   const offline = (textQuery.isPaused && !textQuery.data) || (infoQuery.isPaused && !infoQuery.data);
@@ -1267,11 +1270,10 @@ export default function ReaderScreen() {
     <View style={[styles.container, night && styles.containerNight]}>
       <Stack.Screen options={{ headerShown: false }} />
       {unavailable && <UnavailableInCountry guest={guest} />}
-      {loading && !unavailable && (
-        <View style={styles.center}>
-          <Text accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={styles.status}>
-            {t('Opening at your last page…')}
-          </Text>
+      {loading && !unavailable && !error && (
+        <View style={[styles.center, night && styles.containerNight]}>
+          <LoadingMark size={64} color={night ? darkColors.primary : undefined} />
+          <Text style={[styles.status, night && { color: darkColors.muted }]}>{t('Opening at your last page…')}</Text>
         </View>
       )}
       {offline && !loading && !unavailable && !error && <View style={styles.center}><Text style={styles.status}>{t('You’re offline.')}</Text></View>}
