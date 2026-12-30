@@ -350,3 +350,8 @@ export function languageName(code: string) {
 export function sortLanguages(codes: string[]) {
   return [...codes].sort((a, b) => languageName(a).localeCompare(languageName(b)));
 }
+
+export function matchesLanguage(code: string, search: string) {
+  const query = search.trim().toLowerCase();
+  return !query || code.toLowerCase().includes(query) || languageName(code).toLowerCase().includes(query);
+}

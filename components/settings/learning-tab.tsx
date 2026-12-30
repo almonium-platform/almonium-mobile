@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 
 import { VarietyPicker } from '@/components/variety-picker';
 import { selectedVariety } from '@/src/language-varieties';
@@ -16,7 +16,7 @@ import { useAuth } from '@/src/auth-context';
 import { languageColours } from '@/src/crest';
 import { useCrest } from '@/src/crest-context';
 import { msg } from '@/src/i18n';
-import { languageName, sortLanguages } from '@/src/languages';
+import { languageName, matchesLanguage, sortLanguages } from '@/src/languages';
 import { activeLanguageAllowance } from '@/src/membership';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, serifLineHeight, titleLineHeight, useTheme } from '@/src/theme';
@@ -43,8 +43,7 @@ export const languageFeatures: Record<string, string> = {
  * One row per language, and the row is the whole record: colour, name, level, active. Known
  * languages stay neutral grey; only languages you are learning get a hue. On Free the switch
  * becomes a single choice made through Make active, so the account can never sit at zero.
- * A language is known or learned, never both: each sheet excludes the other list, and a stored
- * duplicate is hidden from I know and dropped on the next save rather than shown twice.
+ * Keep already-saved fluent languages visible even when the same language is also a target.
  */
 export function LearningTab() {
   const { t } = useTranslation();
@@ -59,6 +58,7 @@ export function LearningTab() {
   const [levelFor, setLevelFor] = useState<Learner | null>(null);
   const [colourFor, setColourFor] = useState<string | null>(null);
   const [fluentVisible, setFluentVisible] = useState(false);
+  const [fluentSearch, setFluentSearch] = useState('');
   const [fluentDraft, setFluentDraft] = useState<string[]>([]);
   const [savingFluent, setSavingFluent] = useState(false);
   const [addVisible, setAddVisible] = useState(false);
@@ -77,12 +77,16 @@ export function LearningTab() {
   });
   const learners = useMemo(() => profile?.learners ?? [], [profile?.learners]);
   const isLearner = (code: string) => learners.some((learner) => learner.language === code);
-  const known = (profile?.fluentLangs ?? []).filter((code) => !isLearner(code));
+  const known = profile?.fluentLangs ?? [];
   const activeCount = learners.filter((learner) => learner.active).length;
   const allowance = policy.data?.allowance ?? activeLanguageAllowance(profile?.subscription);
   const unlimited = allowance === -1;
   const targetLimit = profile?.subscription.limits.MAX_TARGET_LANGS ?? 3;
-  const fluentLimit = profile?.subscription.limits.MAX_FLUENT_LANGS ?? 1;
+  const limit = profile?.subscription.limits.MAX_FLUENT_LANGS;
+  const fluentLimit = limit === undefined || limit < 0 ? 3 : limit;
+  const fluentMatches = fluentSearch.trim() ? sortLanguages((languagesQuery.data ?? []).filter(code =>
+    !fluentDraft.includes(code) && (!isLearner(code) || known.includes(code)) && matchesLanguage(code, fluentSearch)
+  )) : [];
   const cooldownUntil = policy.data?.nextSwitchAllowedAt ? new Date(policy.data.nextSwitchAllowedAt) : null;
   const inCooldown = Boolean(cooldownUntil && cooldownUntil.getTime() > Date.now());
   const wordsFor = (language: string) => policy.data?.languages.find((choice) => choice.language === language)?.wordsKept;
@@ -92,7 +96,7 @@ export function LearningTab() {
         (code) =>
           !learners.some((learner) => learner.language === code) &&
           !profile?.fluentLangs.includes(code) &&
-          (!addSearch.trim() || languageName(code).toLowerCase().includes(addSearch.trim().toLowerCase()) || code.toLowerCase().includes(addSearch.trim().toLowerCase())),
+          matchesLanguage(code, addSearch),
       ),
     [addSearch, languagesQuery.data, learners, profile?.fluentLangs],
   );
@@ -118,11 +122,24 @@ export function LearningTab() {
     }
   }
 
+  function confirmRemoval(learner: Learner) {
+    Alert.alert(
+      t('Delete your {language} profile?', { language: languageName(learner.language) }),
+      t('This permanently deletes your saved words and review progress for this language.'),
+      [
+        { text: t('Cancel'), style: 'cancel' },
+        { text: t('Delete'), style: 'destructive', onPress: () => void remove(learner) },
+      ],
+    );
+  }
+
   async function remove(learner: Learner) {
     setBusyLanguage(learner.language);
     try {
       await api.deleteLearner(learner.language);
-      setLevelFor(null);
+      for (const scope of ['cards', 'review-summary', 'learning-stats', 'bookshelf']) {
+        queryClient.removeQueries({ queryKey: [scope, firebaseUser?.uid, learner.language] });
+      }
       await changed();
     } catch (error) {
       showNotice({ title: t('Could not remove language'), message: error instanceof Error ? error.message : t('Try again.'), tone: 'error' });
@@ -134,7 +151,7 @@ export function LearningTab() {
   async function saveFluent() {
     setSavingFluent(true);
     try {
-      await api.updateFluentLanguages(fluentDraft.filter((code) => !isLearner(code)));
+      await api.updateFluentLanguages(fluentDraft);
       await changed();
       setFluentVisible(false);
     } catch (error) {
@@ -174,7 +191,7 @@ export function LearningTab() {
     <View style={styles.tab}>
       <Section
         eyebrow={t('I know')}
-        action={<ActionPill label={t('Edit')} onPress={() => { setFluentDraft(known); setFluentVisible(true); }} />}>
+        action={<ActionPill label={t('Edit')} onPress={() => { setFluentSearch(''); setFluentDraft(known); setFluentVisible(true); }} />}>
         <View style={styles.chips}>
           {known.map((code) => (
             <View key={code} style={styles.neutralChip}>
@@ -223,6 +240,16 @@ export function LearningTab() {
                   !learner.active && (
                     <ActionPill label={t('Make active')} busy={busy} disabled={inCooldown} onPress={() => void update(learner, { active: true })} />
                   )
+                )}
+                {learners.length > 1 && (!learner.active || activeCount > 1) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Delete {language} profile', { language: languageName(learner.language) })}
+                    disabled={busyLanguage !== null}
+                    onPress={() => confirmRemoval(learner)}
+                    style={({ pressed }) => [styles.removeAction, (pressed || busyLanguage !== null) && styles.chipDisabled]}>
+                    <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                  </Pressable>
                 )}
               </Row>
               {selectedVariety(learner.language, learner.variety) && (
@@ -287,15 +314,6 @@ export function LearningTab() {
             );
           })}
         </View>
-        {levelFor?.active && learners.length > 1 && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busyLanguage === levelFor.language}
-            onPress={() => void remove(levelFor)}
-            style={styles.removeAction}>
-            <Text style={styles.removeText}>{t('Remove {language} and everything kept in it', { language: languageName(levelFor.language) })}</Text>
-          </Pressable>
-        )}
       </Sheet>
 
       {/* D4: eight hues, no free choice. */}
@@ -327,24 +345,47 @@ export function LearningTab() {
         <Text style={styles.sheetTitle}>{t('Languages you know')}</Text>
         <Text style={styles.note}>{t('Translations and parallel texts come in these.')}</Text>
         <View style={styles.chips}>
-          {sortLanguages(languagesQuery.data ?? [])
-            .filter((code) => !isLearner(code))
-            .map((code) => {
-              const selected = fluentDraft.includes(code);
-              const full = !selected && fluentDraft.length >= fluentLimit;
-              return (
-                <Pressable
-                  key={code}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: selected, disabled: full }}
-                  disabled={full}
-                  onPress={() => setFluentDraft((current) => selected ? current.filter((entry) => entry !== code) : [...current, code])}
-                  style={[styles.neutralChip, selected && styles.chipSelected, full && styles.chipDisabled]}>
-                  <Text style={[styles.neutralChipText, selected && styles.chipTextSelected]}>{languageName(code)}</Text>
-                </Pressable>
-              );
-            })}
+          {fluentDraft.map(code => (
+            <Pressable
+              key={code}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: true }}
+              accessibilityLabel={languageName(code)}
+              disabled={savingFluent}
+              onPress={() => setFluentDraft(current => current.filter(entry => entry !== code))}
+              style={[styles.neutralChip, styles.chipSelected]}>
+              <Text style={[styles.neutralChipText, styles.chipTextSelected]}>{languageName(code)}</Text>
+              <Ionicons name="close" size={16} color={colors.primary} />
+            </Pressable>
+          ))}
         </View>
+        <TextInput
+          value={fluentSearch}
+          onChangeText={setFluentSearch}
+          accessibilityLabel={t('Search languages')}
+          placeholder={t('Search languages')}
+          placeholderTextColor={colors.muted}
+          autoCorrect={false}
+          style={styles.search}
+        />
+        {!!fluentSearch.trim() && !fluentMatches.length && (
+          <Text style={styles.note}>{languagesQuery.isLoading ? t('Loading…') : languagesQuery.isError ? t('Could not load languages') : t('No other languages found')}</Text>
+        )}
+        {fluentMatches.map(code => (
+          <Pressable
+            key={code}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: false, disabled: fluentDraft.length >= fluentLimit }}
+            disabled={savingFluent || fluentDraft.length >= fluentLimit}
+            onPress={() => {
+              setFluentDraft(current => [...current, code]);
+              setFluentSearch('');
+            }}
+            style={[styles.pickRow, fluentDraft.length >= fluentLimit && styles.chipDisabled]}>
+            <Text style={styles.pickCode}>{code}</Text>
+            <Text style={[styles.pickCopy, styles.pickName]}>{languageName(code)}</Text>
+          </Pressable>
+        ))}
         {!profile?.premium && (
           <LimitLine linkLabel={t('Add more')} onPress={() => { setFluentVisible(false); setWallVisible(true); }}>
             {t('Free covers {count, plural, one {one fluent language} other {# fluent languages}}.', { count: fluentLimit })}
@@ -421,7 +462,7 @@ const useStyles = createThemedStyles((colors) => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
   neutralChip: { minHeight: 36, justifyContent: 'center', borderRadius: 999, paddingHorizontal: 13, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   neutralChipText: { color: colors.ink, fontSize: 13, fontWeight: '500' },
-  chipSelected: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
+  chipSelected: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, borderColor: colors.primary, backgroundColor: colors.accentSoft },
   chipTextSelected: { color: colors.primary },
   chipDisabled: { opacity: 0.5 },
   // D9: the language's colour as a 30pt square, not a dot. Tapping it opens the colour sheet.
@@ -437,8 +478,7 @@ const useStyles = createThemedStyles((colors) => ({
   levelCode: { width: 28, color: colors.metadata, fontSize: 12, fontWeight: '600' },
   levelCodeSelected: { color: colors.primary },
   levelSentence: { flex: 1, color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 15, lineHeight: serifLineHeight(15) },
-  removeAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  removeText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+  removeAction: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   swatchTile: { padding: 4, borderRadius: 999, borderWidth: 2, borderColor: 'transparent' },
   swatchTileSelected: { borderColor: colors.primary },
