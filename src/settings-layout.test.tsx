@@ -52,6 +52,7 @@ it('keeps all six avatar choices in two groups that can wrap together', async ()
   let screen!: ReactTestRenderer;
   await act(async () => { screen = create(<AvatarPicker />); });
   const grid = screen.root.findByProps({accessibilityRole: 'radiogroup'});
+  expect(grid.props.accessibilityLabel).toBe('How you appear');
   expect(grid.props.style.flexWrap).toBe('wrap');
   expect(grid.children.map(group => typeof group === 'string' ? 0 : group.findAllByProps({accessibilityRole: 'radio'}).length)).toEqual([3, 3]);
   expect(grid.findAllByProps({accessibilityRole: 'radio'}).filter(option => option.props.accessibilityState.selected)).toHaveLength(1);

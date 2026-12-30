@@ -25,15 +25,14 @@ export function ReaderWordHeading({ lookup, sense, preferred, plainLetters }: {
   const simple = applicable.length <= 1 && !highlighted.length && !applicable[0]?.context;
   const syllables = simple && syllablesFor(applicable, sense?.transcription);
   const said = simple && saidOnOneLine(lookup, sense?.transcription, plainLetters);
+  const details = [partOfSpeechLabel(sense?.partOfSpeech ?? null, t), said, lookup.frequency?.band].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.heading}>
       <View style={styles.row}>
         <View style={styles.copy}>
           <Text style={styles.entry}>{word}</Text>
-          <Text style={styles.meta}>
-            {[partOfSpeechLabel(sense?.partOfSpeech ?? null, t) || t('word'), said, lookup.frequency?.band].filter(Boolean).join(' · ')}
-          </Text>
+          {!!details && <Text style={styles.meta}>{details}</Text>}
           {syllables && <Syllables parts={syllables} />}
         </View>
         {simple && <PronunciationButton player={player} reading={applicable[0]} compact />}

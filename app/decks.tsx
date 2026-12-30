@@ -7,11 +7,10 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Sheet } from '@/components/sheet';
-import { Body, Button, Field, SectionLabel, Title } from '@/components/ui';
+import { Body, Button, Field, Title } from '@/components/ui';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { describe, meaningCard, toggle, type Deck, type Facet, type Library, type Meaning } from '@/src/decks';
-import { languageName } from '@/src/languages';
 import { createThemedStyles, fonts, shadows, titleLineHeight, useTheme } from '@/src/theme';
 
 export default function DecksScreen() {
@@ -130,7 +129,6 @@ export default function DecksScreen() {
           <Ionicons name="chevron-back" size={20} color={colors.primary} />
           <Text style={styles.link}>{current ? t('Back to meanings') : deck ? t('All decks') : t('Back')}</Text>
         </Pressable>
-        {!!language && <SectionLabel>{languageName(language)}</SectionLabel>}
       </View>
       <Title>{deck?.title ?? t('Decks')}</Title>
       {!firebaseUser || !language ? <Body>{t('Choose an active language and try again.')}</Body>

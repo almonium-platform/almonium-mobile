@@ -79,7 +79,6 @@ function Daily({uid, language}: {uid: string; language: string}) {
     {!!id && <Button variant="text" onPress={() => setId('')}>{t('← Back to list')}</Button>}
     {story ? <Story key={story.id} issue={story} uid={uid} language={language} /> :
       <ScrollView key={tab} contentContainerStyle={styles.content}>
-        <SectionLabel>{languageName(language)}</SectionLabel>
         {query.isPaused && !query.data ? <Body>{t('You’re offline.')}</Body>
           : query.isError ? <Button variant="text" onPress={() => void query.refetch()}>{t('Couldn’t load your reads. Try again')}</Button>
           : query.isPending ? <Body>{t('Opening story…')}</Body>

@@ -17,34 +17,28 @@ export type PaywallContext =
   | 'word-context'
   | 'general';
 
-const wallCopy: Record<PaywallContext, { eyebrow: string; title: string; body: string }> = {
+const wallCopy: Record<PaywallContext, { title: string; body: string }> = {
   'second-language': {
-    eyebrow: msg('Another language'),
     title: msg('Free covers one language at a time.'),
     body: msg('Premium runs three at once. A language you set aside stays open to read — every word, every review — and comes back exactly as you left it. The downgrade never takes the record, only the second seat.'),
   },
   'item-cap': {
-    eyebrow: msg('100 WORDS KEPT'),
     title: msg('Free covers a hundred words at a time.'),
     body: msg('Nothing you saved will disappear. Premium removes the cap so the next word joins the same review schedule as the rest.'),
   },
   'private-import': {
-    eyebrow: msg('Your own book'),
     title: msg('Importing a book of your own is part of Premium.'),
     body: msg('Two a month, private to your account and never added to the public library. Everything on your shelf today stays.'),
   },
   'alignment-request': {
-    eyebrow: msg('Ask for a language'),
     title: msg('You have used this month’s request.'),
     body: msg('Free covers one translation request a month; Premium covers three, and they are read first. A withdrawn request refunds the count, so you can spend it elsewhere.'),
   },
   'word-context': {
-    eyebrow: msg('Word meanings'),
     title: msg('You’ve used your free attempts.'),
     body: msg('Premium lets you find more meanings in context. You can still look up words and read existing matches for free.'),
   },
   general: {
-    eyebrow: msg('Premium'),
     title: msg('Reading is free, and stays free.'),
     body: msg('Paying covers the parts that cost something every time you use them. Your learning data stays exactly where it is either way.'),
   },
@@ -81,7 +75,6 @@ export function PaywallModal({
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <Text style={styles.eyebrow}>{t(copy.eyebrow)}</Text>
       <Text style={styles.title}>{t(copy.title)}</Text>
       <Text style={styles.body}>{t(copy.body)}</Text>
       <View style={styles.list}>
@@ -108,7 +101,6 @@ export function PaywallModal({
 }
 
 const useStyles = createThemedStyles((colors) => ({
-  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   body: { color: colors.muted, fontSize: 14.5, lineHeight: 22 },
   list: { gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 },

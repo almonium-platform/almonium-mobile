@@ -52,6 +52,7 @@ it('starts on demand, retries, opens new words in context and separates bookmark
   await act(async () => {screen = create(<QueryClientProvider client={client}><DailyReadScreen /></QueryClientProvider>);});
   try {
     await settle();
+    expect(screen.root.findAllByProps({children: 'English'})).toHaveLength(0);
     expect(env.api.createDailyRead).not.toHaveBeenCalled();
     const tab = screen.root.findAllByProps({accessibilityRole: 'tab'})[2];
     expect(tab.props.style({pressed: true})[2]).toEqual({opacity: 0.65});

@@ -1169,7 +1169,6 @@ export default function ReaderScreen() {
           </View>
         ) : lookup ? (
           <>
-            {firebaseUser && <WordHistory key={lookup.entry} entry={lookup.entry} language={lookup.language} revision={wordSaved} />}
             <ReaderWordHeading lookup={lookup} sense={selectedSense} preferred={learnerVariety} plainLetters={plainLetters} />
             {!authLoading && selection?.context && !wordSaved &&
               selection.context.trim().toLowerCase() !== selection.entry.trim().toLowerCase() ? (
@@ -1258,6 +1257,7 @@ export default function ReaderScreen() {
             )}
             </>
             )}
+            {firebaseUser && <WordHistory key={lookup.entry} entry={lookup.entry} language={lookup.language} revision={wordSaved} />}
           </>
         ) : null}
     </>

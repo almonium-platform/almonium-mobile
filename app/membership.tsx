@@ -87,14 +87,11 @@ export default function MembershipScreen() {
         <Pressable accessibilityLabel={t('Back')} onPress={() => router.back()} hitSlop={10} style={styles.back}>
           <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>{t('Membership')}</Text>
-          {premium ? (
-            <GradientText style={styles.title}>{membershipTitle(t, subscription)}</GradientText>
-          ) : (
-            <Text style={styles.title}>{t('You’re on Free')}</Text>
-          )}
-        </View>
+        {premium ? (
+          <GradientText style={styles.title}>{membershipTitle(t, subscription)}</GradientText>
+        ) : (
+          <Text style={styles.title}>{t('You’re on Free')}</Text>
+        )}
 
         {premium ? (
           <>
@@ -307,7 +304,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   safe: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 16, paddingBottom: 38, gap: 16 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-  heading: { gap: 6 },
   eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), fontWeight: '600' },
   card: { gap: 14, borderRadius: 16, padding: 20, backgroundColor: colors.surface, ...(isDark ? { borderWidth: 1, borderColor: colors.line } : shadows.card) },

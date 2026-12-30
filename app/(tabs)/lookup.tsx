@@ -715,6 +715,11 @@ export function WordSheet({
     ? { testID: 'usage-match', style: styles.usageMatch } : {};
   const player = usePronunciation(selectedSense?.headword || lookup.entry || '', learnerVariety || sheetLanguage.toLowerCase(), lookup);
   const primary = highlighted.find(item => item.form) ?? highlighted[0] ?? applicable[0];
+  const entryDetails = [
+    partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t),
+    selectedSense?.transcription && !pronunciations.length ? `/${selectedSense.transcription}/` : '',
+    lookup.frequency?.band,
+  ].filter(Boolean).join(' · ');
   // What each sense and each word says besides the meaning, in words, by its index.
   const facts = useMemo(
     () => ({
@@ -814,11 +819,7 @@ export function WordSheet({
       <View style={styles.entryHeading}>
         <View style={styles.entryCopy}>
           <Text testID="headword" style={styles.entry}>{selectedSense?.headword || lookup.entry}</Text>
-          <Text style={styles.entryMeta}>
-            {partOfSpeechLabel(selectedSense?.partOfSpeech ?? null, t) || t('word')}
-            {selectedSense?.transcription && !pronunciations.length ? ` · /${selectedSense.transcription}/` : ''}
-            {lookup.frequency ? ` · ${lookup.frequency.band}` : ''}
-          </Text>
+          {!!entryDetails && <Text style={styles.entryMeta}>{entryDetails}</Text>}
         </View>
         <PronunciationButton player={player} reading={primary} compact />
         {wordShare && (

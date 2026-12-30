@@ -525,6 +525,7 @@ it('keeps clips first in the guest reader, speaks the matched form and ignores s
   });
   try {
     const buttons = screen.root.findAllByProps({accessibilityRole: 'button'});
+    expect(visible(screen.root)).not.toContain('word');
     expect(buttons.map(button => visible(button).trim())).toEqual(['British', 'American']);
     await act(async () => buttons[0].props.onPress());
     expect(audio.create).toHaveBeenCalledWith({uri: 'http://localhost/clips/en-GB'});

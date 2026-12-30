@@ -75,6 +75,7 @@ it('opens the selected language, previews a rule, keeps a revealed sense and sav
   api.saveDeck.mockResolvedValue({...library.catalogue.starters[0], id:'mine'});
   api.createCard.mockResolvedValue(undefined);
   const {press, screen, close} = await renderDecks();
+  expect(JSON.stringify(screen.toJSON())).not.toContain('Spanish');
   await press('Greetings');
   expect(api.deckPage).toHaveBeenCalledWith('ES', 'EN', {function: ['greet']}, 0);
   await press('Edit filters');

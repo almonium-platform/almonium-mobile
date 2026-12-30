@@ -222,7 +222,6 @@ export default function ReviewScreen() {
           ) : (
             <>
               <Almo pose="asleep" height={126} style={styles.almo} />
-              <Text style={styles.eyebrow}>{t('Nothing due')}</Text>
               <Text style={styles.overviewTitle}>{t('You are clear for now')}</Text>
               <Text style={styles.stateCopy}>{t('Save a word while reading to add it to your queue.')}</Text>
               <Button onPress={() => router.replace('/(tabs)/books')}>{t('Open your shelf')}</Button>
@@ -424,7 +423,6 @@ function CompleteState({ result, onDone }: { result: ReviewSessionResult; onDone
         </View>
         {!!result.dessertSentences.length && (
           <View style={styles.dessertCard}>
-            <Text style={styles.dessertEyebrow}>{t('A short re-encounter')}</Text>
             <Text style={styles.dessertTitle}>{t('Saved sentences around the words that resisted')}</Text>
             {result.dessertSentences.slice(0, 3).map((sentence) => <Text key={sentence} style={styles.dessertCopy}>{sentence}</Text>)}
           </View>
@@ -525,7 +523,6 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   completeContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
   completeIcon: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: colors.primary },
   dessertCard: { width: '100%', gap: 9, padding: 20, borderRadius: 24, backgroundColor: isDark ? colors.overlay : colors.reader, ...shadows.card },
-  dessertEyebrow: { color: colors.accentBorder, fontFamily: fonts.sansMedium, fontSize: 13 },
   dessertTitle: { color: colors.canvas, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   dessertCopy: { color: colors.canvas, fontFamily: fonts.serifRegular, fontSize: 16, lineHeight: 25, opacity: 0.82 },
   reminderOffer: { width: '100%', alignItems: 'center', gap: 9, borderRadius: 24, padding: 18, backgroundColor: colors.surface, ...shadows.card },

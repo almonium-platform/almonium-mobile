@@ -12,7 +12,6 @@ import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import { createCardDraft } from '@/src/card-utils';
 import { partOfSpeechLabel } from '@/src/entry-shape';
-import { languageName } from '@/src/languages';
 import { freeSavedItemLimit } from '@/src/limits';
 import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 
@@ -124,8 +123,8 @@ export default function LearningItemScreen() {
   return (
     <Screen>
       <View style={styles.heading}>
-        <Text style={styles.eyebrow}>{languageName(card?.language ?? language)}{card?.partOfSpeech ? ` · ${partOfSpeechLabel(card.partOfSpeech, t)}` : ''}</Text>
-        <Text style={styles.entry}>{card?.entry ?? '…'}</Text>
+        <Text style={styles.entry} accessibilityRole="header">{card?.entry ?? '…'}</Text>
+        {!!card?.partOfSpeech && <Text style={styles.caption}>{partOfSpeechLabel(card.partOfSpeech, t)}</Text>}
         {!!card?.createdAt && (
           <Text style={styles.caption}>
             {card.iteration ? t('Kept {date} · seen {count}×', { date: keptOn, count: card.iteration }) : t('Kept {date}', { date: keptOn })}

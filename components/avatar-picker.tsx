@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AvatarMark } from '@/components/avatar-mark';
 import { api } from '@/src/api';
@@ -8,7 +8,7 @@ import { useAuth } from '@/src/auth-context';
 import { animalFromUrl, animalLabels, animals, avatarUrlFor } from '@/src/avatars';
 import { config } from '@/src/config';
 import { useNotice } from '@/src/notice-context';
-import { createThemedStyles, fonts } from '@/src/theme';
+import { createThemedStyles } from '@/src/theme';
 
 /**
  * The one picker, shared by Settings and onboarding: six choices in one row or two equal rows. Selection is a
@@ -47,40 +47,35 @@ export function AvatarPicker({ tileSize = 44 }: { tileSize?: number }) {
   ];
 
   return (
-    <View style={styles.picker}>
-      <Text style={styles.eyebrow}>{t('How you appear')}</Text>
-      <View accessibilityRole="radiogroup" style={styles.grid}>
-        {[choices.slice(0, 3), choices.slice(3)].map(group => (
-          <View key={group[0].key} style={styles.group}>
-            {group.map((choice) => {
-              const selected = choice.url ? current === animalFromUrl(choice.url) : !current && !profile?.avatarUrl;
-              const ring = selected ? 'selection' : undefined;
-              return (
-                <Pressable
-                  key={choice.key}
-                  accessibilityRole="radio"
-                  accessibilityLabel={choice.label}
-                  accessibilityState={{ selected }}
-                  disabled={selected}
-                  onPress={() => void choose(choice.url)}
-                  style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-                  {/* The mark keeps its ringed footprint, so the row does not shift when the ring moves. */}
-                  <View style={[styles.slot, { width: tileSize + 10, height: tileSize + 10 }]}>
-                    <AvatarMark avatarUrl={choice.url} username={profile?.username} premium={profile?.premium} size={tileSize} ring={ring} ringGap={3} ringOffset="transparent" />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('How you appear')} style={styles.grid}>
+      {[choices.slice(0, 3), choices.slice(3)].map(group => (
+        <View key={group[0].key} style={styles.group}>
+          {group.map((choice) => {
+            const selected = choice.url ? current === animalFromUrl(choice.url) : !current && !profile?.avatarUrl;
+            const ring = selected ? 'selection' : undefined;
+            return (
+              <Pressable
+                key={choice.key}
+                accessibilityRole="radio"
+                accessibilityLabel={choice.label}
+                accessibilityState={{ selected }}
+                disabled={selected}
+                onPress={() => void choose(choice.url)}
+                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+                {/* The mark keeps its ringed footprint, so the row does not shift when the ring moves. */}
+                <View style={[styles.slot, { width: tileSize + 10, height: tileSize + 10 }]}>
+                  <AvatarMark avatarUrl={choice.url} username={profile?.username} premium={profile?.premium} size={tileSize} ring={ring} ringGap={3} ringOffset="transparent" />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
-const useStyles = createThemedStyles((colors) => ({
-  picker: { gap: 14 },
-  eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+const useStyles = createThemedStyles(() => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
   group: { flexDirection: 'row', flexGrow: 1, justifyContent: 'space-around' },
   tile: { alignItems: 'center' },
