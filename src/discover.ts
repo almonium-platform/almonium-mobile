@@ -133,7 +133,14 @@ export interface DiscoverLexeme {
   relations: DiscoverRelation[];
 }
 
+export interface ContextGrammar {
+  label: string;
+  explanation: string;
+  verbForm?: string;
+}
+
 export interface DiscoverLookup {
+  contextGrammar?: ContextGrammar;
   matchedText?: string | null;
   additionalEntries?: DiscoverLookup[];
   homophones?: {word: string; varieties: string[]; senses: number[]}[];
@@ -375,10 +382,14 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
   const data = record(value) ?? {};
   const frequency = record(data.frequency);
   const miss = parseMiss(data.miss);
+  const grammar = record(data.contextGrammar);
   return {
     ...(list(data.additionalEntries).length && {additionalEntries: list(data.additionalEntries).map(parseDiscoverLookup)}),
     ...(text(data.matchedText) && {matchedText: text(data.matchedText)}),
     entry: text(data.entry) ?? '',
+    ...(grammar && typeof grammar.label === 'string' && typeof grammar.explanation === 'string' && {
+      contextGrammar: {label: grammar.label, explanation: grammar.explanation, verbForm: text(grammar.verbForm) ?? undefined},
+    }),
     ...(Array.isArray(data.contextParts) && {contextParts: data.contextParts.filter((part): part is [number, number] =>
       Array.isArray(part) && part.length === 2 && part.every(Number.isInteger) && part[0] >= 0 && part[1] > part[0])}),
     ...(data.resolutionStatus === 'matched' || data.resolutionStatus === 'unmatched' ? {resolutionStatus: data.resolutionStatus} : {}),
@@ -609,7 +620,7 @@ export function normalizedLookupEntry(value: string) {
 
 export interface ResolvedPassage {
   status: 'pending' | 'completed' | 'failed' | 'unresolved';
-  sentences?: {text: string; units: {headword: string; status: string; parts: [number, number][]; senseId?: string; definition?: string; meaning?: string}[]}[];
+  sentences?: {text: string; units: {headword: string; status: string; grammar?: ContextGrammar; parts: [number, number][]; senseId?: string; definition?: string; meaning?: string}[]}[];
 }
 
 export function passageTokens(passage?: ResolvedPassage) {

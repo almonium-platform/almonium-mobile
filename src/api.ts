@@ -253,11 +253,12 @@ export const api = {
     const data = await publicRequest<unknown>(`/public/lexicon/${encodeURIComponent(language.toLowerCase())}/affixes?v=2`);
     return parseAffixes(data, language);
   },
-  discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false, wordStart?: number) => {
+  discover: async (entry: string, language: string, translationLanguage: string, context?: string, requestEntry = true, senseId?: string, contextResolved = false, wordStart?: number, verbForm?: string) => {
     const query = new URLSearchParams({ entry });
     if (context) query.set('context', context);
     if (senseId) query.set('senseId', senseId);
     if (wordStart !== undefined) query.set('wordStart', String(wordStart));
+    if (verbForm && contextResolved && senseId) query.set('verbForm', verbForm);
     if (contextResolved) query.set('contextResolved', 'true');
     if (!requestEntry) query.set('requestEntry', 'false');
     const path = `/public/discover/lookup/${encodeURIComponent(language)}/${encodeURIComponent(translationLanguage)}?${query}`;

@@ -756,6 +756,7 @@ it('can open a single word of a matched phrase and return without spending an at
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const text = 'She turned the job down';
   Object.assign(route, {text, language: 'EN', recognized: false, response: {
+    contextGrammar: {label: 'Past simple', explanation: 'Turned describes a completed action.', verbForm: 'past'},
     entry: 'turn down', language: 'EN', resolutionStatus: 'matched', contextParts: [[4,10],[19,23]],
     senses: [{index: 1, headword: 'turn down', definition: 'refuse an offer'}],
   }});
@@ -775,8 +776,10 @@ it('can open a single word of a matched phrase and return without spending an at
     };
     await press('down');
     expect(visible(screen.root)).toContain('Look up separately');
+    expect(visible(screen.root)).toContain('Past simple');
     await press('down');
     expect(visible(screen.root)).toContain('towards a lower place');
+    expect(visible(screen.root)).not.toContain('Past simple');
     await press('← Back to “turn down” in this sentence');
     expect(visible(screen.root)).toContain('refuse an offer');
     expect(route.resolveWord).not.toHaveBeenCalled();

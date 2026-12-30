@@ -209,9 +209,10 @@ export default function LookupScreen() {
   });
   const routeVersion = useRef(0);
   const lookupMutation = useMutation({
-    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart }: { entry: string; wordStart?: number; refresh?: boolean; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
+    mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart, tokenIndex }: { entry: string; wordStart?: number; refresh?: boolean; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
-      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved, wordStart);
+      return api.discover(entry, asked, translationLanguageFor(asked), sourceContext, !resolved, senseId, resolved, wordStart,
+        tokenIndex == null ? undefined : tokens[tokenIndex]?.unit?.grammar?.verbForm);
     },
     onSuccess: (result, variables) => {
       if (variables.version !== routeVersion.current) return;
@@ -282,7 +283,7 @@ export default function LookupScreen() {
     if (!multiword) {
       setPassage('');
       lookupEntry({entry: text, version});
-    } else if (text.length > 200) showPassage();
+    } else if (text.length > 200 || (/\s/u.test(text) && /[.!?…。！？]$/u.test(text))) showPassage();
     else recognizeEntry({text, lang: language}, {onSuccess: recognized => {
       if (version !== routeVersion.current) return;
       if (recognized) {
@@ -405,6 +406,7 @@ export default function LookupScreen() {
   });
   const currentPiece = !!wordTarget && separate.variables?.version === wordTarget.version;
   const alone = currentPiece ? separate.data : undefined;
+  const grammar = lookup?.contextGrammar ?? (wordTarget?.tokenIndex != null ? tokens[wordTarget.tokenIndex]?.unit?.grammar : undefined);
   const parts = lookup?.contextParts ?? (wordTarget?.tokenIndex != null ? tokens[wordTarget.tokenIndex]?.unit?.parts : undefined);
   const points = Array.from(wordTarget?.sourceContext ?? '');
   const pieces = parts && parts.length > 1 ? [...new Set(parts.map(([a,b]) => points.slice(a,b).join('')))] : [];
@@ -535,6 +537,10 @@ export default function LookupScreen() {
                       </Text>
                       {showTranslations && translations.isSuccess && !translation && !!token.unit.definition &&
                         <Text style={styles.hint}>{t('No translation available')}</Text>}
+                      {token.unit.grammar && <View style={styles.grammar}>
+                        <Text style={styles.breakdownTitle}>{token.unit.grammar.label}</Text>
+                        <Text style={styles.subhead}>{token.unit.grammar.explanation}</Text>
+                      </View>}
                       {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
                     </>}
                   </Pressable>
@@ -662,6 +668,12 @@ export default function LookupScreen() {
                       <Text style={styles.saveError}>{t('Could not request this dictionary entry.')}</Text>}
                   </>
                 )}>
+                {index === 0 && !alone && wordTarget && grammar && (
+                  <View style={styles.grammar}>
+                    <Text style={styles.breakdownTitle}>{grammar.label}</Text>
+                    <Text style={styles.subhead}>{grammar.explanation}</Text>
+                  </View>
+                )}
                 {index === 0 && wordTarget && pieces.length > 0 && (
                   alone ? <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => separate.reset()}>
                     <Text style={styles.breakdownTitle}>{t('← Back to “{phrase}” in this sentence', {phrase: lookup.entry})}</Text>
@@ -1306,6 +1318,7 @@ const useStyles = createThemedStyles((colors) => ({
   submitPressed: { opacity: 0.8 },
   card: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   breakdownToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  grammar: { gap: 3, paddingStart: 10, borderStartWidth: 2, borderColor: colors.primary, marginVertical: 6 },
   breakdownTitle: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15, flexShrink: 1 },
   breakdownRow: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.border },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
