@@ -89,7 +89,7 @@ async function responseError(response: Response) {
   return errorMessageFromBody(body, response.status);
 }
 
-async function authorizedFetch(path: string, init: RequestInit = {}, forceRefresh = false) {
+async function authorizedFetch(path: string, init: RequestInit = {}, forceRefresh = false, timeoutMs?: number) {
   const user = auth.currentUser;
   if (!user) throw new ApiError(t('Sign in required'), 401);
 
@@ -102,12 +102,12 @@ async function authorizedFetch(path: string, init: RequestInit = {}, forceRefres
       ...init.headers,
       Authorization: `Bearer ${token}`,
     },
-  });
+  }, timeoutMs);
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response = await authorizedFetch(path, init);
-  if (response.status === 401) response = await authorizedFetch(path, init, true);
+async function request<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
+  let response = await authorizedFetch(path, init, false, timeoutMs);
+  if (response.status === 401) response = await authorizedFetch(path, init, true, timeoutMs);
   if (!response.ok) {
     throw new ApiError(await responseError(response), response.status);
   }
@@ -450,8 +450,9 @@ export const api = {
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
   dailyRead: (language: string) =>
     request<DailyShelf>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}`),
+  // Studio may spend up to 25 seconds trying another provider. Only creation needs the extra time.
   createDailyRead: (language: string, queue: boolean) =>
-    request<Issue>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}&queue=${queue}`, {method: 'POST'}),
+    request<Issue>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}&queue=${queue}`, {method: 'POST'}, 35_000),
   dailyHistory: (language: string, saved: boolean, before?: string) =>
     request<DailyHistory>(`/daily-reads/${language}/history?saved=${saved}${before ? '&before=' + before : ''}`),
   openDailyRead: (language: string, id: string) => request<Issue>(`/daily-reads/${language}/${id}`),

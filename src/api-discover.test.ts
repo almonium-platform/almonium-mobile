@@ -303,3 +303,22 @@ it('creates a daily story only on request and keeps reads and bookmarks private'
     member.mockRestore();
   }
 });
+
+it('keeps story creation open through provider failover but still times it out', async () => {
+  vi.useFakeTimers();
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'daily'} as NonNullable<typeof auth.currentUser>);
+  const pending = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
+    init.signal?.addEventListener('abort', () => reject(new DOMException('Timeout', 'AbortError')));
+  }));
+  vi.stubGlobal('fetch', pending);
+  try {
+    const result = expect(api.createDailyRead('EN', true)).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(pending.mock.calls[0][1].signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(6_000);
+    await result;
+    expect(pending).toHaveBeenCalledTimes(1);
+  } finally {
+    member.mockRestore();
+  }
+});
