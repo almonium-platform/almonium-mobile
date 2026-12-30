@@ -130,16 +130,15 @@ async function renderSheet(response: {entry: string; language: string; senses: u
   }
 }
 
-it('restores recent lookups before typing, reopens a word and clears the list across visits', async () => {
+it('restores recent lookups, removes one without opening it and clears the rest across visits', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   storage.clear();
-  Object.assign(route, {text: 'book', language: 'EN', response: {entry: 'book', language: 'EN', senses: []}});
   const client = new QueryClient();
   let screen!: ReactTestRenderer;
   async function visit(text: string, language = 'EN') {
     await act(async () => screen?.unmount());
     client.clear();
-    Object.assign(route, {text, language});
+    Object.assign(route, {text, language, response: {entry: text || 'book', language, senses: []}});
     await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
   }
   const press = (label: string) => act(async () => {
@@ -147,12 +146,18 @@ it('restores recent lookups before typing, reopens a word and clears the list ac
   });
   const history = 'Looked up earlier';
   try {
+    await visit('page');
     await visit('book');
     expect(visible(screen.root)).not.toContain(history);
     await visit('', 'FR');
     expect(visible(screen.root)).not.toContain(history);
     await visit('');
     expect(visible(screen.root)).toContain(history);
+    await act(async () => screen.root.findByProps({accessibilityLabel: 'Remove page'}).props.onPress());
+    expect(screen.root.find(node => !!node.props.onSubmitEditing).props.value).toBe('');
+    expect(screen.root.findAllByProps({accessibilityLabel: 'Remove page'})).toHaveLength(0);
+    await visit('');
+    expect(screen.root.findAllByProps({accessibilityLabel: 'Remove page'})).toHaveLength(0);
     await press('book');
     expect(screen.root.find(node => !!node.props.onSubmitEditing).props.value).toBe('book');
     expect(visible(screen.root)).not.toContain(history);

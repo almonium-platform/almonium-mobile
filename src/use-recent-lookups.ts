@@ -39,12 +39,14 @@ export function useRecentLookups(uid: string | undefined, language: string) {
     });
   }
 
-  function clear(onFailure: () => void) {
+  function remove(entry: string | undefined, onFailure: () => void) {
     pending.current = pending.current.then(async previous => {
       try {
-        await AsyncStorage.removeItem(key);
-        setList({key, entries: []});
-        return [];
+        const entries = entry === undefined ? [] : previous.filter(item => item !== entry);
+        if (entries.length) await AsyncStorage.setItem(key, JSON.stringify(entries));
+        else await AsyncStorage.removeItem(key);
+        setList({key, entries});
+        return entries;
       } catch {
         onFailure();
         return previous;
@@ -52,5 +54,5 @@ export function useRecentLookups(uid: string | undefined, language: string) {
     });
   }
 
-  return {entries: list?.key === key ? list.entries : [], remember, clear};
+  return {entries: list?.key === key ? list.entries : [], remember, remove};
 }

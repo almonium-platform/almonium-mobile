@@ -375,6 +375,10 @@ export default function LookupScreen() {
     routeInput(input);
   }
 
+  function clearHistory(entry?: string) {
+    history.remove(entry, () => showNotice({title: t('Something went wrong. Try again.'), tone: 'error'}));
+  }
+
   function openPart(value: string) {
     setSearch(value);
     routeInput(value);
@@ -452,15 +456,21 @@ export default function LookupScreen() {
             <View style={styles.historyHeader}>
               <SectionLabel>{t('Looked up earlier')}</SectionLabel>
               <Pressable accessibilityRole="button" style={styles.clearHistory}
-                onPress={() => history.clear(() => showNotice({title: t('Something went wrong. Try again.'), tone: 'error'}))}>
+                onPress={() => clearHistory()}>
                 <Text style={styles.clearHistoryText}>{t('Clear history')}</Text>
               </Pressable>
             </View>
             <View style={styles.historyChips}>
               {history.entries.map((item) => (
-                <Pressable key={item} accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openWord(item); }} style={styles.historyChip}>
-                  <Text style={styles.historyText}>{item}</Text>
-                </Pressable>
+                <View key={item} style={styles.historyChip}>
+                  <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openWord(item); }} style={styles.openRecent}>
+                    <Text style={styles.historyText} numberOfLines={1}>{item}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Remove {name}', { name: item })}
+                    onPress={() => clearHistory(item)} style={styles.removeRecent}>
+                    <Ionicons name="close" size={17} color={colors.muted} />
+                  </Pressable>
+                </View>
               ))}
             </View>
           </View>
@@ -1387,6 +1397,8 @@ const useStyles = createThemedStyles((colors) => ({
   clearHistory: { minHeight: 44, justifyContent: 'center' },
   clearHistoryText: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },
   historyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  historyChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.surface },
+  historyChip: { flexDirection: 'row', maxWidth: '100%', borderWidth: 1, borderColor: colors.line, borderRadius: 23, backgroundColor: colors.surface },
+  openRecent: { minWidth: 44, minHeight: 44, flexShrink: 1, paddingLeft: 14, justifyContent: 'center' },
+  removeRecent: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   historyText: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14.5 },
 }));
