@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, parseChapterVocabulary, passageSenseFirst, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable,
 } from './reader-vocabulary';
+
+it('preserves a selected sentence for translation without intercepting entries', () => {
+  expect(readerPassage('in spite of')).toBeNull();
+  expect(readerPassage('Are you there?')).toBe('Are you there?');
+  expect(readerPassage('ここです。')).toBe('ここです。');
+  expect(readerPassage(' I sat on the river\n bank ')).toBe('I sat on the river bank');
+  expect(readerPassage('😀'.repeat(2000))).toHaveLength(4000);
+  expect(readerPassage('a'.repeat(2001))).toBeNull();
+});
 
 const word = { lemma: 'endeavour', surface: 'endeavoured', context: 'I had endeavoured to form it.', blockId: 'c11.p4' };
 const payload = { chapterSequence: 11, language: 'en', status: 'ready', words: [word] };

@@ -90,7 +90,7 @@ function PassageTranslation({ passage, sentences, language, fluent }: {
     retry: false,
   });
   const translate = useMutation({
-    mutationFn: () => api.translatePassage(language, fluent, sentences, true),
+    mutationFn: () => api.translatePassage(language, fluent, sentences, 'discover'),
     onSuccess: lines => client.setQueryData(queryKey, lines),
     retry: false,
   });
@@ -106,7 +106,7 @@ function PassageTranslation({ passage, sentences, language, fluent }: {
     {!lines?.length && !cached.isPending && (
       translate.isPending ? <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translating…')}</Text> :
       translate.error instanceof ApiError && translate.error.status === 429 ?
-        <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Daily translation limit reached. Saved translations are still available.')}</Text> : <>
+        <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation limit reached. Try again later.')}</Text> : <>
         {translate.isError && <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation unavailable. Try again.')}</Text>}
         <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => translate.mutate()}>
           <Text style={styles.breakdownTitle}>{t('Translate into {language} with Google', {language: languageName(fluent)})}</Text>

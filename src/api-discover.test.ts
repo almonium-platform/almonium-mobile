@@ -247,10 +247,15 @@ it('keeps the translation cache public and only buys with a member token', async
     expect(await api.translatePassage('EN', 'UK', text)).toEqual([]);
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/v1/public/discover/translate/EN/UK');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
-    expect(await api.translatePassage('EN', 'UK', text, true)).toEqual(['Банк був зачинений.']);
+    expect(await api.translatePassage('EN', 'UK', text, 'discover')).toEqual(['Банк був зачинений.']);
     expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/discover/translate/EN/UK');
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
     expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify(text));
+    fetchMock.mockResolvedValueOnce(new Response('{"lines":["Банк був зачинений."]}'));
+    expect(await api.translatePassage('EN', 'UK', text, 'reader')).toEqual(['Банк був зачинений.']);
+    expect(fetchMock.mock.calls[2][0]).toBe('https://api.example.test/v1/reader/translate/EN/UK');
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer test-token');
+    expect(fetchMock.mock.calls[2][1].body).toBe(JSON.stringify(text));
   } finally { member.mockRestore(); }
 });
 

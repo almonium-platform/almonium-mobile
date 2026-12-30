@@ -187,7 +187,7 @@ it('translates for Free members only on tap and retries without analyzing senses
     await tap();
     expect(visible(screen.root)).toContain('Translation unavailable');
     await tap();
-    expect(route.translate).toHaveBeenLastCalledWith('EN', 'UK', sentences, true);
+    expect(route.translate).toHaveBeenLastCalledWith('EN', 'UK', sentences, 'discover');
     expect(visible(screen.root)).toContain('Translating…');
     expect(visible(screen.root)).not.toContain('Translate into');
     await act(async () => result.resolve(['Я сидів на березі.', 'Банк був зачинений.']));

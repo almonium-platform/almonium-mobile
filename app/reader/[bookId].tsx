@@ -1,7 +1,7 @@
 import { Connections } from '@/components/book-connections';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,7 +32,8 @@ import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button } from '@/components/ui';
 import { WordContextAction } from '@/components/word-context-action';
-import { api } from '@/src/api';
+import { api, ApiError } from '@/src/api';
+import { GoogleTranslateCredit } from '@/components/google-translate-credit';
 import { abbreviationsAroundScript } from '@/src/abbreviation-around';
 import { analytics, trackBookProgress, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
@@ -88,7 +89,7 @@ import {
 } from '@/src/reader-chapters';
 import { chapterPlace, groupReaderChapters, groupTitle, placeTitle, type ChapterGroup } from '@/src/chapter-outline';
 import {
-  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
+  excerptParts, isSavedWord, passageSenseFirst, readerLookupLanguage, readerPassage, savedLemmas, selectedWordStart, vocabularyLookup, vocabularySequence, vocabularyState,
   wordsAvailable, type ChapterVocabulary, type ReaderLookupSelection,
 } from '@/src/reader-vocabulary';
 import { translationLine } from '@/src/translation-line';
@@ -136,7 +137,7 @@ const selectionScript = `
     function reportSelection(tapped, word, wider, tappedRange) {
       const selection = window.getSelection();
       const text = tapped ? (word || tapped.textContent.trim()) : (selection ? selection.toString().trim() : '');
-      if (!text || text.length > 80) return;
+      if (!text || (tapped ? text.length > 80 : Array.from(text).length > 2000)) return;
       const range = tappedRange || (tapped ? document.createRange() : selection.getRangeAt(0));
       if (tapped && !tappedRange) range.selectNodeContents(tapped);
       let node = tapped || range.startContainer;
@@ -163,7 +164,7 @@ const selectionScript = `
       }
       const mark = node?.closest('[data-sense-id]');
       const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', text, context, offset, companion, wider,
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', manual: !tapped && !sameUnit, text, context, offset, companion, wider,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
     // A tapped piece of an expression other words come between ("turned the job down") lights every piece.
@@ -380,6 +381,7 @@ export default function ReaderScreen() {
   const contentsListTop = useRef(0);
   const contentsScrolled = useRef(false);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
+  const [passage, setPassage] = useState<{ text: string; language: string } | null>(null);
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
   const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
   const [chosenSense, setChosenSense] = useState<number | null>(null);
@@ -556,6 +558,7 @@ export default function ReaderScreen() {
     setWordsChapterIndex(null);
     setWordsVisible(false);
     setContentsVisible(false);
+    setPassage(null);
     setSelection(null);
     void AsyncStorage.getItem(finishedKey(bookId)).then((value) => {
       finishedShown.current = value === 'true';
@@ -765,7 +768,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; manual?: boolean; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'chapters') {
           const found = parseReaderChapters(payload.chapters);
@@ -817,9 +820,16 @@ export default function ReaderScreen() {
           return;
         }
         if (payload.type === 'selection' && payload.text) {
+          const language = payload.companion === true && parallelActive ? parallelLanguage : undefined;
+          const sentence = payload.manual && readerPassage(payload.text);
+          if (sentence) {
+            setSelection(null);
+            setPassage({ text: sentence, language: language ?? sourceLanguage });
+            return;
+          }
           const word = normalizedLookupEntry(payload.text);
           if (word) {
-            const language = payload.companion === true && parallelActive ? parallelLanguage : undefined;
+            setPassage(null);
             const open = (entry: string) => {
               setWordSaved(false);
               setWordSaveError('');
@@ -1466,6 +1476,14 @@ export default function ReaderScreen() {
         )}
       </Sheet>
 
+      <Sheet visible={Boolean(passage) && !auth} onClose={() => setPassage(null)}>
+        {passage && !authLoading && <ReaderTranslation
+          key={JSON.stringify([passage, translationLanguage, firebaseUser?.uid])}
+          text={passage.text} source={passage.language}
+          target={passage.language === sourceLanguage ? translationLanguage : sourceLanguage}
+          signIn={guest ? () => askAccount({ kind: 'signin' }) : undefined} />}
+      </Sheet>
+
       {/* The word sheet: Discover's plate, with the reader dimmed behind it and never dismissed. */}
       <Sheet visible={Boolean(selection) && !wordFromList && !auth} onClose={() => setSelection(null)}>
         {wordCard}
@@ -1635,6 +1653,30 @@ export default function ReaderScreen() {
 }
 
 /** A bottom-bar toggle: icon and label in a pill, tinted while its sheet is open. */
+function ReaderTranslation({ text, source, target, signIn }: {
+  text: string; source: string; target: string; signIn?: () => void;
+}) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const translation = useMutation({
+    mutationFn: () => api.translatePassage(source, target, [text], 'reader'),
+    retry: false,
+  });
+  return <>
+    <Text style={styles.sheetTitle}>{text}</Text>
+    {translation.data ? <>
+      <Text selectable style={styles.sheetTitle}>{translation.data[0]}</Text>
+      <GoogleTranslateCredit />
+    </> : translation.isPending ? <Text style={styles.status}>{t('Translating…')}</Text> : <>
+      {translation.isError && <Text style={styles.status}>{translation.error instanceof ApiError && translation.error.status === 429
+        ? t('Translation limit reached. Try again later.') : t('Translation unavailable. Try again.')}</Text>}
+      <Button onPress={signIn ?? (() => translation.mutate())}>
+        {signIn ? t('Sign in to translate with Google') : t('Translate into {language} with Google', { language: languageName(target) })}
+      </Button>
+    </>}
+  </>;
+}
+
 function ChromePill({ icon, label, active, night, onPress }: {
   icon: React.ComponentProps<typeof Ionicons>['name']; label: string; active: boolean; night: boolean; onPress(): void;
 }) {

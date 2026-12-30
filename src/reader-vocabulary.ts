@@ -15,6 +15,13 @@ export interface ChapterVocabulary {
   words: ChapterWord[];
 }
 
+/** A manual selection can be a passage. A tap, including a marked expression, stays a dictionary lookup. */
+export function readerPassage(text: string): string | null {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (!clean || Array.from(clean).length > 2000) return null;
+  return clean.length > 80 || clean.split(' ').length > 3 || /[.!?…。！？]["»”’)]?$/u.test(clean) ? clean : null;
+}
+
 export interface ReaderLookupSelection {
   wordStart?: number;
   senseId?: string;
