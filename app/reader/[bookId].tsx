@@ -89,6 +89,9 @@ import { editionCode, editionName, editionTypeLabel, loadCompanionChoice, noComp
 import { chooseCompanion, companionEditions, swapReaderParams } from '@/src/reader-editions';
 import { parallelModeScript, parallelScript } from '@/src/reader-parallel';
 import { glossScript } from '@/src/reader-gloss';
+import ChatShareSheet from '@/components/chat-share-sheet';
+import { passagePath } from '@/src/chat-embed';
+import { config } from '@/src/config';
 import { PASSAGE_HIGHLIGHT, passageLookEndScript, passageLookRefreshScript, passageLookScript, passageOf } from '@/src/reader-passage';
 import {
   chapterDiscoveryScript, chapterEndScript, chapterEnrichment, chapterHeaderScript, chapterJumpScript, chapterLevelRange,
@@ -173,8 +176,10 @@ const selectionScript = `
         offset = at - start + context.slice(at - start).search(/[\\p{L}\\p{M}]/u);
       }
       const mark = node?.closest('[data-sense-id]');
+      const section = node?.closest('section.chapter');
+      const anchor = section?.contains(range.endContainer) ? section.querySelector('.chapter-title')?.id : undefined;
       const sameUnit = mark && (tapped || (mark.contains(selection.focusNode) && mark.textContent.trim() === text));
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', manual: !tapped, text, context, offset, companion, wider,
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selection', manual: !tapped, text, context, offset, companion, wider, anchor,
         senseId: sameUnit ? mark.dataset.senseId : undefined }));
     }
     // A tapped piece of an expression other words come between ("turned the job down") lights every piece.
@@ -396,6 +401,8 @@ export default function ReaderScreen() {
   const contentsScrolled = useRef(false);
   const [paywallContext, setPaywallContext] = useState<PaywallContext | null>(null);
   const [highlight, setHighlight] = useState<ReturnType<typeof readerHighlight>>(null);
+  const [selectedPassage, setSelectedPassage] = useState<string>();
+  const [shareUrl, setShareUrl] = useState<string>();
   const [passage, setPassage] = useState<{ text: string; language: string } | null>(null);
   const [selection, setSelection] = useState<ReaderLookupSelection | null>(null);
   const [gloss, setGloss] = useState<{ quote: string; body: string; character: boolean } | null>(null);
@@ -833,7 +840,7 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; words?: unknown; manual?: boolean; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; words?: unknown; manual?: boolean; anchor?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
         if (payload.type === 'visible-words') {
           if (!firebaseUser || !sourceLanguage || looking.current) return;
@@ -907,6 +914,9 @@ export default function ReaderScreen() {
           });
           if (payload.manual) {
             // Keep the native selection handles and menu usable until the reader chooses an action.
+            const chapter = /^chapter-(\d+)$/.exec(payload.anchor ?? '')?.[1];
+            const edition = payload.companion ? companion?.editionSlug : primarySlug;
+            setSelectedPassage(edition && chapter ? passagePath(edition, Number(chapter), text) : undefined);
             setHighlight(readerHighlight(text, language ?? sourceLanguage, word ? lookupFor(word) : undefined));
             return;
           }
@@ -1369,6 +1379,12 @@ export default function ReaderScreen() {
                 {highlight.word && <ChromePill icon="book-outline" label={t('Look up')} night={night} active={false}
                   onPress={() => { if (highlight.word) openWord(highlight.word); clearHighlight(); }} />}
                 <View style={styles.barSpacer} />
+                {!!firebaseUser && !!selectedPassage && (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Share to chat')} style={styles.toolButton}
+                    onPress={() => { setShareUrl(config.webBaseUrl + selectedPassage); clearHighlight(); }}>
+                    <Ionicons name="chatbubble-outline" size={20} color={night ? colors.white : colors.primary} />
+                  </Pressable>
+                )}
                 <ChromePill icon="language-outline" label={highlight.word ? t('Translate') : t('Translate with Google')} night={night} active={false} onPress={translateHighlight} />
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={clearHighlight} style={styles.toolButton}>
                   <Ionicons name="close" size={22} color={night ? colors.white : colors.primary} />
@@ -1585,6 +1601,7 @@ export default function ReaderScreen() {
         )}
       </Sheet>
 
+      {!!shareUrl && <ChatShareSheet url={shareUrl} onClose={() => setShareUrl(undefined)} />}
       <Sheet visible={Boolean(passage) && !auth} onClose={() => setPassage(null)}>
         {passage && !authLoading && <>
           <Text style={styles.sheetTitle}>{passage.text}</Text>
@@ -1838,12 +1855,12 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   endPanel: { gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderTopWidth: 1, borderTopColor: colors.line },
   endPanelText: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   endContinue: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  pill: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  pill: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   pillNight: { backgroundColor: darkColors.surface, borderColor: darkColors.border },
   pillActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
   pillActiveNight: { borderColor: darkColors.primary, backgroundColor: darkColors.accentSoft },
   pillPressed: { opacity: 0.75 },
-  pillText: { fontFamily: fonts.sansMedium, fontSize: 14 },
+  pillText: { flexShrink: 1, fontFamily: fonts.sansMedium, fontSize: 14 },
   sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   sheetSubtitle: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 12, marginTop: 2 },
   sheetClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },

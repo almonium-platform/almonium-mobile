@@ -561,7 +561,7 @@ function Bubble({
       {embed && (
         <>
           {!!embed.caption && <Text style={[styles.messageText, message.own && styles.messageTextOwn]}>{embed.caption}</Text>}
-          <ChatPreview link={embed} />
+          <ChatPreview link={embed} allowRematch={!lifted} />
         </>
       )}
       <View style={[styles.bubbleLine, embed && { justifyContent: 'flex-end' }]}>

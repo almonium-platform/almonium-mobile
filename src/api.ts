@@ -398,6 +398,9 @@ export const api = {
   bookInfo: (bookId: string) => request<BookMiniDetails>(`/books/${bookId}`),
   // Published editions are public by slug: a guest reads them without a token, a member the same way.
   publicBook: (editionSlug: string) => publicRequest<BookDetails>(`/public/books/${encodeURIComponent(editionSlug)}`),
+  publicPassage: (slug: string, chapter: number, text: string) =>
+    publicRequest<{ book: BookDetails; chapter: string; text: string }>(
+      `/public/books/${encodeURIComponent(slug)}/chapters/${chapter}/passage?text=${encodeURIComponent(text)}`),
   publicBookText: async (editionSlug: string) => {
     const response = await fetchWithTimeout(`${config.apiBaseUrl}/public/books/${encodeURIComponent(editionSlug)}/text`);
     if (!response.ok) throw new ApiError(t('Could not load this book'), response.status);
@@ -560,8 +563,14 @@ export const api = {
       body: JSON.stringify({ id: cardId, language, ...updates }),
     }),
   deleteCard: (cardId: string) => request<void>(`/cards/${cardId}`, { method: 'DELETE' }),
+  createCardgameRoom: (seats: number) =>
+    request<{id: string}>('/cardgame/rooms', {method: 'POST', body: JSON.stringify({seats})}),
   cardgameRoom: (id: string) =>
-    request<{ status: 'LOBBY' | 'ACTIVE' | 'FINISHED'; players: unknown[]; seats: number }>(`/cardgame/rooms/${encodeURIComponent(id)}`),
+    request<{
+      status: 'LOBBY' | 'ACTIVE' | 'FINISHED'; seats: number;
+      players: {seat: number; username: string}[];
+      result: {winners: number[]; reason: string; levels?: number[]} | null;
+    }>(`/cardgame/rooms/${encodeURIComponent(id)}`),
   publicSharedCard: (publicId: string) => publicRequest<SharedCardView>(`/public/shares/cards/${publicId}`),
   publicSharedDeck: (shareId: string) =>
     publicRequest<SharedDeckView>(`/public/shares/decks/${encodeURIComponent(shareId)}`),

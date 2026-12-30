@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {chatEmbed} from './chat-embed';
+import {chatEmbed, passagePath} from './chat-embed';
 
 describe('chat embeds', () => {
   const site = 'https://almonium.com';
@@ -13,6 +13,16 @@ describe('chat embeds', () => {
     expect(chatEmbed('Join me!\n' + site + '/play/cardgame/' + id, site)).toEqual({
       kind: 'game', id, caption: 'Join me!', url: site + '/play/cardgame/' + id,
     });
+  });
+
+  it('keeps the chapter and the selected text separate from the caption and other query parameters', () => {
+    const path = passagePath('emma-en', 0, ' Sea & sky? +  50% ');
+    expect(parse(path)).toEqual({kind: 'passage', id: 'emma-en', chapter: 0, text: 'Sea & sky? + 50%', url: site + path, caption: ''});
+    expect(parse(path + '&extra=1')).toBeNull();
+    expect(parse('/books/emma-en/2?passage=%')).toBeNull();
+    expect(parse('/books/emma-en/2?passage=' + 'x'.repeat(301))).toBeNull();
+    expect(parse(passagePath('emma-en', 2, '海'.repeat(300)))?.kind).toBe('passage');
+    expect(parse('/play/cardgame/' + id + '?result=1')?.kind).toBe('result');
   });
 
   it('shows the exact shared meaning and keeps the word link separate', () => {
