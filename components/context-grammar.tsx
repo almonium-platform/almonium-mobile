@@ -12,7 +12,7 @@ export function GrammarNote({ note, language }: { note: ContextGrammar; language
   const fluent = profile?.fluentLangs;
   const target = fluent?.find(code => code !== language) ?? fluent?.[0] ?? (language === 'EN' ? 'UK' : 'EN');
   const styles = useStyles();
-  return <View style={styles.note}>
+  return <View style={note.groups ? styles.summary : styles.note}>
     {!note.ref || note.index == null || target === 'EN' || (firebaseUser && !fluent?.length)
       ? <Note original={note} />
       : <TranslatedNote original={note} passage={note.ref} index={note.index} target={target} member={!!firebaseUser} />}
@@ -49,10 +49,21 @@ function Note({ original, translated, target }: {
     </>}
     <Text accessibilityLanguage="en" style={translated ? styles.original : styles.label}>{original.label}</Text>
     <Text accessibilityLanguage="en" style={translated ? styles.secondary : styles.line}>{original.explanation}</Text>
+    {original.groups && <View style={styles.groups}>
+      {original.groups.map((group, index) => <View key={index} style={styles.group}>
+        <Text style={styles.role}>{translated?.roles?.[index] ?? group.label}</Text>
+        <Text style={styles.phrase}>{group.text}</Text>
+      </View>)}
+    </View>}
   </>;
 }
 
 const useStyles = createThemedStyles(colors => ({
+  summary: { gap: 4, padding: 14, backgroundColor: colors.highlight, borderRadius: 12, marginVertical: 6 },
+  groups: { gap: 8, marginTop: 8 },
+  group: { flexDirection: 'row', gap: 12, alignItems: 'baseline' },
+  role: { flex: 2, color: colors.primary, fontSize: 13, fontFamily: fonts.sansMedium },
+  phrase: { flex: 3, color: colors.ink, fontSize: 16, fontFamily: fonts.serif },
   note: { gap: 3, paddingStart: 10, borderStartWidth: 2, borderColor: colors.primary, marginVertical: 6 },
   link: { color: colors.primary, paddingVertical: 8, fontSize: 14, fontFamily: fonts.sansMedium, textDecorationLine: 'underline' },
   label: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },

@@ -134,6 +134,8 @@ export interface DiscoverLexeme {
 }
 
 export interface ContextGrammar {
+  groups?: {label: string; text: string}[];
+  roles?: string[];
   topics?: {id: string; title: string}[];
   ref?: string;
   index?: number;
@@ -631,13 +633,14 @@ export function normalizedLookupEntry(value: string) {
 
 export interface ResolvedPassage {
   status: 'pending' | 'completed' | 'failed' | 'unresolved';
-  sentences?: {text: string; units: {headword: string; status: string; grammar?: ContextGrammar; parts: [number, number][]; senseId?: string; definition?: string; meaning?: string}[]}[];
+  sentences?: {text: string; analysis?: ContextGrammar; units: {headword: string; status: string; grammar?: ContextGrammar; parts: [number, number][]; senseId?: string; definition?: string; meaning?: string}[]}[];
 }
 
 export function passageTokens(passage?: ResolvedPassage) {
   return (passage?.sentences ?? []).flatMap(sentence => {
     const points = Array.from(sentence.text);
-    return sentence.units.map(unit => ({
+    return sentence.units.map((unit, index) => ({
+      analysis: index === 0 ? sentence.analysis : undefined,
       wordStart: unit.parts.length === 1 ? unit.parts[0][0] : undefined,
       word: unit.parts.length === 1 ? points.slice(...unit.parts[0]).join('') : unit.headword || unit.parts.map(([a, b]) => points.slice(a,b).join('')).join(' '), senseId: unit.senseId, context: sentence.text,
       label: unit.parts.map(([a, b], index) => {

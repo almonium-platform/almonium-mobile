@@ -163,7 +163,7 @@ export default function LookupScreen() {
   const resolvingHere = resolve.variables?.passage === passage && resolve.variables.language === language;
   const unresolved = resolution.data?.status === 'unresolved';
   const tokens = unresolved
-    ? sentenceWords(passage).map(({word, wordStart}) => ({word, wordStart, label: word, context: passage, senseId: undefined, unit: undefined}))
+    ? sentenceWords(passage).map(({word, wordStart}) => ({word, wordStart, label: word, context: passage, senseId: undefined, unit: undefined, analysis: undefined}))
     : passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const scroll = useRef<ScrollView>(null);
@@ -521,6 +521,12 @@ export default function LookupScreen() {
                   (token.wordStart !== undefined && lookup?.contextParts?.some(([a, b]) => a <= token.wordStart! && token.wordStart! < b)));
                 return (
                   <Fragment key={`${token.word}-${index}`}>
+                    {showBreakdown && token.analysis && <>
+                      {sentences.length > 1 && <Text style={styles.tokenText}>{token.context}</Text>}
+                      <Text style={styles.eyebrow}>{t('How the sentence works')}</Text>
+                      <GrammarNote note={token.analysis} language={language} />
+                      <Text style={styles.eyebrow}>{t('Words and phrases')}</Text>
+                    </>}
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => {
@@ -552,11 +558,11 @@ export default function LookupScreen() {
                 routeVersion.current++;
                 setLookup(null);
                 resolve.mutate({language, passage}, {onSuccess: () => setExpandedPassage(passage)});
-              }}>{t('Explain all words and phrases')}</Button>
+              }}>{t('Explain the grammar and vocabulary')}</Button>
             )}
             {unresolved && !profile?.premium && (
               <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => setPaywallContext('general')}>
-                <Text style={styles.breakdownTitle}>{t('Explain all words and phrases with Premium')}</Text>
+                <Text style={styles.breakdownTitle}>{t('Explain the grammar and vocabulary with Premium')}</Text>
               </Pressable>
             )}
             {unresolved && resolvingHere && resolve.isError && (

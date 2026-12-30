@@ -254,7 +254,7 @@ export const api = {
     return parseAffixes(data, language);
   },
   grammarTranslation: (ref: string, fluent: string) => {
-    type Translation = {status: string; notes?: {label: string; explanation: string}[]};
+    type Translation = {status: string; notes?: {label: string; explanation: string; roles?: string[]}[]};
     const path = `/discover/grammar/${encodeURIComponent(fluent)}`;
     return auth.currentUser
       ? request<Translation>(path, {method: 'POST', body: JSON.stringify({ref})})

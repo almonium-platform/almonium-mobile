@@ -250,7 +250,10 @@ it('shows a saved whole-text breakdown with a single row per expression without 
   route.resolveWord.mockReset();
   route.translate.mockReset().mockResolvedValue(['Берег річки навпроти банку.']);
   route.translations.mockReset().mockResolvedValue({shore: ['берег', 'узбережжя']});
-  route.cached.mockReturnValue({status: 'completed', sentences: [{text, units: [
+  route.cached.mockReturnValue({status: 'completed', sentences: [{text, analysis: {
+    label: 'A description of a location', explanation: 'This phrase has no finite verb.',
+    groups: [{label: 'Location', text: 'opposite the bank'}],
+  }, units: [
     {headword: 'riverbank', parts: [[2, 7], [8, 12]], status: 'matched', senseId: 'shore', definition: 'Land by water'},
     {headword: 'bank', parts: [[26, 30]], status: 'matched', senseId: 'finance', definition: 'A financial institution'},
   ]}]});
@@ -260,7 +263,11 @@ it('shows a saved whole-text breakdown with a single row per expression without 
     await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
     for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 12)); });
     const toggle = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).includes('Show full breakdown'));
+    expect(visible(screen.root)).not.toContain('This phrase has no finite verb.');
     await act(async () => toggle.props.onPress());
+    expect(visible(screen.root)).toContain('This phrase has no finite verb.');
+    expect(visible(screen.root)).toContain('Location');
+    expect(visible(screen.root).indexOf('How the sentence works')).toBeLessThan(visible(screen.root).indexOf('Words and phrases'));
     expect(visible(screen.root)).toContain('river bank');
     expect(visible(screen.root)).toContain('Land by water');
     expect(visible(screen.root)).toContain('A financial institution');
