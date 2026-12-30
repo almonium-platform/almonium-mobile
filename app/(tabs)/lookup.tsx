@@ -395,7 +395,17 @@ export default function LookupScreen() {
     lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId, wordStart, tokenIndex });
   }
 
-  const sheets = lookup ? [lookup, ...(lookup.additionalEntries ?? [])] : [];
+  const separate = useMutation({
+    mutationFn: ({word, language}: {word: string; language: string; version: number}) =>
+      api.discover(word, language, translationLanguageFor(language), undefined, false),
+  });
+  const currentPiece = !!wordTarget && separate.variables?.version === wordTarget.version;
+  const alone = currentPiece ? separate.data : undefined;
+  const parts = lookup?.contextParts ?? (wordTarget?.tokenIndex != null ? tokens[wordTarget.tokenIndex]?.unit?.parts : undefined);
+  const points = Array.from(wordTarget?.sourceContext ?? '');
+  const pieces = parts && parts.length > 1 ? [...new Set(parts.map(([a,b]) => points.slice(a,b).join('')))] : [];
+  const shown = alone ?? lookup;
+  const sheets = shown ? [shown, ...(shown.additionalEntries ?? [])] : [];
   function jumpToEntry(index: number) {
     const top = sheetPositions.current[index];
     if (top === undefined) return;
@@ -599,21 +609,21 @@ export default function LookupScreen() {
             )}
             {sheets.map((sheet, index) => (
               <WordSheet
-                key={`${lookupMutation.submittedAt}:${index}:${startingSense}`}
+                key={`${lookupMutation.submittedAt}:${index}:${startingSense}:${alone?.entry ?? ''}`}
                 onLayout={sheets.length > 1 ? event => { sheetPositions.current[index] = event.nativeEvent.layout.y; } : undefined}
                 lookup={sheet}
                 contextEntry={wordTarget?.entry}
                 contextText={wordTarget?.sourceContext}
-                contextParts={sheet.contextParts ?? (wordTarget?.tokenIndex != null ? tokens[wordTarget.tokenIndex]?.unit?.parts : undefined)}
+                contextParts={alone ? undefined : parts}
                 wordStart={wordTarget?.wordStart}
                 language={language}
-                startingSense={index === 0 ? startingSense : 0}
+                startingSense={index === 0 && !alone ? startingSense : 0}
                 focusedGroup={index === 0 ? focusedGroup : null}
                 targetHeading={targetHeading}
                 openWord={openWord}
                 openPart={openPart}
                 onLimit={() => setPaywallContext('item-cap')}
-                requestEntry={index === 0 && (
+                requestEntry={index === 0 && !alone && (
                   <>
                     {profile?.premium && lookup.miss?.generation === 'ON_DEMAND' && !lookup.wanted && (
                       <Button disabled={generation.isPending} onPress={() => generation.mutate(lookup)}>
@@ -624,7 +634,22 @@ export default function LookupScreen() {
                       <Text style={styles.saveError}>{t('Could not request this dictionary entry.')}</Text>}
                   </>
                 )}>
-                {index === 0 && profile && wordTarget?.sourceContext ? (
+                {index === 0 && wordTarget && pieces.length > 0 && (
+                  alone ? <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => separate.reset()}>
+                    <Text style={styles.breakdownTitle}>{t('← Back to “{phrase}” in this sentence', {phrase: lookup.entry})}</Text>
+                  </Pressable> : <>
+                    <Text style={styles.hint}>{t('Look up separately')}</Text>
+                    <View style={styles.tokens}>
+                      {pieces.map(word => <Pressable key={word} accessibilityRole="button" style={styles.token}
+                        onPress={() => separate.mutate({word, language: lookup.language, version: wordTarget.version})}>
+                        <Text style={styles.tokenText}>{word}</Text>
+                      </Pressable>)}
+                    </View>
+                    {currentPiece && separate.isPending && <LoadingMark />}
+                    {currentPiece && separate.isError && <Text style={styles.errorText}>{t('This word sheet could not be loaded.')}</Text>}
+                  </>
+                )}
+                {index === 0 && !alone && profile && wordTarget?.sourceContext ? (
                   <WordContextAction
                     target={wordTarget}
                     selectedWord={wordTarget.entry}

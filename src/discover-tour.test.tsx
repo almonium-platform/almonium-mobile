@@ -64,7 +64,10 @@ vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
     expect([text, language]).toEqual([route.text, route.language]);
     return route.recognized;
   },
-  discover: async (word: string, language: string, _translation: string, context?: string) => {
+  discover: async (word: string, language: string, _translation: string, context?: string, requestEntry = true) => {
+    if (!context && !requestEntry && word === 'down') return parseDiscoverLookup({entry: 'down', language, senses: [
+      {index: 1, headword: 'down', definition: 'towards a lower place'},
+    ]});
     if (context) expect(context).toBe(route.text);
     else expect([word, language]).toEqual([route.text, route.language]);
     return parseDiscoverLookup(route.response);
@@ -693,3 +696,39 @@ it.runIf(dir)('renders the Studio tour through the lookup screen', async () => {
   }
   writeFileSync(join(dir!, 'mobile.json'), JSON.stringify(results));
 }, 60000);
+
+
+it('can open a single word of a matched phrase and return without spending an attempt', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const text = 'She turned the job down';
+  Object.assign(route, {text, language: 'EN', recognized: false, response: {
+    entry: 'turn down', language: 'EN', resolutionStatus: 'matched', contextParts: [[4,10],[19,23]],
+    senses: [{index: 1, headword: 'turn down', definition: 'refuse an offer'}],
+  }});
+  route.cached.mockReset();
+  route.resolveWord.mockReset();
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 25)); });
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    await settle();
+    await settle();
+    const press = async (label: string) => {
+      const button = screen.root.findAll(node => String(node.type) === 'Pressable' && visible(node) === label).at(-1)!;
+      await act(async () => button.props.onPress());
+      await settle();
+    };
+    await press('down');
+    expect(visible(screen.root)).toContain('Look up separately');
+    await press('down');
+    expect(visible(screen.root)).toContain('towards a lower place');
+    await press('← Back to “turn down” in this sentence');
+    expect(visible(screen.root)).toContain('refuse an offer');
+    expect(route.resolveWord).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
