@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -206,12 +206,14 @@ export default function DecksScreen() {
           </>}
         </>}
     </ScrollView>
-    {draft && <Builder initial={draft} facets={facets} close={() => setDraft(undefined)}
+    {draft && firebaseUser && !!language && <Builder uid={firebaseUser.uid} language={language}
+      initial={draft} facets={facets} close={() => setDraft(undefined)}
       preview={value => { setDraft(undefined); open(value); }} />}
   </SafeAreaView>;
 }
 
-function Builder({initial, facets, close, preview}: {
+function Builder({uid, language, initial, facets, close, preview}: {
+  uid: string; language: string;
   initial: Deck; facets: Facet[]; close: () => void; preview: (deck: Deck) => void;
 }) {
   const { t } = useTranslation();
@@ -223,6 +225,18 @@ function Builder({initial, facets, close, preview}: {
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
   const summary = describe(rules, facets);
+  const [settled, setSettled] = useState<typeof rules>();
+  useEffect(() => {
+    if (!Object.keys(rules).length) return;
+    const timer = setTimeout(() => setSettled(rules), 250);
+    return () => clearTimeout(timer);
+  }, [rules]);
+  const count = useQuery({
+    queryKey: ['deck-count', uid, language, rules],
+    queryFn: ({signal}) => api.deckCount(language, rules, signal),
+    enabled: settled === rules && !!summary, retry: false, gcTime: 0, staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
   const visible = facets.map(f => ({ ...f, options: f.options.filter(o =>
     (o.name + ' ' + f.name).toLowerCase().includes(search)) })).filter(f => f.options.length);
 
@@ -261,7 +275,16 @@ function Builder({initial, facets, close, preview}: {
       {!visible.length && <Body muted>{t('No filters found.')}</Body>}
     </ScrollView>
     {summary ? <>
-      <Text numberOfLines={2} style={styles.meta}>{summary}</Text>
+      <View>
+        <Text accessibilityLiveRegion="polite" style={styles.link}>
+          {count.data
+            ? t('{words, plural, one {# word} other {# words}} · {meanings, plural, one {# meaning} other {# meanings}}', {
+                words: count.data.words, meanings: count.data.meanings,
+              })
+            : count.isError ? t('Count unavailable') : t('Counting…')}
+        </Text>
+        <Text numberOfLines={2} style={styles.meta}>{summary}</Text>
+      </View>
       <View style={styles.row}>
         <Button variant="text" onPress={() => setRules({})}>{t('Clear all')}</Button>
         <Button onPress={() => preview({id: initial.id, title: title.trim() || t('My deck'), rules})}>{t('See matches')}</Button>

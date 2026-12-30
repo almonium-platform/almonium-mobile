@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
+import './i18n';
 import DecksScreen from '../app/decks';
 
 const api = vi.hoisted(() => ({
-  decks: vi.fn(), deckPage: vi.fn(), saveDeck: vi.fn(), createCard: vi.fn(),
+  decks: vi.fn(), deckCount: vi.fn(), deckPage: vi.fn(), saveDeck: vi.fn(), createCard: vi.fn(),
 }));
 vi.mock('@/src/api', () => ({ api }));
 vi.mock('@/src/auth-context', () => ({ useAuth: () => ({
@@ -16,7 +17,6 @@ vi.mock('react-native', () => ({
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({language: 'ES'}) }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({t: (key: string) => key}) }));
 vi.mock('@/src/languages', () => ({ languageName: () => 'Spanish' }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({colors: {}}), createThemedStyles: () => () => ({}) }));
 vi.mock('@/components/sheet', () => ({ Sheet: 'Sheet' }));
@@ -38,7 +38,7 @@ async function renderDecks() {
   const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
   const press = async (text: string) => {
     await act(async () => {
-      let control = screen.root.find(node => node.children.length === 1 && node.children[0] === text);
+      let control = screen.root.findAll(node => node.children.length === 1 && node.children[0] === text).at(-1)!;
       while (!control.props.onPress && control.parent) control = control.parent;
       control.props.onPress();
     });
@@ -81,5 +81,37 @@ it('offers a retry after an error and shows an empty result without practice con
   await press('Greetings');
   expect(JSON.stringify(screen.toJSON())).toContain('No meanings match yet');
   expect(JSON.stringify(screen.toJSON())).not.toContain('Practise');
+  await close();
+});
+
+it('counts all words and meanings for the current filters and clears the count with them', async () => {
+  api.decks.mockResolvedValue(library);
+  api.deckPage.mockResolvedValue({total: 0, kept: [], items: []});
+  api.deckCount.mockResolvedValueOnce({words: 1, meanings: 2}).mockResolvedValueOnce({words: 0, meanings: 0})
+    .mockRejectedValueOnce(new Error('offline'));
+  const {press, screen, close} = await renderDecks();
+  const waitForCount = async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 280)); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  };
+  const text = () => JSON.stringify(screen.toJSON());
+  await press('Greetings');
+  await press('Edit filters');
+  expect(text()).toContain('Counting…');
+  await waitForCount();
+  expect(api.deckCount).toHaveBeenCalledWith('ES', {function: ['greet']}, expect.any(AbortSignal));
+  expect(text()).toContain('1 word · 2 meanings');
+  await press('Clear all');
+  expect(text()).not.toContain('1 word · 2 meanings');
+  await press('Conversation');
+  await press('Greeting');
+  await waitForCount();
+  expect(text()).toContain('0 words · 0 meanings');
+  await press('Clear all');
+  await press('Greeting');
+  await waitForCount();
+  expect(text()).toContain('Count unavailable');
+  await press('See matches');
+  expect(text()).not.toContain('Count unavailable');
   await close();
 });

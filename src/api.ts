@@ -448,6 +448,10 @@ export const api = {
     request<HistoryPage>(`/encounters/${encodeURIComponent(language)}?${new URLSearchParams({...entry && {entry}, offset: String(offset)})}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
   decks: (language: string) => request<Library>(`/study-decks/${language}`),
+  deckCount: (language: string, rules: Rules, signal?: AbortSignal) =>
+    request<{ words: number; meanings: number }>(`/study-decks/${language}/count`, {
+      method: 'POST', body: JSON.stringify({ rules }), signal,
+    }),
   deckPage: (language: string, fluent: string, rules: Rules, offset: number) =>
     request<DeckPage>(`/study-decks/${language}/search`, {
       method: 'POST', body: JSON.stringify({ fluent, rules, offset }),
