@@ -58,7 +58,7 @@ describe('chapter vocabulary contract', () => {
 describe('vocabulary lookup and unavailable states', () => {
   it('keeps the book language, excerpt and book/chapter/block identity when the learner uses another language', () => {
     const selection = vocabularyLookup(word, parseChapterVocabulary(payload, 11), 'frankenstein-en', 'Frankenstein', 'Chapter V');
-    expect(selection).toEqual({ entry: 'endeavour', context: word.context, language: 'EN',
+    expect(selection).toEqual({ entry: 'endeavour', surface: 'endeavoured', context: word.context, language: 'EN',
       source: { book: 'frankenstein-en', bookTitle: 'Frankenstein', chapter: 11, chapterTitle: 'Chapter V', block: 'c11.p4' } });
     expect(readerLookupLanguage(selection, 'DE')).toBe('EN');
     expect(readerLookupLanguage(null, 'uk')).toBe('UK');

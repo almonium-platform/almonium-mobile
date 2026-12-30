@@ -1,3 +1,4 @@
+import { ContextPreview } from '@/components/context-preview';
 import { WordHistory } from '@/components/word-history';
 import { randomUUID } from 'expo-crypto';
 import { newlyVisible, visibleWordsScript } from '@/src/encounters';
@@ -33,7 +34,7 @@ import { RestAsk } from '@/components/rest-ask';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
-import { Button } from '@/components/ui';
+import { Button, SectionLabel } from '@/components/ui';
 import { WordContextAction } from '@/components/word-context-action';
 import { api, ApiError } from '@/src/api';
 import { GoogleTranslateCredit } from '@/components/google-translate-credit';
@@ -1175,6 +1176,11 @@ export default function ReaderScreen() {
                 }}
               />
             ) : null}
+            {!!lookup.sourceContext && <>
+              <SectionLabel>{t('Where you met it')}</SectionLabel>
+              <ContextPreview text={lookup.sourceContext} entry={selection?.surface || selection?.entry || lookup.entry}
+                wordStart={selection?.wordStart} style={styles.sourceContext} />
+            </>}
             {meanings.toggle}
             <View style={styles.senses}>
               {lookup.senses.length ? (
@@ -1197,7 +1203,6 @@ export default function ReaderScreen() {
                         {senseMarks(sense.labels, sense.regions, t).length > 0 && (
                           <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
                         )}
-                        {selected && !!lookup.sourceContext && <Text style={styles.sourceContext}>„{lookup.sourceContext}“</Text>}
                       </View>
                     </Pressable>
                   );

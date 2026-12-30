@@ -1,3 +1,4 @@
+import { ContextPreview } from '@/components/context-preview';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -147,9 +148,9 @@ export default function LearningItemScreen() {
           {(!!card.sourceContext || !!card.examples?.length) && (
             <View style={styles.section}>
               <Text style={styles.eyebrow}>{t('Where you met it')}</Text>
-              {!!card.sourceContext && <Text style={styles.context}>„{card.sourceContext}“</Text>}
+              {!!card.sourceContext && <ContextPreview style={styles.context} text={card.sourceContext} entry={card.entry} />}
               {card.examples?.filter((example) => example.example !== card.sourceContext).map((example, index) => (
-                <Text key={example.id ?? index} style={styles.context}>„{example.example}“</Text>
+                <ContextPreview key={example.id ?? index} style={styles.context} text={example.example} entry={card.entry} />
               ))}
             </View>
           )}

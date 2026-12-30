@@ -1,3 +1,4 @@
+import { ContextPreview } from '@/components/context-preview';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -58,7 +59,7 @@ export function WordHistory({entry = '', language, revision = false}: {entry?: s
         </Pressable>}
         <Text style={styles.title}>{label(row)} · {sources[row.source]}</Text>
         {!!row.bookTitle && <Text style={styles.detail}>{row.bookTitle}{row.chapter != null && ' · ' + t('Chapter {number}', {number: row.chapter})}</Text>}
-        {!!row.context && <Text style={styles.detail}>“{row.context}”</Text>}
+        {!!row.context && <ContextPreview style={styles.detail} text={row.context} entry={row.entry} />}
       </View>)}
       {history.isPaused ? <Text style={styles.detail}>{t('You’re offline.')}</Text> : history.isError ? <Pressable accessibilityRole="button" style={styles.button}
         onPress={() => history.isFetchNextPageError ? history.fetchNextPage() : history.refetch()}>

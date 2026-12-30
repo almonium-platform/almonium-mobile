@@ -1,3 +1,4 @@
+import { ContextPreview } from '@/components/context-preview';
 import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
 import { WordHistory } from '@/components/word-history';
 import { AffixGuide } from '@/components/affix-guide';
@@ -26,7 +27,7 @@ import {
 import { AppHeader } from '@/components/app-header';
 import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
-import { Button } from '@/components/ui';
+import { Button, SectionLabel } from '@/components/ui';
 import { WordContextAction } from '@/components/word-context-action';
 import { api, ApiError } from '@/src/api';
 import { GoogleTranslateCredit } from '@/components/google-translate-credit';
@@ -599,6 +600,8 @@ export default function LookupScreen() {
                 key={`${lookupMutation.submittedAt}:${index}:${startingSense}`}
                 onLayout={sheets.length > 1 ? event => { sheetPositions.current[index] = event.nativeEvent.layout.y; } : undefined}
                 lookup={sheet}
+                contextEntry={wordTarget?.entry}
+                wordStart={wordTarget?.wordStart}
                 language={language}
                 startingSense={index === 0 ? startingSense : 0}
                 focusedGroup={index === 0 ? focusedGroup : null}
@@ -660,12 +663,14 @@ export default function LookupScreen() {
 
 /** Each parent entry owns its selection, pronunciation player, examples and save state. */
 export function WordSheet({
-  lookup, language, sourceTitle, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children, onLayout,
+  lookup, language, sourceTitle, contextEntry, wordStart, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children, onLayout,
 }: {
   onLayout?: ViewProps['onLayout'];
   lookup: DiscoverLookup;
   language: string;
   sourceTitle?: string;
+  contextEntry?: string;
+  wordStart?: number;
   startingSense: number;
   focusedGroup: number | null;
   targetHeading: React.RefObject<View | null>;
@@ -904,6 +909,10 @@ export function WordSheet({
           ))}
         </Text>
       )}
+      {!!lookup.sourceContext && <>
+        <SectionLabel>{t('Where you met it')}</SectionLabel>
+        <ContextPreview text={lookup.sourceContext} entry={contextEntry || lookup.entry} wordStart={wordStart} style={styles.context} />
+      </>}
       {meanings.toggle}
       <View style={styles.senses}>
         {!!lookup.senses.length && wantedPolls(lookup) && !!entryPhase(lookup.wanted?.phase, t) && (
@@ -1016,9 +1025,6 @@ export function WordSheet({
                 {index === senseIndex && sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
                 {index === senseIndex && sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
                 {index === senseIndex && !!said?.note && <Text style={styles.saidWith}>{said.note}</Text>}
-                {index === senseIndex && lookup.sourceContext && (
-                  <Text style={styles.context}>“{lookup.sourceContext}”</Text>
-                )}
                 {index === senseIndex &&
                   sense.examples.map((example, exampleIndex) => (
                     <View key={`${exampleIndex}-${example.text}`} style={styles.example}>

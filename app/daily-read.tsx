@@ -234,6 +234,7 @@ function DailyWord({selection, language, title, open, close}: {
   return <>
     <Sheet visible={!limit} onClose={close}>
       {word ? <WordSheet key={word.entry} lookup={{...word, sourceContext: selection.context ?? word.sourceContext}}
+        contextEntry={selection.entry} wordStart={selection.start}
         sourceTitle={selection.context ? title : undefined} language={target}
         startingSense={initialSenseIndex(word, selection.context, selection.sense, selection.resolved)}
         focusedGroup={null} targetHeading={heading}

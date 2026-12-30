@@ -24,6 +24,7 @@ export function readerPassage(text: string): string | null {
 
 export interface ReaderLookupSelection {
   wordStart?: number;
+  surface?: string;
   senseId?: string;
   entry: string;
   context: string;
@@ -64,7 +65,7 @@ export function parseChapterVocabulary(value: unknown, sequence: number): Chapte
 
 export function vocabularyLookup(word: ChapterWord, vocabulary: ChapterVocabulary,
   book: string, bookTitle: string, chapterTitle: string): ReaderLookupSelection {
-  return { ...(word.senseId ? {senseId: word.senseId} : {}), entry: word.lemma, context: word.context, language: vocabulary.language.toUpperCase(),
+  return { ...(word.senseId ? {senseId: word.senseId} : {}), entry: word.lemma, surface: word.surface, context: word.context, language: vocabulary.language.toUpperCase(),
     source: { book, bookTitle, chapter: vocabulary.chapterSequence, chapterTitle, block: word.blockId } };
 }
 

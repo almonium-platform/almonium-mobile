@@ -57,3 +57,32 @@ it('keeps history private, loads on demand, retries and filters to an unsaved lo
     client.clear();
   }
 });
+
+it('expands a long encounter without opening another word', async () => {
+  state.user = true;
+  state.dark = true;
+  const client = new QueryClient();
+  const context = 'The moon shone. '.repeat(14) + 'It stayed in orbit for years.';
+  state.history.mockResolvedValueOnce({events: [{id: '2', at: '2026-01-01', entry: 'orbit', context, kind: 'INSPECTED', source: 'READER'}]});
+  let screen!: ReactTestRenderer;
+  await act(async () => {
+    screen = create(<QueryClientProvider client={client}><WordHistory language="EN" entry="orbit" /></QueryClientProvider>);
+  });
+  try {
+    const buttons = () => screen.root.findAllByProps({accessibilityRole: 'button'});
+    const output = () => JSON.stringify(screen.toJSON());
+    await act(async () => { buttons()[0].props.onPress(); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
+    expect(output()).toContain('Full context');
+    expect(output()).not.toContain('moon');
+    expect(buttons()[1].props.style({pressed: true})[1].opacity).toBeLessThan(1);
+    await act(async () => { buttons()[1].props.onPress(); });
+    expect(buttons()[1].props.accessibilityState.expanded).toBe(true);
+    expect(output()).toContain('moon');
+    await act(async () => { buttons()[1].props.onPress(); });
+    expect(output()).not.toContain('moon');
+  } finally {
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
