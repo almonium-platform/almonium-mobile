@@ -1,3 +1,4 @@
+import { ReviewBooks } from '@/components/book-words';
 import { LoadingMark } from '@/components/loading-mark';
 import { WordHistory } from '@/components/word-history';
 import { Ionicons } from '@expo/vector-icons';
@@ -57,14 +58,15 @@ export default function ReviewScreen() {
   const current = session?.items[currentIndex] ?? null;
   const activity = useLearningActivity('REVIEW', language || null);
 
-  async function startSession() {
-    if (submitting || !summary.data?.sessionSize) return;
+  async function startSession(bookId?: string) {
+    if (submitting || (!bookId && !summary.data?.sessionSize)) return;
     setSubmitting(true);
     setError('');
     try {
-      const next = await api.startReview(language);
+      const next = await api.startReview(language, bookId);
       if (!next.items.length) {
         await summary.refetch();
+        await queryClient.invalidateQueries({ queryKey: ['review-books', firebaseUser?.uid, language] });
         return;
       }
       setSession(next);
@@ -217,7 +219,7 @@ export default function ReviewScreen() {
                 </View>
               )}
               {!!error && <Text style={styles.error}>{error}</Text>}
-              <Button loading={submitting} onPress={startSession}>{t('Start this session')}</Button>
+              <Button loading={submitting} onPress={() => startSession()}>{t('Start this session')}</Button>
             </>
           ) : (
             <>
@@ -227,6 +229,7 @@ export default function ReviewScreen() {
               <Button onPress={() => router.replace('/(tabs)/books')}>{t('Open your shelf')}</Button>
             </>
           )}
+          <ReviewBooks key={language} language={language} onReview={startSession} />
           <WordHistory key={language} language={language} />
           <Button variant="text" onPress={() => router.push({ pathname: '/decks', params: { language } })}>{t('Explore decks')}</Button>
         </ScrollView>
@@ -455,7 +458,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, padding: 32, backgroundColor: colors.canvas },
   stateTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, textAlign: 'center' },
   stateCopy: { maxWidth: 330, color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  overview: { flexGrow: 1, justifyContent: 'center', gap: 14, padding: 20 },
+  overview: { flexGrow: 1, justifyContent: 'center', gap: 14, padding: 20, paddingTop: 56 },
   almo: { alignSelf: 'center' },
   closeOverview: { position: 'absolute', top: 8, right: 12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },

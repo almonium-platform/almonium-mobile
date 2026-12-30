@@ -34,6 +34,8 @@ import { RestAsk } from '@/components/rest-ask';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { BookGames } from '@/components/book-games';
 import { readerStory } from '@/src/book-games';
+import { BookPractice, useBookWords } from '@/components/book-words';
+import { savedSequence } from '@/src/book-words';
 import { Sheet } from '@/components/sheet';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
 import { Button, SectionLabel } from '@/components/ui';
@@ -394,7 +396,8 @@ export default function ReaderScreen() {
   const chromeShown = useRef(new Animated.Value(1)).current;
   const chromeState = useRef(true);
   const insets = useRef({ top: 0, bottom: 0 });
-  const injectedEnds = useRef(new Set<number>());
+  const injectedEnds = useRef(new Map<number, string>());
+  const [practiceSequence, setPracticeSequence] = useState<number>();
   const contentsScroll = useRef<ScrollView>(null);
   // The contents list's offset inside the sheet, and whether this opening has already scrolled to the current chapter.
   const contentsListTop = useRef(0);
@@ -762,6 +765,11 @@ export default function ReaderScreen() {
       .catch(() => {});
   }, [selection, selectionQuery.data, firebaseUser, editionTitle, displayChapter, queryClient]);
   const exposure = useMemo(() => ({id: randomUUID(), seen: new Set<string>(), bookId, uid: firebaseUser?.uid}), [bookId, firebaseUser?.uid]);
+  const bookWords = useBookWords(sourceLanguage, validBookId && primarySlug ? bookId : undefined);
+  const practiceWords = bookWords.data?.filter(word => word.sequence === practiceSequence) ?? [];
+  const readingPiece = savedSequence(readingChapter?.anchor);
+  const savedCount = bookWords.data?.filter(word => word.sequence === readingPiece).length ?? 0;
+  const savedLabel = savedCount ? t('Saved here · {count} · Practise these words', { count: savedCount }) : '';
   const saved = useMemo(() => savedLemmas(itemsQuery.data), [itemsQuery.data]);
   useEffect(() => {
     if (chaptersReady && firebaseUser && saved.size) webView.current?.injectJavaScript(visibleWordsScript);
@@ -799,13 +807,14 @@ export default function ReaderScreen() {
 
   // The chapter end for the chapter being read, once its words have answered one way or the other.
   useEffect(() => {
-    if (!chaptersReady || !readingChapter || readingVocabularyQuery.isFetching || chaptersQuery.isFetching || injectedEnds.current.has(readingChapter.index)) return;
+    if (!chaptersReady || !readingChapter || readingVocabularyQuery.isFetching || chaptersQuery.isFetching || injectedEnds.current.get(readingChapter.index) === savedLabel) return;
     if (readingSequence && !readingVocabularyQuery.data && !readingVocabularyQuery.isError && !readingVocabularyQuery.isPaused) return;
-    injectedEnds.current.add(readingChapter.index);
+    injectedEnds.current.set(readingChapter.index, savedLabel);
     const words = readingVocabularyQuery.data?.status === 'ready' ? readingVocabularyQuery.data.words : [];
     const following = chapters[readingChapter.index + 1];
     const nextDetail = following ? chapterEnrichment(following, enrichment) : undefined;
     webView.current?.injectJavaScript(chapterEndScript({
+      savedLabel,
       index: readingChapter.index,
       title: t('Words from this chapter'),
       note: t('{count, plural, one {# of the book’s useful words occurs here.} other {# of the book’s useful words occur here.}} Each example is from the text.', { count: words.length }),
@@ -819,7 +828,7 @@ export default function ReaderScreen() {
         description: nextDetail?.descriptions.join(' ') ?? '',
       } : null,
     }));
-  }, [chapterTitle, chapters, chaptersQuery.isFetching, chaptersReady, enrichment, readingChapter, readingSequence, readingVocabularyQuery.data,
+  }, [savedLabel, chapterTitle, chapters, chaptersQuery.isFetching, chaptersReady, enrichment, readingChapter, readingSequence, readingVocabularyQuery.data,
     readingVocabularyQuery.isError, readingVocabularyQuery.isFetching, readingVocabularyQuery.isPaused, t]);
 
   function update(patch: Partial<ReaderSettings>) {
@@ -887,6 +896,10 @@ export default function ReaderScreen() {
           const chapter = payload.chapter as number;
           if (payload.visible === true) { endOnScreen.current = chapter; setEndChapter(chapter); showChrome(true); }
           else if (endOnScreen.current === chapter) { endOnScreen.current = null; setEndChapter(null); }
+          return;
+        }
+        if (payload.type === 'saved-practice' && Number.isInteger(payload.chapter)) {
+          setPracticeSequence(savedSequence(chapters[payload.chapter as number]?.anchor));
           return;
         }
         if (payload.type === 'chapter-word' && Number.isInteger(payload.chapter)) {
@@ -1118,12 +1131,15 @@ export default function ReaderScreen() {
     if (lookup.language === sourceLanguage && primarySlug) {
       draft.sourceBookId = bookId;
       draft.sourceBookTitle = editionTitle;
-      draft.sourceChapter = selection?.source?.chapter ?? readingSequence;
+      draft.sourceChapter = selection?.source?.chapter ?? readingPiece;
     }
     setSavingWord(true);
     setWordSaveError('');
     try {
       await api.createCard(draft);
+      void queryClient.invalidateQueries({ queryKey: ['book-words', firebaseUser?.uid, draft.language] });
+      void queryClient.invalidateQueries({ queryKey: ['review-books', firebaseUser?.uid, draft.language] });
+      void queryClient.invalidateQueries({ queryKey: ['review-summary', firebaseUser?.uid, draft.language] });
       await queryClient.invalidateQueries({ queryKey: ['cards', firebaseUser?.uid] });
       lightImpact();
       void trackFirst('first_save', profile?.id);
@@ -1521,6 +1537,10 @@ export default function ReaderScreen() {
       </Sheet>
 
       {/* Words: the chapter's list, which swaps to the word itself when a row is tapped. */}
+      <Sheet visible={practiceSequence !== undefined && practiceWords.length > 0} onClose={() => setPracticeSequence(undefined)}>
+        <BookPractice key={practiceSequence} words={practiceWords} onDone={() => setPracticeSequence(undefined)} />
+      </Sheet>
+
       <Sheet visible={wordsVisible && !auth} onClose={closeWords}>
         {wordFromList && selection ? (
           <>

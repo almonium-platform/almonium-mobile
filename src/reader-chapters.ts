@@ -201,6 +201,7 @@ export function chapterHeaderScript(headers: ChapterHeader[]) {
 }
 
 export interface ChapterEndBlock {
+  savedLabel?: string;
   index: number;
   title: string;
   note: string;
@@ -217,6 +218,7 @@ export interface ChapterEndBlock {
 export function chapterEndScript(block: ChapterEndBlock) {
   if (!Number.isInteger(block.index) || block.index < 0 || block.index >= 5000) return 'true;';
   const safe: ChapterEndBlock = {
+    savedLabel: String(block.savedLabel ?? '').slice(0, 200),
     index: block.index,
     title: String(block.title).slice(0, 200),
     note: String(block.note).slice(0, 300),
@@ -243,6 +245,14 @@ export function chapterEndScript(block: ChapterEndBlock) {
     root.setAttribute('data-chapter', String(block.index));
     function el(tag, className, text, parent) {
       var node = document.createElement(tag); node.className = className; if (text) node.textContent = text; parent.appendChild(node); return node;
+    }
+    if (block.savedLabel) {
+      var practice = el('button', 'almonium-words-all', block.savedLabel, root);
+      practice.type = 'button';
+      practice.addEventListener('click', function (event) {
+        event.preventDefault();
+        window.ReactNativeWebView.postMessage(JSON.stringify({type: 'saved-practice', chapter: block.index}));
+      });
     }
     if (block.words.length) {
       var words = el('div', 'almonium-words', '', root);

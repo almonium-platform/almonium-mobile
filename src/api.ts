@@ -1,3 +1,4 @@
+import type { BookWord, ReviewBook } from './book-words';
 import { onlineManager } from '@tanstack/react-query';
 import { readFeedback, type FluencyAttempt, type FluencyExercise, type FluencyPreview } from "./fluency";
 import type { DailyShelf, DailyHistory, Issue } from './daily-read';
@@ -527,8 +528,10 @@ export const api = {
     }),
   deleteDeck: (language: string, id: string) =>
     request<void>(`/study-decks/${language}/${id}`, { method: 'DELETE' }),
-  startReview: (language: string) =>
-    request<ReviewSession>(`/review/sessions/${language}`, { method: 'POST' }),
+  reviewBooks: (language: string) => request<ReviewBook[]>(`/review/books/${language}`),
+  bookWords: (language: string, bookId: string) => request<BookWord[]>(`/review/books/${language}/${bookId}`),
+  startReview: (language: string, bookId?: string) =>
+    request<ReviewSession>(bookId ? `/review/books/${language}/${bookId}/sessions` : `/review/sessions/${language}`, { method: 'POST' }),
   answerReview: (
     sessionId: string,
     itemId: string,
