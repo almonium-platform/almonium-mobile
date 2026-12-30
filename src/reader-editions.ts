@@ -37,6 +37,14 @@ export function isOtherEditionTranslation(variant: BookEditionVariant, primary?:
     && Boolean(variant.sourceEditionSlug) && variant.sourceEditionSlug !== primary.editionSlug;
 }
 
+export function originalEditionLink(book: Pick<BookDetails, 'isTranslation' | 'languageVariants'>, nativeEditions: BookEditionVariant[]) {
+  if (!book.isTranslation) return;
+  const original = book.languageVariants.find(variant => variant.editionType === 'original');
+  if (!original?.editionSlug) return;
+  // Signed-in native book pages need a learner in the edition's language.
+  return { original, native: nativeEditions.some(variant => variant.id === original.id) };
+}
+
 export function translationCredit(t: Translate, book: Pick<BookDetails, 'editionType' | 'translator'>) {
   if (book.editionType === 'machine_translation') return t('Machine translation');
   return book.editionType === 'human_translation' && book.translator

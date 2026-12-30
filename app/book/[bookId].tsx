@@ -6,7 +6,7 @@ import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, View } from 'react-native';
 
 import { AlignmentRow } from '@/components/alignment-request';
 import { AuthSheet, type AuthReason } from '@/components/auth-sheet';
@@ -17,6 +17,7 @@ import { Screen } from '@/components/screen';
 import { LevelChip } from '@/components/book-tile';
 import { Button, SectionLabel } from '@/components/ui';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
+import { config } from '@/src/config';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
 import { bookPitch } from '@/src/book-pitch';
@@ -32,7 +33,7 @@ import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
+import { companionEditions, originalEditionLink, ownLanguageCompanion, translationCredit } from '@/src/reader-editions';
 import type { BookDetails, BookEditionVariant } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
@@ -157,6 +158,8 @@ export default function BookDetailsScreen() {
   // when it is one they learn; the rest stay available as companions.
   const others = book.languageVariants.filter((variant) => variant.language !== book.language
     && (guest || profile?.learners.some((learner) => learner.active && learner.language === variant.language)));
+  const originalLink = originalEditionLink(book, others);
+  const originalTitle = book.originalTitle !== book.title ? book.originalTitle : null;
   const openVariant = (variant: BookEditionVariant) => router.replace({
     pathname: '/book/[bookId]',
     params: { bookId: String(variant.id), language: variant.language, ...(variant.editionSlug ? { slug: variant.editionSlug } : {}) },
@@ -184,7 +187,13 @@ export default function BookDetailsScreen() {
         <BookCover title={book.title} author={book.author} workSlug={book.workSlug} coverUrl={book.coverUrl} width={104} height={156} />
         <View style={styles.heroCopy}>
           <Text style={styles.title}>{book.title}</Text>
-          {book.originalTitle && book.originalTitle !== book.title && <Text style={styles.meta}>{book.originalTitle}</Text>}
+          {originalLink ? (
+            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.originalLink, pressed && styles.pressed]}
+              onPress={() => originalLink.native ? openVariant(originalLink.original)
+                : void Linking.openURL(`${config.webBaseUrl}/books/${encodeURIComponent(originalLink.original.editionSlug!)}`)}>
+              <Text style={styles.originalTitle}>{originalTitle || [languageName(originalLink.original.language), t('Original')].join(' · ')}</Text>
+            </Pressable>
+          ) : originalTitle ? <Text style={styles.meta}>{originalTitle}</Text> : null}
           <Byline book={book} />
           <View style={styles.facts}>
             <LevelChip>{book.cefrLevel}</LevelChip>
@@ -463,6 +472,8 @@ const useStyles = createThemedStyles((colors) => ({
   heroCopy: { flex: 1, gap: 6 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
+  originalLink: { minHeight: 44, justifyContent: 'center' },
+  originalTitle: { color: colors.primary, fontSize: 15, textDecorationLine: 'underline' },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   actions: { gap: 6 },
   quietActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 22 },
