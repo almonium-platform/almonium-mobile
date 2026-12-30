@@ -24,7 +24,8 @@ import { EntryDraft } from '@/components/entry-draft';
 import { PaywallModal, type PaywallContext } from '@/components/paywall-modal';
 import { Button } from '@/components/ui';
 import { WordContextAction } from '@/components/word-context-action';
-import { api } from '@/src/api';
+import { api, ApiError } from '@/src/api';
+import { GoogleTranslateCredit } from '@/components/google-translate-credit';
 import { analytics, trackFirst } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
 import { bookExampleParts, bookExampleReaderParams, bookExamplesFor, bookSourceLine, type BookExample } from '@/src/book-examples';
@@ -72,13 +73,11 @@ function citedLine(line: string, language: string) {
     : part.text);
 }
 
-function PassageTranslation({ passage, sentences, language, fluent, premium, offerPremium }: {
+function PassageTranslation({ passage, sentences, language, fluent }: {
   passage: string;
   sentences: string[];
   language: string;
   fluent: string;
-  premium: boolean;
-  offerPremium?: () => void;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -101,20 +100,18 @@ function PassageTranslation({ passage, sentences, language, fluent, premium, off
       <View key={index}>
         <Text style={styles.subhead}>{sentence}</Text>
         <Text selectable style={styles.translation}>{lines[index]}</Text>
+        <GoogleTranslateCredit />
       </View>
     ))}
     {!lines?.length && !cached.isPending && (
       translate.isPending ? <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translating…')}</Text> :
-      premium ? <>
+      translate.error instanceof ApiError && translate.error.status === 429 ?
+        <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Daily translation limit reached. Saved translations are still available.')}</Text> : <>
         {translate.isError && <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation unavailable. Try again.')}</Text>}
         <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => translate.mutate()}>
-          <Text style={styles.breakdownTitle}>{t('Translate into {language}', {language: languageName(fluent)})}</Text>
+          <Text style={styles.breakdownTitle}>{t('Translate into {language} with Google', {language: languageName(fluent)})}</Text>
         </Pressable>
-      </> : offerPremium ? (
-        <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={offerPremium}>
-          <Text style={styles.breakdownTitle}>{t('Translate into {language} with Premium', {language: languageName(fluent)})}</Text>
-        </Pressable>
-      ) : null
+      </>
     )}
   </>;
 }
@@ -412,8 +409,7 @@ export default function LookupScreen() {
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{unresolved ? t('Your sentence') : t('Meanings in context')}</Text>
             <PassageTranslation key={JSON.stringify([language, fluent, sentences])} passage={passage} sentences={sentences}
-              language={language} fluent={fluent} premium={!!profile?.premium}
-              offerPremium={unresolved ? undefined : () => setPaywallContext('general')} />
+              language={language} fluent={fluent} />
             {!unresolved && (
               <Pressable accessibilityRole="button" accessibilityState={{expanded: showBreakdown}} style={styles.breakdownToggle}
                 onPress={() => setExpandedPassage(showBreakdown ? '' : passage)}>

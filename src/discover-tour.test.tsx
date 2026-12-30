@@ -34,6 +34,7 @@ vi.mock('expo-audio', () => ({ createAudioPlayer: audio.create, setAudioModeAsyn
 vi.mock('expo-speech', () => ({ speak: audio.speak, stop: audio.stop, getAvailableVoicesAsync: async () => [
   { language: 'en-US', identifier: 'us' }, { language: 'en-GB', identifier: 'gb' },
 ] }));
+vi.mock('@/components/google-translate-credit', () => ({ GoogleTranslateCredit: () => 'Google Translate' }));
 vi.mock('@/components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('@/components/entry-draft', () => ({ EntryDraft: () => null }));
 vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
@@ -161,10 +162,10 @@ it('shows a saved whole-text breakdown with a single row per expression without 
   }
 });
 
-it('translates the whole passage only on tap and retries without analyzing senses', async () => {
+it('translates for Free members only on tap and retries without analyzing senses', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const sentences = ['I sat on the bank.', 'The bank was closed.'];
-  Object.assign(route, {text: sentences.join(' '), language: 'EN', recognized: false, premium: true});
+  Object.assign(route, {text: sentences.join(' '), language: 'EN', recognized: false, premium: false});
   route.resolveWord.mockReset();
   const result = Promise.withResolvers<string[]>();
   route.translate.mockReset().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'))
@@ -192,6 +193,7 @@ it('translates the whole passage only on tap and retries without analyzing sense
     await act(async () => result.resolve(['Я сидів на березі.', 'Банк був зачинений.']));
     await settle();
     expect(visible(screen.root)).toContain('Банк був зачинений.');
+    expect(visible(screen.root)).toContain('Google Translate');
     expect(route.resolveWord).not.toHaveBeenCalled();
   } finally {
     route.translate.mockReset();
