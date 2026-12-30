@@ -12,7 +12,7 @@ import { useRecentLookups } from '@/src/use-recent-lookups';
 import { useOnline } from '@/src/use-online';
 import { usePronunciation } from '@/src/use-pronunciation';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Keyboard,
@@ -520,28 +520,29 @@ export default function LookupScreen() {
                 const active = wordTarget?.sourceContext === token.context && (wordTarget.tokenIndex === index ||
                   (token.wordStart !== undefined && lookup?.contextParts?.some(([a, b]) => a <= token.wordStart! && token.wordStart! < b)));
                 return (
-                  <Pressable
-                    key={`${token.word}-${index}`}
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setExpandedPassage('');
-                      openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index);
-                    }}
-                    style={[showBreakdown && token.unit ? styles.breakdownRow : styles.token, active && styles.tokenActive]}>
-                    <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
-                    {showBreakdown && token.unit && <>
-                      <Text style={styles.subhead}>
-                        {translation || token.unit.definition || token.unit.meaning || (
-                          token.unit.status === 'matched' ? t('Open dictionary entry') :
-                          token.unit.status === 'skip' ? t('Not analyzed') : t('No exact meaning found in this context.')
-                        )}
-                      </Text>
-                      {showTranslations && translations.isSuccess && !translation && !!token.unit.definition &&
-                        <Text style={styles.hint}>{t('No translation available')}</Text>}
-                      {token.unit.grammar && <GrammarNote note={token.unit.grammar} language={language} />}
-                      {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
-                    </>}
-                  </Pressable>
+                  <Fragment key={`${token.word}-${index}`}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setExpandedPassage('');
+                        openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index);
+                      }}
+                      style={[showBreakdown && token.unit ? styles.breakdownRow : styles.token, active && styles.tokenActive]}>
+                      <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
+                      {showBreakdown && token.unit && <>
+                        <Text style={styles.subhead}>
+                          {translation || token.unit.definition || token.unit.meaning || (
+                            token.unit.status === 'matched' ? t('Open dictionary entry') :
+                            token.unit.status === 'skip' ? t('Not analyzed') : t('No exact meaning found in this context.')
+                          )}
+                        </Text>
+                        {showTranslations && translations.isSuccess && !translation && !!token.unit.definition &&
+                          <Text style={styles.hint}>{t('No translation available')}</Text>}
+                        {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
+                      </>}
+                    </Pressable>
+                    {showBreakdown && token.unit?.grammar && <GrammarNote note={token.unit.grammar} language={language} />}
+                  </Fragment>
                 );
               })}
             </View>

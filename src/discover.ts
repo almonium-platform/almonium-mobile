@@ -134,6 +134,7 @@ export interface DiscoverLexeme {
 }
 
 export interface ContextGrammar {
+  topics?: {id: string; title: string}[];
   ref?: string;
   index?: number;
   label: string;
@@ -392,6 +393,11 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     ...(grammar && typeof grammar.label === 'string' && typeof grammar.explanation === 'string' && {
       contextGrammar: {
         label: grammar.label, explanation: grammar.explanation, verbForm: text(grammar.verbForm) ?? undefined,
+        topics: list(grammar.topics).flatMap(item => {
+          const topic = record(item);
+          const id = text(topic?.id), title = text(topic?.title);
+          return id && title ? [{id, title}] : [];
+        }),
         ref: text(grammar.ref) ?? undefined, index: typeof grammar.index === 'number' ? grammar.index : undefined,
       },
     }),

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
+import { config } from '@/src/config';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth-context';
 import type { ContextGrammar } from '@/src/discover';
@@ -10,10 +11,18 @@ export function GrammarNote({ note, language }: { note: ContextGrammar; language
   const { profile, firebaseUser } = useAuth();
   const fluent = profile?.fluentLangs;
   const target = fluent?.find(code => code !== language) ?? fluent?.[0] ?? (language === 'EN' ? 'UK' : 'EN');
-  if (!note.ref || note.index == null || target === 'EN' || (firebaseUser && !fluent?.length)) {
-    return <Note original={note} />;
-  }
-  return <TranslatedNote original={note} passage={note.ref} index={note.index} target={target} member={!!firebaseUser} />;
+  const styles = useStyles();
+  return <View style={styles.note}>
+    {!note.ref || note.index == null || target === 'EN' || (firebaseUser && !fluent?.length)
+      ? <Note original={note} />
+      : <TranslatedNote original={note} passage={note.ref} index={note.index} target={target} member={!!firebaseUser} />}
+    {note.topics?.map(topic => (
+      <Pressable key={topic.id} accessibilityRole="link" accessibilityLabel={topic.title}
+        onPress={() => void Linking.openURL(`${config.webBaseUrl}/languages/${encodeURIComponent(language.toLowerCase())}/grammar/${encodeURIComponent(topic.id)}`)}>
+        <Text style={styles.link}>{topic.title} ↗</Text>
+      </Pressable>
+    ))}
+  </View>;
 }
 
 function TranslatedNote({ original, passage, index, target, member }: {
@@ -33,18 +42,19 @@ function Note({ original, translated, target }: {
   original: ContextGrammar; translated?: ContextGrammar; target?: string;
 }) {
   const styles = useStyles();
-  return <View style={styles.note}>
+  return <>
     {translated && <>
       <Text accessibilityLanguage={target?.toLowerCase()} style={styles.label}>{translated.label}</Text>
       <Text accessibilityLanguage={target?.toLowerCase()} style={styles.line}>{translated.explanation}</Text>
     </>}
     <Text accessibilityLanguage="en" style={translated ? styles.original : styles.label}>{original.label}</Text>
     <Text accessibilityLanguage="en" style={translated ? styles.secondary : styles.line}>{original.explanation}</Text>
-  </View>;
+  </>;
 }
 
 const useStyles = createThemedStyles(colors => ({
   note: { gap: 3, paddingStart: 10, borderStartWidth: 2, borderColor: colors.primary, marginVertical: 6 },
+  link: { color: colors.primary, paddingVertical: 8, fontSize: 14, fontFamily: fonts.sansMedium, textDecorationLine: 'underline' },
   label: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },
   line: { color: colors.ink, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   original: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13, marginTop: 4 },
