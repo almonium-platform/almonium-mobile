@@ -207,7 +207,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   },
   // The safe way out under one primary action: ink, no fill, no border. Never the only button.
   buttonPlain: { minHeight: 44, paddingHorizontal: 20, backgroundColor: 'transparent' },
-  buttonText: { color: colors.onPrimary, fontFamily: fonts.sansSemibold, fontSize: 15 },
+  buttonText: { textAlign: 'center', paddingVertical: 6, color: colors.onPrimary, fontFamily: fonts.sansSemibold, fontSize: 15 },
   buttonTextSecondary: { color: colors.ink },
   buttonTextPlain: { color: colors.ink, fontSize: 15 },
   buttonTextDanger: { color: colors.danger },

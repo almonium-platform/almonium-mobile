@@ -31,9 +31,8 @@ export function Section({
 }
 
 /**
- * One record per row: a label, a sub-line, and the one worded action on the right. A row whose
- * control is wider than a toggle and that carries a description `stack`s: title, description,
- * then the control right-aligned on its own line, so neither has to squeeze the other at 390pt.
+ * Keep the icon with its label and the controls together. Wide controls drop below the
+ * description when space is tight. A stacked row always gives the control its own line.
  */
 export function Row({
   icon,
@@ -52,19 +51,13 @@ export function Row({
       {!!note && <Text style={styles.rowNote}>{note}</Text>}
     </View>
   );
-  const body = stack ? (
-    <View style={styles.stack}>
-      <View style={styles.stackHead}>
+  const body = (
+    <>
+      <View style={[styles.rowHead, stack && styles.stacked]}>
         {icon}
         {copy}
       </View>
-      <View style={styles.stackControl}>{children}</View>
-    </View>
-  ) : (
-    <>
-      {icon}
-      {copy}
-      {children}
+      {children != null && <View style={styles.controls}>{children}</View>}
     </>
   );
   if (onPress) {
@@ -110,9 +103,7 @@ export function ActionPill({
 }
 
 /**
- * Two or three words on one track. The track is what makes it a control: without it a white
- * pill beside plain words reads as one button and two labels. 32pt tall, 2pt inset, the chosen
- * segment lifted a hair off the track.
+ * Two or three options share a track. Let the track grow with the labels.
  */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange(value: T): void }) {
   const styles = useStyles();
@@ -148,28 +139,28 @@ export function LimitLine({ children, linkLabel, onPress }: PropsWithChildren<{ 
 
 const useStyles = createThemedStyles((colors, isDark) => ({
   section: { gap: 4, paddingTop: 6 },
-  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingBottom: 6 },
-  sectionHeadCopy: { flex: 1, gap: 4 },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingBottom: 6 },
+  sectionHeadCopy: { flex: 1, minWidth: '45%', gap: 4 },
   eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   caption: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   sectionTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 10 },
+  row: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 10 },
   rowCopy: { flex: 1, gap: 2 },
   rowLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   // Descriptions are muted, never metadata grey: 4.5:1 on the page ground.
   rowDetail: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   rowNote: { color: colors.metadata, fontSize: 12, lineHeight: 17 },
-  stack: { flex: 1, gap: 10, paddingVertical: 2 },
-  stackHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stackControl: { flexDirection: 'row', justifyContent: 'flex-end' },
+  rowHead: { flex: 1, minWidth: 192, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stacked: { minWidth: '100%' },
+  controls: { maxWidth: '100%', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
   pill: { minHeight: 36, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 999 },
   pillDisabled: { borderColor: colors.line },
   pillText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   pillTextDanger: { color: colors.danger },
   pillTextDisabled: { color: colors.disabledText },
   pressed: { opacity: 0.72 },
-  segmented: { flexDirection: 'row', height: 32, borderRadius: 999, padding: 2, backgroundColor: colors.track },
-  segment: { minWidth: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999 },
+  segmented: { flexDirection: 'row', flexWrap: 'wrap', minHeight: 36, maxWidth: '100%', borderRadius: 999, padding: 2, backgroundColor: colors.track },
+  segment: { minWidth: 48, minHeight: 32, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999 },
   segmentSelected: { backgroundColor: colors.trackThumb, ...(isDark ? {} : shadows.segment) },
   segmentText: { color: colors.muted, fontSize: 13, fontWeight: '500' },
   segmentTextSelected: { color: colors.primaryDark, fontWeight: '600' },

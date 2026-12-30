@@ -223,7 +223,7 @@ const useStyles = createThemedStyles((colors) => ({
   tab: { gap: 18 },
   methodIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.nested },
   deleteRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
-  deleteLabel: { color: colors.muted, fontSize: 14 },
+  deleteLabel: { flex: 1, color: colors.muted, fontSize: 14 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 22, lineHeight: titleLineHeight(22) },
 }));

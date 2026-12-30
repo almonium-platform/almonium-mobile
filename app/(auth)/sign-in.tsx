@@ -4,9 +4,10 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Linking, Platform, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/brand-mark';
+import { Screen } from '@/components/screen';
 import { Button, Card, Field, Title } from '@/components/ui';
 import { isExpoGo, useAuth } from '@/src/auth-context';
 import { config } from '@/src/config';
@@ -89,9 +90,7 @@ export default function SignInScreen() {
 
   return (
     <LinearGradient colors={isDark ? gradients.authDark : gradients.auth} style={styles.background}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.container}>
+      <Screen transparent contentStyle={styles.container}>
         <View style={styles.brand}>
           <BrandMark />
           <Title>{t('Read beyond\nyour vocabulary.')}</Title>
@@ -169,18 +168,18 @@ export default function SignInScreen() {
             />
           </Text>
         </Card>
-      </KeyboardAvoidingView>
+      </Screen>
     </LinearGradient>
   );
 }
 
 const useStyles = createThemedStyles((colors) => ({
   background: { flex: 1 },
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 26 },
+  container: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 26 },
   brand: { gap: 12 },
   subtitle: { color: colors.muted, fontSize: 17, lineHeight: 25, maxWidth: 330 },
-  links: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 2 },
-  link: { color: colors.primary, fontWeight: '600' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', columnGap: 12 },
+  link: { paddingVertical: 10, textAlign: 'center', color: colors.primary, fontWeight: '600' },
   browse: { color: colors.muted, fontWeight: '600', textAlign: 'center', paddingVertical: 6 },
   error: { color: colors.danger, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },

@@ -2,13 +2,23 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 import { Sheet } from '@/components/sheet';
 
+type KeyboardHandler = (event: { endCoordinates: { screenY: number } }) => void;
+const keyboard = vi.hoisted(() => new Map<string, KeyboardHandler>());
 const motion = vi.hoisted(() => ({
   reduced: false,
   timing: vi.fn((target: number, options: {duration: number}, finish: (done: boolean) => void) => target),
   spring: vi.fn((target: number) => target),
 }));
 vi.mock('react-native', () => ({
-  Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'Scroll', View: 'View', StyleSheet: {},
+  Platform: { OS: 'android' },
+  Keyboard: {
+    metrics: () => undefined,
+    addListener: (event: string, handler: KeyboardHandler) => {
+      keyboard.set(event, handler);
+      return {remove: () => keyboard.delete(event)};
+    },
+  },
+  KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'Scroll', View: 'View', StyleSheet: {},
   useWindowDimensions: () => ({height: 800}),
 }));
 vi.mock('react-native-gesture-handler', () => ({
@@ -56,7 +66,8 @@ async function openSheet(reduced = false) {
     gesture.end({translationY, velocityY}, success);
     return dragged;
   };
-  return {close, pull, position, unmount: () => act(async () => screen.unmount())};
+  const inset = () => screen.root.findByProps({pointerEvents: 'box-none'}).props.style.marginBottom;
+  return {close, pull, position, inset, unmount: () => act(async () => screen.unmount())};
 }
 
 it('tracks the finger and restores short, reversed and interrupted pulls on the measured sheet', async () => {
@@ -89,4 +100,15 @@ it('uses a fade for reduced motion and ignores cancelled dismissals', async () =
   finish(false);
   expect(close).not.toHaveBeenCalled();
   await unmount();
+});
+
+it('keeps a sheet above the Android keyboard and clears the system bar gap on hide', async () => {
+  const {inset, unmount} = await openSheet();
+  expect(inset()).toBe(0);
+  await act(async () => keyboard.get('keyboardDidShow')!({endCoordinates: {screenY: 500}}));
+  expect(inset()).toBe(300);
+  await act(async () => keyboard.get('keyboardDidHide')!({endCoordinates: {screenY: 724}}));
+  expect(inset()).toBe(0);
+  await unmount();
+  expect(keyboard.size).toBe(0);
 });

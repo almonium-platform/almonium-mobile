@@ -353,6 +353,6 @@ const useStyles = createThemedStyles((colors) => ({
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.border },
   dotSelected: { borderWidth: 6, borderColor: colors.primary },
   optionCopy: { flex: 1, gap: 2 },
-  optionLabel: { color: colors.ink, fontSize: 15 },
+  optionLabel: { flexShrink: 1, color: colors.ink, fontSize: 15 },
   optionNote: { color: colors.metadata, fontSize: 12, lineHeight: 17 },
 }));

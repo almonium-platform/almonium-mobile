@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvatarMark } from '@/components/avatar-mark';
@@ -27,6 +27,7 @@ export default function PeopleScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const { firebaseUser } = useAuth();
+  const { width, fontScale } = useWindowDimensions();
   const queryClient = useQueryClient();
   const [section, setSection] = useState<Section>('friends');
   const [search, setSearch] = useState('');
@@ -96,7 +97,8 @@ export default function PeopleScreen() {
                     value={search}
                     onChangeText={setSearch}
                     onSubmitEditing={() => setSubmittedSearch(search.trim())}
-                    placeholder={t('Find someone by @handle')}
+                    accessibilityLabel={t('Find someone by @handle')}
+                    placeholder={width / fontScale < 360 ? t('Username') : t('Find someone by @handle')}
                     placeholderTextColor={colors.muted}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -220,7 +222,7 @@ const useStyles = createThemedStyles((colors) => ({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
   title: { flex: 1, color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
-  tabs: { flexDirection: 'row', gap: 22 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, justifyContent: 'space-between' },
   tab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabActive: { borderBottomColor: colors.primary },
   tabText: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 14 },
@@ -231,13 +233,13 @@ const useStyles = createThemedStyles((colors) => ({
   searchAction: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 13 },
   searchDisabled: { color: colors.disabledText },
   results: { paddingBottom: 6 },
-  resultRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  personRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
-  identity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  resultRow: { minHeight: 60, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  personRow: { minHeight: 64, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
+  identity: { flex: 1, minWidth: '60%', flexDirection: 'row', alignItems: 'center', gap: 12 },
   personCopy: { flex: 1, gap: 1 },
-  username: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 15 },
+  username: { flexShrink: 1, color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 15 },
   relationship: { color: colors.muted, fontSize: 13 },
-  actions: { flexDirection: 'row', gap: 6 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: 'auto', gap: 6 },
   iconAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   smallAction: { minHeight: 36, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14 },

@@ -1,11 +1,12 @@
 import { type PropsWithChildren, type RefObject, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAndroidKeyboardInset } from '@/src/use-android-keyboard-inset';
 import { createThemedStyles, shadows, useTheme } from '@/src/theme';
 
 const openDuration = 260;
@@ -129,31 +130,44 @@ export function Sheet({
         <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[styles.scrim, scrim]}>
           <Pressable accessibilityLabel={t('Close')} style={StyleSheet.absoluteFill} onPress={close} />
         </Animated.View>
-        <Animated.View
-          onLayout={measure}
-          pointerEvents={visible ? 'auto' : 'none'}
-          style={[
-            styles.sheetMotion,
-            { maxHeight },
-            travel,
-          ]}>
-          <SafeAreaView edges={['bottom']} style={styles.sheet}>
-            <GestureDetector gesture={drag}>
-              <View testID="sheet-handle" style={styles.handle}>
-                <View style={styles.grabber} />
-              </View>
-            </GestureDetector>
-            {scroll ? (
-              <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
-                {children}
-              </ScrollView>
-            ) : (
-              <View style={[styles.content, contentStyle]}>{children}</View>
-            )}
-          </SafeAreaView>
-        </Animated.View>
+        <SheetViewport>
+          <Animated.View
+            onLayout={measure}
+            pointerEvents={visible ? 'auto' : 'none'}
+            style={[
+              styles.sheetMotion,
+              { maxHeight },
+              travel,
+            ]}>
+            <SafeAreaView edges={['bottom']} style={styles.sheet}>
+              <GestureDetector gesture={drag}>
+                <View testID="sheet-handle" style={styles.handle}>
+                  <View style={styles.grabber} />
+                </View>
+              </GestureDetector>
+              {scroll ? (
+                <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+                  {children}
+                </ScrollView>
+              ) : (
+                <View style={[styles.content, contentStyle]}>{children}</View>
+              )}
+            </SafeAreaView>
+          </Animated.View>
+        </SheetViewport>
       </GestureHandlerRootView>
     </Modal>
+  );
+}
+
+// Only subscribe while the modal is mounted. Keep the scrim full-screen behind the keyboard.
+function SheetViewport({ children }: PropsWithChildren) {
+  const marginBottom = useAndroidKeyboardInset();
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'height' : undefined}
+      style={{ flex: 1, marginBottom }} pointerEvents="box-none">
+      {children}
+    </KeyboardAvoidingView>
   );
 }
 

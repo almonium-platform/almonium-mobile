@@ -180,7 +180,7 @@ export default function InboxScreen() {
             </View>
             <View style={styles.copy}>
               <View style={styles.titleRow}>
-                <Text style={[styles.title, item.readAt && styles.titleRead]} numberOfLines={2}>{calmText(item.title)}</Text>
+                <Text style={[styles.title, item.readAt && styles.titleRead]}>{calmText(item.title)}</Text>
                 {!item.readAt && <View accessibilityLabel={t('Unread')} style={styles.dot} />}
                 <Text style={styles.time}>{relativeTime(item.createdAt)}</Text>
               </View>
@@ -256,7 +256,7 @@ const useStyles = createThemedStyles((colors) => ({
   titleRead: { fontFamily: fonts.sans },
   time: { color: colors.muted, fontSize: 12 },
   message: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  friendActions: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 4 },
+  friendActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, paddingTop: 4 },
   acceptAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, backgroundColor: colors.action },
   acceptText: { color: colors.onPrimary, fontSize: 12, fontWeight: '600' },
   declineAction: { minHeight: 40, justifyContent: 'center', borderRadius: 20, paddingHorizontal: 13, borderWidth: 1, borderColor: colors.line },

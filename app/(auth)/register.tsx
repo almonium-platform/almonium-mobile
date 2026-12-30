@@ -45,10 +45,11 @@ export default function RegisterScreen() {
           keyboardType="email-address"
           autoComplete="email"
         />
+        <Text style={styles.label}>{t('Password (8+ characters)')}</Text>
         <Field
           value={password}
           onChangeText={setPassword}
-          placeholder={t('Password (8+ characters)')}
+          accessibilityLabel={t('Password (8+ characters)')}
           secureTextEntry
           autoComplete="new-password"
         />
@@ -68,6 +69,7 @@ export default function RegisterScreen() {
 
 const useStyles = createThemedStyles((colors) => ({
   content: { flexGrow: 1, justifyContent: 'center' },
+  label: { color: colors.ink, fontSize: 14 },
   subtitle: { fontSize: 17, lineHeight: 25, color: colors.muted },
   link: { color: colors.primary, textAlign: 'center', fontWeight: '600' },
 }));

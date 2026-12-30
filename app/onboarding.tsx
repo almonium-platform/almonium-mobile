@@ -458,5 +458,5 @@ const useStyles = createThemedStyles((colors) => ({
   pickList: { gap: 2 },
   pickRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 },
   pickCode: { width: 34, color: colors.metadata, fontSize: 11, fontWeight: '600', letterSpacing: 0.8 },
-  pickName: { color: colors.ink, fontSize: 15 },
+  pickName: { flex: 1, color: colors.ink, fontSize: 15 },
 }));

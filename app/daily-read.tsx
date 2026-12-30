@@ -251,8 +251,8 @@ function DailyWord({selection, language, title, open, close}: {
 
 const useStyles = createThemedStyles(colors => ({
   screen: {flex: 1, backgroundColor: colors.canvas},
-  tabs: {flexDirection: 'row', paddingHorizontal: 16, borderBottomColor: colors.line, borderBottomWidth: 1},
-  tab: {flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center'},
+  tabs: {flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, borderBottomColor: colors.line, borderBottomWidth: 1},
+  tab: {flexGrow: 1, paddingHorizontal: 5, minHeight: 46, justifyContent: 'center', alignItems: 'center'},
   selected: {borderBottomWidth: 2, borderBottomColor: colors.primary},
   content: {padding: 22, gap: 16, paddingBottom: 72},
   row: {borderBottomColor: colors.line, borderBottomWidth: 1, paddingVertical: 12, gap: 4},
