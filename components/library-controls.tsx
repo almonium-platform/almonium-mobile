@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Sheet } from '@/components/sheet';
 import { Button, SectionLabel } from '@/components/ui';
@@ -21,6 +21,7 @@ export function LibraryControls({ directory, filters, levels, onChange }: Props)
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
   const update = (patch: Partial<LibraryFilters>) => onChange({ ...filters, ...patch });
   const authors = directory?.authors.filter(a => filters.author === a.slug || (filters.search.trim() && [a.name, ...a.aliases].some(n => n.toLowerCase().includes(filters.search.trim().toLowerCase())))).slice(0, 8);
   const types: [EditionFilter, string][] = [
@@ -39,7 +40,8 @@ export function LibraryControls({ directory, filters, levels, onChange }: Props)
           <TextInput
             value={filters.search}
             onChangeText={search => update({ search })}
-            placeholder={t('Title or author')}
+            placeholder={width / fontScale < 300 ? t('Search') : t('Title or author')}
+            accessibilityHint={t('Title or author')}
             placeholderTextColor={colors.muted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -104,9 +106,9 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
 const useStyles = createThemedStyles(colors => ({
   controls: { gap: 10 },
   bar: { flexDirection: 'row', gap: 8 },
-  search: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  search: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: 0 },
-  filters: { height: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
+  filters: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   filtersText: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 13 },
   sheetTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
   group: { gap: 8 },

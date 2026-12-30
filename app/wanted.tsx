@@ -100,8 +100,8 @@ export default function WantedScreen() {
                     <View key={`${row.catalogWorkId}-${row.language}`} style={[styles.row, index > 0 && styles.rowRule]}>
                       <BookCover title={row.title} author={row.author ?? ''} workSlug={row.editionSlug} coverUrl={row.coverUrl} width={36} height={52} />
                       <View style={styles.rowCopy}>
-                        <Text style={styles.rowTitle} numberOfLines={2}>{row.title}</Text>
-                        <Text style={styles.rowMeta} numberOfLines={1}>{[row.author, languageName(row.language), row.cefrLevel].filter(Boolean).join(' · ')}</Text>
+                        <Text style={styles.rowTitle}>{row.title}</Text>
+                        <Text style={styles.rowMeta}>{[row.author, languageName(row.language), row.cefrLevel].filter(Boolean).join(' · ')}</Text>
                       </View>
                       <Pressable
                         accessibilityRole="button"
@@ -214,8 +214,8 @@ function ComingFreeRow({ hit, language, first, onWhereFree }: { hit: CatalogHit;
   return (
     <View style={[styles.row, !first && styles.rowRule]}>
       <View style={styles.rowCopy}>
-        <Text style={styles.rowTitle} numberOfLines={2}>{hit.title}</Text>
-        {!!meta && <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text>}
+        <Text style={styles.rowTitle}>{hit.title}</Text>
+        {!!meta && <Text style={styles.rowMeta}>{meta}</Text>}
         {!!readers && <Text style={styles.readers}>{readers}</Text>}
         <Pressable accessibilityRole="button" hitSlop={6} onPress={onWhereFree}>
           <Text style={styles.link}>{t('Where it’s free')}</Text>
@@ -235,8 +235,8 @@ function QueueRow({ row, first }: { row: WantedRow; first: boolean }) {
     <View style={[styles.row, !first && styles.rowRule]}>
       <Text style={styles.rank}>{row.rank}</Text>
       <View style={styles.rowCopy}>
-        <Text style={styles.rowTitle} numberOfLines={2}>{row.title}</Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>{wantedRowMeta(row)}</Text>
+        <Text style={styles.rowTitle}>{row.title}</Text>
+        <Text style={styles.rowMeta}>{wantedRowMeta(row)}</Text>
         {!!readers && <Text style={styles.readers}>{readers}</Text>}
       </View>
       <WantButton catalogWorkId={row.catalogWorkId} language={row.language} wanted={row.wantedByMe} />
@@ -248,7 +248,7 @@ const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { paddingTop: 8, paddingBottom: 40, gap: 14 },
   tabs: { paddingHorizontal: 16 },
-  toggle: { flexDirection: 'row', gap: 7, paddingHorizontal: 16 },
+  toggle: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 16 },
   segment: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   segmentActive: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
   segmentText: { color: colors.muted, fontFamily: fonts.sansSemibold, fontSize: 13 },
@@ -268,10 +268,10 @@ const useStyles = createThemedStyles((colors) => ({
   stageLabel: { color: colors.metadata, fontSize: 11, lineHeight: 14 },
   stageLabelDone: { color: colors.muted },
   mine: { marginTop: 2, color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 13 },
-  row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   rank: { width: 24, color: colors.muted, fontFamily: fonts.sans, fontSize: 13, textAlign: 'right' },
-  rowCopy: { flex: 1, gap: 3 },
+  rowCopy: { flex: 1, minWidth: 164, gap: 3 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
   rowMeta: { color: colors.metadata, fontSize: 13 },
   readers: { color: colors.muted, fontSize: 13 },

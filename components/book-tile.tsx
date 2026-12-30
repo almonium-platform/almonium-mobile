@@ -44,11 +44,11 @@ export function BookTile({ title, author, workSlug, coverUrl, levels, note, hook
       style={({ pressed }) => [{ width }, pressed && styles.pressed]}>
       <BookCover title={title} author={author} workSlug={workSlug} coverUrl={coverUrl} width={width} height={Math.round(width * 1.5)} />
       <View style={styles.caption}>
-        <Text style={styles.title} numberOfLines={2}>{title}</Text>
-        <Text style={styles.author} numberOfLines={1}>{author}</Text>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.author}>{author}</Text>
         <View style={styles.meta}>
           {levels.length > 0 && <LevelChip>{levelRange(levels)}</LevelChip>}
-          {!!note && <Text style={styles.note} numberOfLines={1}>{note}</Text>}
+          {!!note && <Text style={styles.note}>{note}</Text>}
         </View>
         {!!hook && <Text style={styles.hook} numberOfLines={3}>{hook}</Text>}
       </View>
@@ -61,9 +61,9 @@ const useStyles = createThemedStyles((colors) => ({
   caption: { gap: 3, paddingTop: 10 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 15, lineHeight: titleLineHeight(15) },
   author: { color: colors.muted, fontSize: 13 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 1 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2, paddingTop: 1 },
   chip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.accentSoft },
   chipText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 11 },
-  note: { flex: 1, color: colors.muted, fontSize: 12 },
+  note: { color: colors.muted, fontSize: 12 },
   hook: { color: colors.muted, fontFamily: fonts.serifItalic, fontSize: 13, lineHeight: 18 },
 }));

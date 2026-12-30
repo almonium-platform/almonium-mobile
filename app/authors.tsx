@@ -76,7 +76,7 @@ export default function AuthorsScreen() {
             {t('{count, plural, one {# author} other {# authors}}', { count: authors.length })}
           </Text>
         </View>
-        <FlatList ref={list} data={authors} keyExtractor={item => item.slug}
+        <FlatList style={styles.list} ref={list} data={authors} keyExtractor={item => item.slug}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           renderItem={({ item }) => <AuthorRow author={item} language={selected} />}
           ListEmptyComponent={<View style={styles.message}>
@@ -114,6 +114,7 @@ const useStyles = createThemedStyles(colors => ({
   input: { flex: 1, color: colors.ink, minHeight: 42, fontSize: 15, paddingVertical: 0 },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   options: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  list: { flex: 1 },
   row: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: colors.border },
   photo: { width: 52, height: 64, borderRadius: 8, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },

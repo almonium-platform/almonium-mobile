@@ -11,6 +11,7 @@ import {
   RefreshControl,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ export default function CardsScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const { firebaseUser, profile } = useAuth();
+  const { width, fontScale } = useWindowDimensions();
   const activeLanguages = useMemo(
     () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
     [profile?.learners],
@@ -130,7 +132,8 @@ export default function CardsScreen() {
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder={t('Search words, translations, or tags')}
+              accessibilityLabel={t('Search words, translations, or tags')}
+              placeholder={width / fontScale < 340 ? t('Search') : t('Search words, translations, or tags')}
               placeholderTextColor={colors.muted}
               style={styles.searchInput}
             />
@@ -183,7 +186,7 @@ const useStyles = createThemedStyles((colors) => ({
   hero: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26), fontWeight: '600' },
   subhead: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   caughtUp: { alignItems: 'center' },
-  listHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 },
+  listHead: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 },
   add: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14 },
   search: { minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, gap: 9, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15 },

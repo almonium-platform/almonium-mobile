@@ -39,12 +39,13 @@ export function BookCover({ title, author, workSlug, coverUrl, width, height }: 
     return <Image source={coverUrl} style={[styles.cover, size]} contentFit="cover" transition={180} onError={() => setImageFailed(true)} accessibilityLabel={label} />;
   }
 
+  // The lettering is part of the artwork. The caption and accessibility label carry the scalable text.
   const fit = titleFit(title);
-  const titleSize = Math.max(6, width * { large: 0.0816, medium: 0.0714, small: 0.0612, line: 0.0612 }[fit] * (width < 80 ? 1.3 : 1.08));
+  const titleSize = Math.max(6, width * { large: 0.0816, medium: 0.0714, small: 0.0612, line: 0.0612 }[fit] * (width < 80 ? 1.3 : 1));
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[styles.shadow, size]}>
       <View style={[styles.cover, size]}>
-        <View style={[styles.plate, small && styles.plateWhole, { backgroundColor: art ? paper : ink }]}>
+        <View style={[styles.plate, { backgroundColor: art ? paper : ink }]}>
           {art ? (
             <>
               <Image source={coverImageUrl(art)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: `${art.focusX}%`, top: `${art.focusY}%` }} transition={180} />
@@ -54,13 +55,13 @@ export function BookCover({ title, author, workSlug, coverUrl, width, height }: 
               <View style={[StyleSheet.absoluteFill, { backgroundColor: ink, mixBlendMode: 'screen' }]} />
             </>
           ) : (
-            <Text style={[styles.initial, { fontSize: width * 0.56, lineHeight: width * 0.7 }]}>{titleInitial(title)}</Text>
+            <Text allowFontScaling={false} style={[styles.initial, { fontSize: width * 0.56, lineHeight: width * 0.7 }]}>{titleInitial(title)}</Text>
           )}
         </View>
         {!small && (
           <View style={[styles.block, { borderTopColor: ink, borderTopWidth: Math.max(1, width / 100), paddingHorizontal: width * 0.0765, paddingTop: width * 0.055, paddingBottom: width * 0.06 }]}>
-            <Text numberOfLines={fit === 'line' ? 1 : width < 80 ? 2 : 3} style={[styles.title, { color: ink, fontSize: titleSize, lineHeight: Math.ceil(titleSize * 1.2) }]}>{title}</Text>
-            {width >= 80 && <Text numberOfLines={1} style={[styles.author, { fontSize: Math.max(6, width * 0.051) }]}>{author.toUpperCase()}</Text>}
+            <Text allowFontScaling={false} numberOfLines={fit === 'line' ? 1 : width < 80 ? 2 : 3} style={[styles.title, { color: ink, fontSize: titleSize, lineHeight: Math.ceil(titleSize * 1.2) }]}>{title}</Text>
+            {width >= 80 && <Text allowFontScaling={false} numberOfLines={1} style={[styles.author, { fontSize: Math.max(6, width * 0.051) }]}>{author.toUpperCase()}</Text>}
           </View>
         )}
       </View>
@@ -71,10 +72,9 @@ export function BookCover({ title, author, workSlug, coverUrl, width, height }: 
 const styles = StyleSheet.create({
   shadow: { backgroundColor: paper, boxShadow: '1px 1px 1px rgba(44, 37, 48, 0.14), 2px 3px 6px rgba(44, 37, 48, 0.13), 3px 7px 14px rgba(44, 37, 48, 0.12)' },
   cover: { overflow: 'hidden', backgroundColor: paper },
-  plate: { height: '66.667%', overflow: 'hidden', isolation: 'isolate', alignItems: 'center', justifyContent: 'center' },
-  plateWhole: { height: '100%' },
+  plate: { flex: 1, overflow: 'hidden', isolation: 'isolate', alignItems: 'center', justifyContent: 'center' },
   initial: { color: paper, fontFamily: fonts.serifItalic },
-  block: { flex: 1, minHeight: 0, justifyContent: 'space-between' },
-  title: { fontFamily: fonts.serif },
-  author: { color: authorInk, fontFamily: fonts.sansMedium, letterSpacing: 0.4 },
+  block: { minHeight: '33.333%', justifyContent: 'space-between' },
+  title: { fontFamily: fonts.serif, includeFontPadding: false },
+  author: { includeFontPadding: false, color: authorInk, fontFamily: fonts.sansMedium, letterSpacing: 0.4 },
 });

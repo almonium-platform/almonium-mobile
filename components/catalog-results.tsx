@@ -83,8 +83,8 @@ export function CatalogResults({ query, language }: { query: string; language: s
                     style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                     <View style={[styles.outline, styles.outlineStack]} />
                     <View style={styles.rowCopy}>
-                      <Text style={styles.rowTitle} numberOfLines={2}>{entry.title}</Text>
-                      <Text style={styles.rowMeta} numberOfLines={1}>
+                      <Text style={styles.rowTitle}>{entry.title}</Text>
+                      <Text style={styles.rowMeta}>
                         {[t('{count, plural, one {# book} other {# books}}', { count: entry.hits.length }), entry.author].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
@@ -128,11 +128,11 @@ function CatalogRow({ hit, language }: { hit: CatalogHit; language: string }) {
     <View style={styles.row}>
       <View style={styles.outline} />
       <View style={styles.rowCopy}>
-        <Text style={styles.rowTitle} numberOfLines={2}>
+        <Text style={styles.rowTitle}>
           {!!place && <Text style={styles.place}>{place}  </Text>}
           {hit.title}
         </Text>
-        {!!catalogMeta(hit) && <Text style={styles.rowMeta} numberOfLines={1}>{catalogMeta(hit)}</Text>}
+        {!!catalogMeta(hit) && <Text style={styles.rowMeta}>{catalogMeta(hit)}</Text>}
         {hit.state === 'NOT_IN_YOUR_COUNTRY' && <Text style={styles.muted}>{t('Not available in your country')}</Text>}
         {hit.state === 'ON_SHELF' && <Text style={styles.muted}>{t('On your shelf')}</Text>}
         {hit.state === 'WANTABLE' && !!readersLabel(hit.readers) && <Text style={styles.muted}>{readersLabel(hit.readers)}</Text>}
@@ -175,14 +175,14 @@ const useStyles = createThemedStyles((colors) => ({
   kicker: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   rule: { flex: 1, height: 1, backgroundColor: colors.line },
   card: { marginHorizontal: 16, paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
-  row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  row: { minHeight: 44, paddingVertical: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
   outline: { width: 30, height: 40, borderRadius: 3, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
   outlineLarge: { width: 44, height: 64 },
   outlineStack: { shadowColor: colors.border, shadowOffset: { width: 3, height: -3 }, shadowOpacity: 1, shadowRadius: 0 },
   seriesBooks: { marginLeft: 14, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.line, marginBottom: 6 },
   place: { color: colors.metadata, fontFamily: fonts.sansSemibold, fontSize: 13 },
-  rowCopy: { flex: 1, gap: 3 },
+  rowCopy: { flex: 1, minWidth: 146, gap: 3 },
   rowTitle: { color: colors.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: titleLineHeight(16) },
   rowMeta: { color: colors.metadata, fontSize: 13 },
   muted: { color: colors.muted, fontSize: 13 },

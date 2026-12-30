@@ -34,7 +34,7 @@ export function LibraryTabs({ current, language, browse }: { current: 'books' | 
 }
 
 const useStyles = createThemedStyles((colors) => ({
-  tabs: { flexDirection: 'row', gap: 22 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
   tab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.primary },
   label: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 14 },
