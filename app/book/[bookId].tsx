@@ -18,6 +18,7 @@ import { Screen } from '@/components/screen';
 import { LevelChip } from '@/components/book-tile';
 import { Button, SectionLabel } from '@/components/ui';
 import { UnavailableInCountry } from '@/components/unavailable-in-country';
+import { ShareToChat } from '@/components/share-to-chat';
 import { config } from '@/src/config';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
@@ -212,6 +213,7 @@ export default function BookDetailsScreen() {
         </View>
       </View>
 
+      {!!profile && !!reportSlug && <ShareToChat url={`${config.webBaseUrl}/books/${reportSlug}`} />}
       <View style={styles.actions}>
         <Button onPress={() => router.push({ pathname: '/reader/[bookId]', params: readerParams })}>
           {guest

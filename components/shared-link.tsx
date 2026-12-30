@@ -12,6 +12,7 @@ import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { analytics } from '@/src/analytics';
 import { useAuth } from '@/src/auth-context';
+import { ShareToChat } from '@/components/share-to-chat';
 import { config } from '@/src/config';
 import { lightImpact } from '@/src/haptics';
 import { languageName } from '@/src/languages';
@@ -111,6 +112,7 @@ export function SharedLinkScreen({ kind, id }: { kind: 'card' | 'deck'; id: stri
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>{kind === 'card' ? t('A shared word · {language}', { language: languageName(language) }) : t('A shared pack · {language}', { language: languageName(language) })}</Text>
           <Text style={styles.title}>{kind === 'card' ? words[0]?.entry : view.data.title ?? t('Word pack')}</Text>
+          {signedIn && <ShareToChat url={`${config.webBaseUrl}/${kind === 'card' ? 'c' : 'd'}/${id}`} />}
           {!!sharer && (
             <View style={styles.sharer}>
               <AvatarMark avatarUrl={sharer.avatarUrl} username={sharer.username} premium={sharer.premium} size={28} />

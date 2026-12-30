@@ -196,3 +196,11 @@ configured website's `/c/{publicId}`, `/d/{shareId}`, `/books/{slug}`,
 dictionary image uses the same sense prefix as the link. A room preview
 reads the table once on display with the viewer's credentials. Opening the
 table leaves joining to the player. A preview never records a share open.
+
+Signed-in readers open the chat picker from the word or meaning share icon,
+a kept card, a public book or an active shared card or deck. Guests keep the
+system share action for dictionary links. Order friends by recent private
+chats, using the current friendship list as the source of recipients. Send
+the caption and URL together as plain text. Saved Messages uses the existing
+self channel. Game invitations originate in the web lobby, with one private
+message per selected friend.

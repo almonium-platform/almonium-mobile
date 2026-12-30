@@ -1,6 +1,5 @@
-import * as Clipboard from 'expo-clipboard';
+import { ShareToChat } from '@/components/share-to-chat';
 import { config } from '@/src/config';
-import { useNotice } from '@/src/notice-context';
 import { ContextPreview } from '@/components/context-preview';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -26,7 +25,6 @@ import { createThemedStyles, fonts, titleLineHeight } from '@/src/theme';
 export default function LearningItemScreen() {
   const { t } = useTranslation();
   const styles = useStyles();
-  const showNotice = useNotice();
   const { cardId, itemId, language: languageParam } = useLocalSearchParams<{ cardId?: string; itemId?: string; language: string }>();
   const resolvedItemId = itemId || cardId;
   const editing = Boolean(resolvedItemId && resolvedItemId !== 'new');
@@ -148,19 +146,7 @@ export default function LearningItemScreen() {
             {!!card.selectedSense && <Text style={styles.senseNote}>{t('Sense kept: {sense}', { sense: card.selectedSense })}</Text>}
           </View>
 
-          {!!card.publicId && (
-            <Pressable accessibilityRole="button" onPress={async () => {
-              try {
-                await Clipboard.setStringAsync(config.webBaseUrl + '/c/' + card.publicId);
-                showNotice({ title: t('Link copied') });
-              } catch {
-                showNotice({ title: t('Couldn’t copy the link') });
-              }
-            }} style={({ pressed }) => [styles.share, pressed && { opacity: 0.65 }]}>
-              <Text style={styles.link}>{t('Copy card link')}</Text>
-              <Text style={styles.caption}>{t('Anyone with the link can see your username, avatar and examples.')}</Text>
-            </Pressable>
-          )}
+          {!!card.publicId && <ShareToChat url={config.webBaseUrl + '/c/' + card.publicId} />}
 
           {(!!card.sourceContext || !!card.examples?.length) && (
             <View style={styles.section}>
@@ -203,8 +189,6 @@ export default function LearningItemScreen() {
 
 const useStyles = createThemedStyles((colors, isDark) => ({
   heading: { gap: 6, paddingVertical: 3 },
-  share: { minHeight: 44, gap: 4 },
-  link: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 15 },
   eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
   title: { color: colors.ink, fontFamily: fonts.serif, fontSize: 24, lineHeight: titleLineHeight(24), fontWeight: '600' },
   entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 28, lineHeight: titleLineHeight(28) },

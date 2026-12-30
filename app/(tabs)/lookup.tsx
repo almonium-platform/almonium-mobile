@@ -58,6 +58,7 @@ import {
 import { entryShareMessage } from '@/src/entry-share';
 import { citedParts, lexemeFacts, readingLabel, partOfSpeechLabel, senseFacts } from '@/src/entry-shape';
 import { Syllables } from '@/components/syllables';
+import { ShareSheet } from '@/components/share-to-chat';
 import { ShareIcon } from '@/components/share-icon';
 import { leadsWithTranscription, readingGroups, transcriptionShown, usePlainLetters } from '@/src/said';
 import { languageName } from '@/src/languages';
@@ -699,6 +700,7 @@ export function WordSheet({
   const [openingExample, setOpeningExample] = useState<BookExample | null>(null);
   const sheetLanguage = lookup.language || language;
   const selectedSense = lookup.senses[senseIndex];
+  const [chatUrl, setChatUrl] = useState('');
   const wordShare = entryShareMessage(config.webBaseUrl, lookup.language, selectedSense, false);
   const learnerVariety = profile?.learners.find((learner) => learner.language === sheetLanguage)?.variety;
   const pronunciations = useMemo(
@@ -774,6 +776,10 @@ export function WordSheet({
 
   /** Sends the word, or one meaning of it, with its public page. Open to guests: the page needs no account. */
   async function shareEntry(message: string, kind: 'word' | 'sense') {
+    if (profile) {
+      setChatUrl(message.slice(message.lastIndexOf('\n') + 1));
+      return;
+    }
     try {
       const { action } = await Share.share({ message });
       if (action === Share.sharedAction) analytics.track('share_link_created', { kind, method: 'sent' });
@@ -815,6 +821,7 @@ export function WordSheet({
 
   return (
     <View testID="word-sheet" style={styles.wordSheet} onLayout={onLayout}>
+      {!!chatUrl && <ShareSheet url={chatUrl} onClose={() => setChatUrl('')} />}
       {children}
       <View style={styles.entryHeading}>
         <View style={styles.entryCopy}>
