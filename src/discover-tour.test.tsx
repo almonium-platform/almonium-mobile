@@ -47,6 +47,9 @@ vi.mock('@/components/entry-draft', () => ({ EntryDraft: () => null }));
 vi.mock('@/components/paywall-modal', () => ({ PaywallModal: 'PaywallModal' }));
 vi.mock('@/components/ui', () => ({ Button: 'Button', SectionLabel: 'Text' }));
 vi.mock('@/src/theme', () => ({ useTheme: () => ({ colors: {} }), createThemedStyles: () => () => ({}) }));
+vi.mock('@/src/target-language', () => ({
+  useTargetLanguage: () => ({ language: route.language, activeLanguages: [route.language], chooseLanguage: vi.fn() }),
+}));
 vi.mock('@/src/auth-context', () => ({
   useAuth: () => ({ profile: { premium: route.premium, uiPreferences: {learning: {senseLead: route.lead}},
     learners: [{ language: route.language, active: true, selfReportedLevel: route.level }], fluentLangs: [] } }),

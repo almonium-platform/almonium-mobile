@@ -4,7 +4,6 @@ import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
 import { WordHistory } from '@/components/word-history';
 import { AffixGuide } from '@/components/affix-guide';
 import { affixQuery } from '@/src/affixes';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PronunciationButton, accentName } from '@/components/pronunciation-button';
@@ -34,6 +33,7 @@ import { WordContextAction } from '@/components/word-context-action';
 import { api, ApiError } from '@/src/api';
 import { GoogleTranslateCredit } from '@/components/google-translate-credit';
 import { analytics, trackFirst } from '@/src/analytics';
+import { useTargetLanguage } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { bookExampleParts, bookExampleReaderParams, bookExamplesFor, bookSourceLine, type BookExample } from '@/src/book-examples';
 import { createCardDraft } from '@/src/card-utils';
@@ -68,8 +68,6 @@ import { freeSavedItemLimit } from '@/src/limits';
 import { useNotice } from '@/src/notice-context';
 import { createThemedStyles, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
 import { translationLine } from '@/src/translation-line';
-
-const lookupLanguageKey = 'almonium:lookup-language';
 
 /** Chinese, Japanese and Korean have no italic of their own: a cited word there stays upright. */
 const UPRIGHT = new Set(['JA', 'ZH', 'KO']);
@@ -138,11 +136,8 @@ export default function LookupScreen() {
   const params = useLocalSearchParams<{ text?: string }>();
   const { firebaseUser, profile } = useAuth();
   const queryClient = useQueryClient();
-  const activeLanguages = useMemo(
-    () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
-    [profile?.learners],
-  );
-  const [language, setLanguage] = useState(activeLanguages[0] ?? 'EN');
+  const { language: target, activeLanguages, chooseLanguage: setLanguage } = useTargetLanguage();
+  const language = target || 'EN';
   const [affix, setAffix] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [passage, setPassage] = useState('');
@@ -187,11 +182,6 @@ export default function LookupScreen() {
   // Since when the sheet has been waiting for an entry that is being written, how long it pauses before it asks
   // again, and whether it has looked the word up again.
   const waiting = useRef<{ since: number; pause: number; lookedUpAgain: boolean } | null>(null);
-  useEffect(() => {
-    void AsyncStorage.getItem(lookupLanguageKey).then((stored) => {
-      if (stored && activeLanguages.includes(stored)) setLanguage(stored);
-    });
-  }, [activeLanguages]);
 
   const translationLanguageFor = (target: string) =>
     profile?.fluentLangs.find((code) => code !== target) ?? (target === 'EN' ? 'UK' : 'EN');
@@ -209,6 +199,16 @@ export default function LookupScreen() {
     retry: false,
   });
   const routeVersion = useRef(0);
+  // Changing the target in another tab also retires the old search and any outstanding result.
+  const sheetLanguage = useRef(language);
+  useEffect(() => {
+    if (sheetLanguage.current === language) return;
+    sheetLanguage.current = language;
+    routeVersion.current++;
+    setAffix(null);
+    setLookup(null);
+    setPassage('');
+  }, [language]);
   const lookupMutation = useMutation({
     mutationFn: async ({ entry, sourceContext, targetLanguage, resolved, senseId, wordStart, tokenIndex }: { entry: string; wordStart?: number; refresh?: boolean; tokenIndex?: number; sourceContext?: string; targetLanguage?: string; senseId?: string; targetLexemeId?: string; version: number; resolved?: boolean }) => {
       const asked = targetLanguage ?? language;
@@ -354,19 +354,10 @@ export default function LookupScreen() {
     }, [awaited, wordTarget]),
   );
 
-  function chooseLanguage(next: string) {
-    routeVersion.current++;
-    setLanguage(next);
-    setAffix(null);
-    setLookup(null);
-    setPassage('');
-    void AsyncStorage.setItem(lookupLanguageKey, next);
-  }
-
   function switchLanguageKeepSheet(next: string) {
     routeVersion.current++;
+    sheetLanguage.current = next;
     setLanguage(next);
-    void AsyncStorage.setItem(lookupLanguageKey, next);
   }
 
   const searching = lookupMutation.isPending || recognition.isPending;
@@ -424,7 +415,7 @@ export default function LookupScreen() {
     <View style={styles.screen}>
       <AppHeader
         language={language}
-        onLanguageChange={activeLanguages.length > 1 ? chooseLanguage : undefined}
+        onLanguageChange={activeLanguages.length > 1 ? setLanguage : undefined}
       />
       <ScrollView ref={scroll} innerViewRef={scrollContent}
         contentContainerStyle={styles.content}

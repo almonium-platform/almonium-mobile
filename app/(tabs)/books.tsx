@@ -1,8 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,13 +17,12 @@ import { BookGames } from '@/components/book-games';
 import { Button } from '@/components/ui';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
+import { useTargetLanguage } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { useNotice } from '@/src/notice-context';
 import { downloadedBooks } from '@/src/offline-books';
 import { libraryEntries, pagesOf, shelfBooks, shelfRows, type ShelfTab, shortTitle, type LibraryEntry, type ShelfRow } from '@/src/shelf';
 import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
-
-const shelfLanguageKey = 'almonium:shelf-language';
 
 /**
  * The Read tab: the books you have started, each once, then the first of the library as the covers it is made of.
@@ -34,28 +32,10 @@ export default function BooksScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
-  const { firebaseUser, profile } = useAuth();
+  const { firebaseUser } = useAuth();
   const showNotice = useNotice();
   const online = useOnline();
-  const activeLanguages = useMemo(
-    () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) || [],
-    [profile?.learners],
-  );
-  const [language, setLanguage] = useState(activeLanguages[0] || '');
-
-  useEffect(() => {
-    void AsyncStorage.getItem(shelfLanguageKey).then((stored) => {
-      if (stored && activeLanguages.includes(stored)) setLanguage(stored);
-    });
-  }, [activeLanguages]);
-  useEffect(() => {
-    if ((!language || !activeLanguages.includes(language)) && activeLanguages[0]) setLanguage(activeLanguages[0]);
-  }, [activeLanguages, language]);
-
-  function chooseLanguage(nextLanguage: string) {
-    setLanguage(nextLanguage);
-    void AsyncStorage.setItem(shelfLanguageKey, nextLanguage);
-  }
+  const { language, activeLanguages, chooseLanguage } = useTargetLanguage();
 
   const query = useQuery({
     queryKey: ['bookshelf', firebaseUser?.uid, language],

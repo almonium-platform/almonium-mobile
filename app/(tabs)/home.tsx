@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { Harness } from '@/components/harness';
 import { Button, SectionLabel } from '@/components/ui';
 import { api } from '@/src/api';
 import { sampleLabel } from '@/src/book-sample';
+import { useTargetLanguage } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { useCrest } from '@/src/crest-context';
 import { freeSavedItemLimit } from '@/src/limits';
@@ -29,17 +30,7 @@ export default function HomeScreen() {
   const styles = useStyles();
   const { firebaseUser, profile } = useAuth();
   const { crestFor } = useCrest();
-  const activeLanguages = useMemo(
-    () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
-    [profile?.learners],
-  );
-  const [language, setLanguage] = useState(activeLanguages[0] ?? '');
-
-  useEffect(() => {
-    if ((!language || !activeLanguages.includes(language)) && activeLanguages[0]) {
-      setLanguage(activeLanguages[0]);
-    }
-  }, [activeLanguages, language]);
+  const { language, activeLanguages, chooseLanguage } = useTargetLanguage();
 
   const shelf = useQuery({
     queryKey: ['bookshelf', firebaseUser?.uid, language],
@@ -94,7 +85,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <AppHeader language={language} onLanguageChange={activeLanguages.length > 1 ? setLanguage : undefined} />
+      <AppHeader language={language} onLanguageChange={activeLanguages.length > 1 ? chooseLanguage : undefined} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>

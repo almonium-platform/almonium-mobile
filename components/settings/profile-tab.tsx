@@ -12,6 +12,7 @@ import { ActionPill, Row, Section } from '@/components/settings/shared';
 import { Sheet } from '@/components/sheet';
 import { Button, Field, Toggle } from '@/components/ui';
 import { api } from '@/src/api';
+import { useTargetLanguage } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { useCrest } from '@/src/crest-context';
 import { languageName } from '@/src/languages';
@@ -48,7 +49,8 @@ export function ProfileTab() {
   useEffect(() => setHidden(profile?.hidden ?? false), [profile?.hidden]);
   useEffect(() => setSelectedInterests(profile?.interests.map((interest) => interest.id) ?? []), [profile?.interests]);
 
-  const active = profile?.learners.find((learner) => learner.active) ?? profile?.learners[0];
+  const { language } = useTargetLanguage();
+  const active = profile?.learners.find(learner => learner.language === language);
   const others = useMemo(
     () => profile?.learners.filter((learner) => learner.language !== active?.language) ?? [],
     [active?.language, profile?.learners],

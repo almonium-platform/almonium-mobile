@@ -1,8 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -20,11 +19,10 @@ import { Almo } from '@/components/almo';
 import { AppHeader } from '@/components/app-header';
 import { Button, SectionLabel } from '@/components/ui';
 import { api } from '@/src/api';
+import { useTargetLanguage } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
 import type { LearningItem } from '@/src/types';
-
-const cardLanguageKey = 'almonium:card-language';
 
 export default function CardsScreen() {
   const { t } = useTranslation();
@@ -32,20 +30,9 @@ export default function CardsScreen() {
   const styles = useStyles();
   const { firebaseUser, profile } = useAuth();
   const { width, fontScale } = useWindowDimensions();
-  const activeLanguages = useMemo(
-    () => profile?.learners.filter((learner) => learner.active).map((learner) => learner.language) ?? [],
-    [profile?.learners],
-  );
-  // The profile may arrive after the first paint, so the language follows it until the reader picks one.
-  const [picked, setLanguage] = useState('');
-  const language = activeLanguages.includes(picked) ? picked : activeLanguages[0] ?? '';
-  const [search, setSearch] = useState('');
+  const { language, activeLanguages, chooseLanguage } = useTargetLanguage();
 
-  useEffect(() => {
-    void AsyncStorage.getItem(cardLanguageKey).then((saved) => {
-      if (saved && activeLanguages.includes(saved)) setLanguage(saved);
-    });
-  }, [activeLanguages]);
+  const [search, setSearch] = useState('');
 
   const query = useQuery({
     queryKey: ['cards', firebaseUser?.uid, language],
@@ -69,11 +56,6 @@ export default function CardsScreen() {
   }, [query.data, search]);
   const missingReview = review.isPaused && !review.data;
   const due = review.data?.dueCount ?? 0;
-
-  function chooseLanguage(code: string) {
-    setLanguage(code);
-    void AsyncStorage.setItem(cardLanguageKey, code);
-  }
 
   function openItem(item: LearningItem) {
     router.push({ pathname: '/item/[itemId]', params: { itemId: item.id, language } });

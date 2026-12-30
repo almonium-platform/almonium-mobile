@@ -3,6 +3,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TargetLanguageProvider } from '@/src/target-language';
 import { useAuth } from '@/src/auth-context';
 import { fonts, useTheme } from '@/src/theme';
 
@@ -15,14 +16,23 @@ const tabBarPaddingTop = 7;
 const tabBarItemHeight = 54;
 
 export default function TabsLayout() {
+  const { firebaseUser, profile, loading } = useAuth();
+  if (loading) return null;
+  if (!firebaseUser) return <Redirect href="/read" />;
+  if (!profile) return <Redirect href="/" />;
+  if (profile.setupStep !== 'COMPLETED') return <Redirect href="/onboarding" />;
+
+  return (
+    <TargetLanguageProvider key={firebaseUser.uid} uid={firebaseUser.uid} learners={profile.learners}>
+      <TabBar />
+    </TargetLanguageProvider>
+  );
+}
+
+function TabBar() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { firebaseUser, profile, loading } = useAuth();
-  if (!loading && !firebaseUser) return <Redirect href="/read" />;
-  if (!loading && !profile) return <Redirect href="/" />;
-  if (!loading && profile?.setupStep !== 'COMPLETED') return <Redirect href="/onboarding" />;
-
   return (
     <Tabs
       screenOptions={{
