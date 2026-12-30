@@ -22,7 +22,8 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   api.fluencyPrompts.mockResolvedValue({exercises: [first, {source: 'More', example: 'More'}]});
   let finish!: () => void;
   const pending = new Promise<void>(resolve => finish = resolve);
-  api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockImplementation(async () => {
+  api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockImplementation(async (language, body, preview) => {
+    preview({natural: first.example, fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}]});
     await pending;
     return {
       natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
@@ -49,10 +50,14 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   await press('Check phrasing');
   expect(output()).toContain('Please try again');
   await press('Check phrasing');
-  expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text, bridge: 'UK', ...first});
+  expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text, bridge: 'UK', ...first}, expect.any(Function));
   expect(output()).toContain('Checking your phrasing');
   expect(output()).toContain(first.example);
+  expect(output()).toContain('Collocation');
+  expect(output()).not.toContain('Photograph');
+  expect(output()).not.toContain('Edit and retry');
   await act(async () => finish());
+  expect(output()).toContain('Photograph');
   expect(output()).toContain('Collocation');
   await press('Edit and retry');
   await press('Check phrasing');

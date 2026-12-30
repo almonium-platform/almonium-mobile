@@ -6,7 +6,7 @@ import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {Body, Button, Card, SectionLabel} from '@/components/ui';
 import {api, ApiError} from '@/src/api';
 import {useAuth} from '@/src/auth-context';
-import type {FluencyExercise, FluencyFeedback} from '@/src/fluency';
+import type {FluencyExercise, FluencyFeedback, FluencyPreview} from '@/src/fluency';
 import {languageName} from '@/src/languages';
 import {createThemedStyles, fonts, serifLineHeight} from '@/src/theme';
 
@@ -30,7 +30,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
   const [mode, setMode] = useState<Mode>('write');
   const [tasks, setTasks] = useState<FluencyExercise[]>([]);
   const [drafts, setDrafts] = useState({write: '', translate: '', imitate: ''});
-  const [feedback, setFeedback] = useState<FluencyFeedback>();
+  const [feedback, setFeedback] = useState<FluencyPreview>();
   const [lastCheck, setLastCheck] = useState<{key: string; result: FluencyFeedback}>();
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<'prepare' | 'check' | ''>('');
@@ -46,6 +46,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     try {
       await work();
     } catch (e) {
+      if (operation === 'check') setFeedback(undefined);
       setError(e instanceof ApiError && e.status === 429 ? t('Take a minute, then try again.')
         : t('The trainer couldn’t answer. Please try again.'));
     } finally {
@@ -70,7 +71,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     const body = {text, bridge, source: task?.source, example: mode === 'imitate' ? task?.example : undefined};
     const key = JSON.stringify([level, body]);
     void run('check', async () => {
-      const result = lastCheck?.key === key ? lastCheck.result : await api.fluencyFeedback(language, body);
+      const result = lastCheck?.key === key ? lastCheck.result : await api.fluencyFeedback(language, body, setFeedback);
       setLastCheck({key, result});
       setFeedback(result);
     });
@@ -105,7 +106,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         : t('Read it, hide it, then say it your way')}</Body>
       {(mode === 'translate' || task.source.trim() !== task.example.trim()) &&
         <Text style={styles.phrase}>{task.source}</Text>}
-      {mode === 'translate' && checking && task.source.trim() !== task.example.trim() && <>
+      {mode === 'translate' && checking && !feedback && task.source.trim() !== task.example.trim() && <>
         <SectionLabel>{t('Model translation')}</SectionLabel>
         <Text style={styles.phrase}>{task.example}</Text>
       </>}
@@ -120,8 +121,8 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         <Text style={styles.phrase}>{marks}{text.slice(cursor)}</Text>
         <SectionLabel>{t('Natural')}</SectionLabel>
         <Text style={styles.phrase}>{feedback.natural}</Text>
-        <Body>{feedback.note}</Body>
-        <Button variant="text" onPress={() => setFeedback(undefined)}>{t('Edit and retry')}</Button>
+        {!!feedback.note && <Body>{feedback.note}</Body>}
+        {!busy && <Button variant="text" onPress={() => setFeedback(undefined)}>{t('Edit and retry')}</Button>}
       </Card>
       {feedback.fixes.map((fix, i) => <View key={i} style={styles.row}>
         <SectionLabel>{fix.kind}</SectionLabel>
@@ -132,14 +133,14 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         <Text style={styles.phrase}>{task?.example}</Text></View>}
       {feedback.variety && <View style={styles.row}><SectionLabel>{t('Variety')}</SectionLabel>
         <Text style={styles.phrase}>{feedback.variety.clue}</Text><Body>{feedback.variety.why}</Body></View>}
-      {[feedback.casual, feedback.formal].map((tone, i) => <View key={i} style={styles.row}>
+      {[feedback.casual, feedback.formal].map((tone, i) => tone && <View key={i} style={styles.row}>
         <SectionLabel>{i ? t('More formal') : t('More casual')}</SectionLabel>
         <Text style={styles.phrase}>{tone.text}</Text><Body>{tone.why}</Body>
       </View>)}
-      <Button loading={!!busy} onPress={() => {
+      {!checking && <Button loading={!!busy} onPress={() => {
         if (task) next();
         else {setFeedback(undefined); setDrafts({...drafts, write: ''});}
-      }}>{task ? t('Next sentence') : t('New sentence')}</Button>
+      }}>{task ? t('Next sentence') : t('New sentence')}</Button>}
     </> : mode === 'write' || task ? <Card>
       <TextInput multiline maxLength={400} editable={!busy} value={drafts[mode]} style={[styles.phrase, styles.field]}
         accessibilityLabel={t('Your sentence')} placeholder={t('Type a phrase or a sentence…')}

@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import type { FluencyAttempt, FluencyExercise, FluencyFeedback } from "./fluency";
+import { readFeedback, type FluencyAttempt, type FluencyExercise, type FluencyPreview } from "./fluency";
 import type { DailyShelf, DailyHistory, Issue } from './daily-read';
 import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
@@ -97,12 +97,37 @@ async function responseError(response: Response) {
   return errorMessageFromBody(body, response.status);
 }
 
-async function authorizedFetch(path: string, init: RequestInit = {}, forceRefresh = false, timeoutMs?: number) {
+async function bearerToken(forceRefresh: boolean) {
   const user = auth.currentUser;
   if (!user) throw new ApiError(t('Sign in required'), 401);
 
   requireConnection();
-  const token = await user.getIdToken(forceRefresh);
+  return user.getIdToken(forceRefresh);
+}
+
+async function fluencyFeedback(language: string, attempt: FluencyAttempt, preview: (draft: FluencyPreview) => void) {
+  // React Native's global fetch buffers the body. Expo exposes incoming bytes on both platforms.
+  const {fetch: streamFetch} = await import('expo/fetch');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 35_000);
+  const send = async (refresh: boolean) => streamFetch(`${config.apiBaseUrl}/fluency/${language}/feedback/stream`, {
+    method: 'POST', credentials: 'omit', signal: controller.signal,
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearerToken(refresh)},
+    body: JSON.stringify(attempt),
+  });
+  try {
+    let response = await send(false);
+    if (response.status === 401) response = await send(true);
+    if (!response.ok) throw new ApiError(await responseError(response), response.status);
+    if (!response.body) throw new Error('Missing feedback stream');
+    return await readFeedback(response.body, preview);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function authorizedFetch(path: string, init: RequestInit = {}, forceRefresh = false, timeoutMs?: number) {
+  const token = await bearerToken(forceRefresh);
   return fetchWithTimeout(`${config.apiBaseUrl}${path}`, {
     ...init,
     headers: {
@@ -473,8 +498,7 @@ export const api = {
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
   fluencyPrompts: (language: string, bridge: string) =>
     request<{exercises: FluencyExercise[]}>(`/fluency/${language}/prompts?bridge=${bridge}`, {method: "POST"}, 35_000),
-  fluencyFeedback: (language: string, attempt: FluencyAttempt) =>
-    request<FluencyFeedback>(`/fluency/${language}/feedback`, {method: "POST", body: JSON.stringify(attempt)}, 35_000),
+  fluencyFeedback,
   dailyRead: (language: string) =>
     request<DailyShelf>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}`),
   // Studio may spend up to 25 seconds trying another provider. Only creation needs the extra time.

@@ -9,3 +9,27 @@ export type FluencyFeedback = {
   formal: Tone;
   variety?: {clue: string; why: string};
 };
+
+export type FluencyPreview = Pick<FluencyFeedback, 'natural' | 'fixes'> & Partial<FluencyFeedback>;
+
+export async function readFeedback(stream: ReadableStream<Uint8Array>, preview: (draft: FluencyPreview) => void) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) throw new Error('Missing final feedback');
+      const lines = (pending + decoder.decode(value, {stream: true})).split('\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines) {
+        const frame = JSON.parse(line) as {draft?: FluencyPreview; feedback?: FluencyFeedback};
+        if (frame.feedback) return frame.feedback;
+        if (!frame.draft) throw new Error('Feedback interrupted');
+        preview(frame.draft);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
