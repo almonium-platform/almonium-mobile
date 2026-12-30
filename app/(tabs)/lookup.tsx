@@ -72,6 +72,53 @@ function citedLine(line: string, language: string) {
     : part.text);
 }
 
+function PassageTranslation({ passage, sentences, language, fluent, premium, offerPremium }: {
+  passage: string;
+  sentences: string[];
+  language: string;
+  fluent: string;
+  premium: boolean;
+  offerPremium?: () => void;
+}) {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const client = useQueryClient();
+  const queryKey = ['discover-translation', language, fluent, sentences];
+  const cached = useQuery({
+    queryKey,
+    queryFn: () => api.translatePassage(language, fluent, sentences),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const translate = useMutation({
+    mutationFn: () => api.translatePassage(language, fluent, sentences, true),
+    onSuccess: lines => client.setQueryData(queryKey, lines),
+    retry: false,
+  });
+  const lines = translate.data ?? cached.data;
+  return <>
+    {!lines?.length ? <Text style={styles.subhead}>{passage}</Text> : sentences.map((sentence, index) => (
+      <View key={index}>
+        <Text style={styles.subhead}>{sentence}</Text>
+        <Text selectable style={styles.translation}>{lines[index]}</Text>
+      </View>
+    ))}
+    {!lines?.length && !cached.isPending && (
+      translate.isPending ? <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translating…')}</Text> :
+      premium ? <>
+        {translate.isError && <Text accessibilityLiveRegion="polite" style={styles.hint}>{t('Translation unavailable. Try again.')}</Text>}
+        <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => translate.mutate()}>
+          <Text style={styles.breakdownTitle}>{t('Translate into {language}', {language: languageName(fluent)})}</Text>
+        </Pressable>
+      </> : offerPremium ? (
+        <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={offerPremium}>
+          <Text style={styles.breakdownTitle}>{t('Translate into {language} with Premium', {language: languageName(fluent)})}</Text>
+        </Pressable>
+      ) : null
+    )}
+  </>;
+}
+
 export default function LookupScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -135,6 +182,9 @@ export default function LookupScreen() {
   const translationLanguageFor = (target: string) =>
     profile?.fluentLangs.find((code) => code !== target) ?? (target === 'EN' ? 'UK' : 'EN');
   const fluent = translationLanguageFor(language);
+  const sentences = resolution.data?.sentences?.length
+    ? resolution.data.sentences.map(sentence => sentence.text)
+    : passage.trim().replace(/\s+/g, ' ').match(/[^.!?…]+(?:[.!?…]+["»“”’]?|$)/g)?.map(s => s.trim()).filter(Boolean) ?? [passage];
   const matchedIds = [...new Set(tokens.flatMap(token =>
     token.unit?.status === 'matched' && token.senseId ? [token.senseId] : []))];
   const translations = useQuery({
@@ -361,7 +411,9 @@ export default function LookupScreen() {
         {(unresolved || resolution.data?.status === 'completed') && (
           <View style={styles.card}>
             <Text style={styles.eyebrow}>{unresolved ? t('Your sentence') : t('Meanings in context')}</Text>
-            <Text style={styles.subhead}>{passage}</Text>
+            <PassageTranslation key={JSON.stringify([language, fluent, sentences])} passage={passage} sentences={sentences}
+              language={language} fluent={fluent} premium={!!profile?.premium}
+              offerPremium={unresolved ? undefined : () => setPaywallContext('general')} />
             {!unresolved && (
               <Pressable accessibilityRole="button" accessibilityState={{expanded: showBreakdown}} style={styles.breakdownToggle}
                 onPress={() => setExpandedPassage(showBreakdown ? '' : passage)}>
@@ -1119,6 +1171,7 @@ const useStyles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 16, paddingBottom: 36, gap: 14 },
   eyebrow: { color: colors.muted, fontFamily: fonts.sansMedium, fontSize: 13 },
+  translation: { color: colors.ink, fontSize: 15, lineHeight: 22, marginTop: 4, writingDirection: 'auto' },
   subhead: { color: colors.muted, fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
   searchField: {
     minHeight: 48,

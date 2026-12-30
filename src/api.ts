@@ -183,6 +183,14 @@ export const api = {
   requestEntry: (entry: string, language: string) =>
     request<unknown>(`/lexicon/${encodeURIComponent(language)}/requests`, {method: 'POST', body: JSON.stringify({entry})}).then(parseWantedStatus),
   contextAllowance: () => request<{premium: boolean; remaining: number}>('/discover/context-allowance'),
+  translatePassage: async (language: string, fluent: string, sentences: string[], generate = false) => {
+    const path = `/discover/translate/${encodeURIComponent(language)}/${encodeURIComponent(fluent)}`;
+    const { lines } = generate
+      ? await request<{lines: string[]}>(path, {method: 'POST', body: JSON.stringify(sentences)})
+      : await publicPost<{lines: string[]}>(`/public${path}`, sentences);
+    if ((generate || lines.length) && lines.length !== sentences.length) throw new Error('Incomplete translation');
+    return lines;
+  },
   senseTranslations: (language: string, fluent: string, ids: string[]) =>
     publicPost<Record<string, string[]>>(
       `/public/discover/translations/${encodeURIComponent(language)}/${encodeURIComponent(fluent)}`, ids,

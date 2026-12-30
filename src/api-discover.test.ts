@@ -237,6 +237,23 @@ it('stops polling on an access denial', async () => {
   } finally { member.mockRestore(); }
 });
 
+it('keeps the translation cache public and only buys with a member token', async () => {
+  const member = vi.spyOn(auth, 'currentUser', 'get').mockReturnValue({getIdToken: async () => 'test-token'} as NonNullable<typeof auth.currentUser>);
+  const fetchMock = vi.fn().mockResolvedValueOnce(new Response('{"lines":[]}'))
+    .mockResolvedValueOnce(new Response('{"lines":["Банк був зачинений."]}'));
+  vi.stubGlobal('fetch', fetchMock);
+  const text = ['The bank was closed.'];
+  try {
+    expect(await api.translatePassage('EN', 'UK', text)).toEqual([]);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/v1/public/discover/translate/EN/UK');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+    expect(await api.translatePassage('EN', 'UK', text, true)).toEqual(['Банк був зачинений.']);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.test/v1/discover/translate/EN/UK');
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
+    expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify(text));
+  } finally { member.mockRestore(); }
+});
+
 it('reads saved sense translations in a single public request without sending passage text', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({shore: ['берег']})));
   vi.stubGlobal('fetch', fetchMock);

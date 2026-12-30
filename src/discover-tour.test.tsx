@@ -14,7 +14,7 @@ import { parseDiscoverLookup } from './discover';
 // primitives and device services have no implementation in the Node test environment.
 const route = vi.hoisted(() => ({
   text: '', language: '', response: {}, recognized: false, premium: false,
-  allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translations: vi.fn(),
+  allowance: vi.fn(), resolveWord: vi.fn(), cached: vi.fn(), translate: vi.fn(), translations: vi.fn(),
   // What the book-sentence question answers (null: it fails), what it was asked, and where the screen went.
   examples: { senses: [] } as unknown, asked: [] as string[][], pushed: [] as unknown[], notices: [] as unknown[],
 }));
@@ -44,6 +44,7 @@ vi.mock('@/src/auth-context', () => ({
 vi.mock('@/src/analytics', () => ({ trackFirst: () => {} }));
 vi.mock('@/src/config', () => ({ config: { apiBaseUrl: 'http://localhost' } }));
 vi.mock('@/src/api', () => ({ ApiError: class extends Error {}, api: {
+  translatePassage: async (...args: unknown[]) => route.translate(...args) ?? [],
   senseTranslations: route.translations,
   resolvePassage: async () => route.cached() ?? {status: 'unresolved'},
   contextAllowance: route.allowance,
@@ -118,6 +119,7 @@ it('shows a saved whole-text breakdown with a single row per expression without 
   const text = 'A river bank opposite the bank.';
   Object.assign(route, {text, language: 'EN', recognized: false, premium: false});
   route.resolveWord.mockReset();
+  route.translate.mockReset().mockResolvedValue(['Берег річки навпроти банку.']);
   route.translations.mockReset().mockResolvedValue({shore: ['берег', 'узбережжя']});
   route.cached.mockReturnValue({status: 'completed', sentences: [{text, units: [
     {headword: 'riverbank', parts: [[2, 7], [8, 12]], status: 'matched', senseId: 'shore', definition: 'Land by water'},
@@ -144,9 +146,52 @@ it('shows a saved whole-text breakdown with a single row per expression without 
     expect(visible(screen.root)).toContain('Land by water');
     await act(async () => mode('Translations').props.onPress());
     expect(route.translations).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['shore', 'finance']);
+    expect(visible(screen.root)).toContain('Берег річки навпроти банку.');
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', [text]);
     expect(route.resolveWord).not.toHaveBeenCalled();
   } finally {
     route.cached.mockReset();
+    route.translate.mockReset();
+    await act(async () => screen?.unmount());
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('translates the whole passage only on tap and retries without analyzing senses', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const sentences = ['I sat on the bank.', 'The bank was closed.'];
+  Object.assign(route, {text: sentences.join(' '), language: 'EN', recognized: false, premium: true});
+  route.resolveWord.mockReset();
+  const result = Promise.withResolvers<string[]>();
+  route.translate.mockReset().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'))
+    .mockReturnValueOnce(result.promise);
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  };
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    await settle();
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', sentences);
+    const tap = async () => {
+      const button = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).includes('Translate into'));
+      await act(async () => button.props.onPress());
+      await settle();
+    };
+    await tap();
+    expect(visible(screen.root)).toContain('Translation unavailable');
+    await tap();
+    expect(route.translate).toHaveBeenLastCalledWith('EN', 'UK', sentences, true);
+    expect(visible(screen.root)).toContain('Translating…');
+    expect(visible(screen.root)).not.toContain('Translate into');
+    await act(async () => result.resolve(['Я сидів на березі.', 'Банк був зачинений.']));
+    await settle();
+    expect(visible(screen.root)).toContain('Банк був зачинений.');
+    expect(route.resolveWord).not.toHaveBeenCalled();
+  } finally {
+    route.translate.mockReset();
     await act(async () => screen?.unmount());
     client.clear();
     vi.unstubAllGlobals();
