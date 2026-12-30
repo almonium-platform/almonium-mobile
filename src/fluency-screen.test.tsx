@@ -1,0 +1,52 @@
+import {act, create, type ReactTestRenderer} from 'react-test-renderer';
+import {expect, it, vi} from 'vitest';
+import FluencyScreen from '../app/fluency';
+
+const api = vi.hoisted(() => ({fluencyPrompts: vi.fn(), fluencyFeedback: vi.fn()}));
+vi.mock('react-native', () => ({Text: 'Text', TextInput: 'Input', View: 'View', ScrollView: 'Scroll', Pressable: 'Pressable'}));
+vi.mock('expo-router', () => ({useLocalSearchParams: () => ({language: 'EN'})}));
+vi.mock('react-i18next', () => ({useTranslation: () => ({t: (text: string) => text})}));
+vi.mock('@/src/theme', () => ({
+  fonts: {}, serifLineHeight: (n: number) => n * 1.5,
+  createThemedStyles: (styles: (palette: object) => object) => () => styles({ink: 'dark-ink'}),
+}));
+vi.mock('@/src/languages', () => ({languageName: () => 'English'}));
+vi.mock('@/src/auth-context', () => ({
+  useAuth: () => ({firebaseUser: {uid: 'learner'}, profile: {learners: [{language: 'EN', active: true}], fluentLangs: ['UK']}}),
+}));
+vi.mock('@/src/api', () => ({api, ApiError: class extends Error {}}));
+vi.mock('@/components/ui', () => ({Body: 'Body', Card: 'Card', Button: 'Button', SectionLabel: 'Label'}));
+
+it('keeps the draft on failure, hides the example and checks imitation against it', async () => {
+  const first = {source: 'Я зробив фото.', example: 'I took a photo.'};
+  api.fluencyPrompts.mockResolvedValue({exercises: [first, {source: 'Next', example: 'More'}]});
+  api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockResolvedValue({
+    natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
+    casual: {text: 'Shot', why: 'Short'}, formal: {text: 'Photograph', why: 'Full'},
+  });
+  let screen!: ReactTestRenderer;
+  await act(async () => {screen = create(<FluencyScreen />);});
+  const output = () => JSON.stringify(screen.toJSON());
+  const press = async (text: string) => {
+    await act(async () => {screen.root.findAll(node => node.props.onPress && node.children.includes(text))[0].props.onPress();});
+  };
+  const tabs = screen.root.findAllByProps({accessibilityRole: 'tab'});
+  expect(tabs[0].props.style({pressed: true})[2]).toEqual({opacity: .65});
+  expect(api.fluencyPrompts).not.toHaveBeenCalled();
+  await act(async () => tabs[1].props.onPress());
+  expect(output()).not.toContain(first.example);
+  await act(async () => tabs[2].props.onPress());
+  expect(output()).toContain(first.example);
+  await press('Hide example');
+  expect(output()).not.toContain(first.example);
+  const text = 'I made a photo.';
+  await act(async () => screen.root.findByProps({maxLength: 400}).props.onChangeText(text));
+  await press('Check phrasing');
+  expect(output()).toContain('Please try again');
+  await press('Check phrasing');
+  expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text, bridge: 'UK', ...first});
+  expect(output()).toContain('Collocation');
+  await press('Next sentence');
+  expect(output()).toContain('More');
+  await act(async () => screen.unmount());
+});

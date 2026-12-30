@@ -102,6 +102,10 @@ export default function HomeScreen() {
           onPress={() => router.push({pathname: '/daily-read', params: {language}})}>
           <Text style={styles.link}>{t('Your daily read')}</Text>
         </Pressable>
+        <Pressable accessibilityRole="link" style={({pressed}) => [styles.inlineAction, {minHeight: 44}, pressed && styles.pressed]}
+          onPress={() => router.push({pathname: "/fluency", params: {language}})}>
+          <Text style={styles.link}>{t("Fluency trainer")}</Text>
+        </Pressable>
         {(shelf.isPaused || cards.isPaused || review.isPaused) && <Text style={styles.copy}>{t('You’re offline.')}</Text>}
         {loading ? (
           <View style={styles.loading}><LoadingMark size={48} /></View>

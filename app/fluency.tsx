@@ -1,0 +1,159 @@
+import {useLocalSearchParams} from 'expo-router';
+import {useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+
+import {Body, Button, Card, SectionLabel} from '@/components/ui';
+import {api, ApiError} from '@/src/api';
+import {useAuth} from '@/src/auth-context';
+import type {FluencyExercise, FluencyFeedback} from '@/src/fluency';
+import {languageName} from '@/src/languages';
+import {createThemedStyles, fonts, serifLineHeight} from '@/src/theme';
+
+export default function FluencyScreen() {
+  const {t} = useTranslation();
+  const {firebaseUser, profile} = useAuth();
+  const {language} = useLocalSearchParams<{language?: string}>();
+  const active = profile?.learners.filter(l => l.active);
+  const learner = active?.find(l => l.language === language) ?? active?.[0];
+  if (!firebaseUser || !learner) return <Body>{t('Choose a learning language')}</Body>;
+  const bridge = profile?.fluentLangs.find(l => l !== learner.language) ?? learner.language;
+  return <Trainer key={firebaseUser.uid + learner.language + bridge} language={learner.language}
+    bridge={bridge} level={learner.selfReportedLevel ?? 'B1'} />;
+}
+
+type Mode = 'write' | 'translate' | 'imitate';
+
+function Trainer({language, bridge, level}: {language: string; bridge: string; level: string}) {
+  const {t} = useTranslation();
+  const styles = useStyles();
+  const [mode, setMode] = useState<Mode>('write');
+  const [tasks, setTasks] = useState<FluencyExercise[]>([]);
+  const [drafts, setDrafts] = useState({write: '', translate: '', imitate: ''});
+  const [feedback, setFeedback] = useState<FluencyFeedback>();
+  const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const task = mode === 'write' ? undefined : tasks[0];
+  const text = drafts[mode].trim();
+
+  async function run(message: string, work: () => Promise<void>) {
+    if (busy) return;
+    setError('');
+    setBusy(message);
+    try {
+      await work();
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 429 ? t('Take a minute, then try again.')
+        : t('The trainer couldn’t answer. Please try again.'));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function next() {
+    function advance(batch: FluencyExercise[]) {
+      setTasks(batch);
+      setDrafts({...drafts, translate: '', imitate: ''});
+      setFeedback(undefined);
+      setHidden(false);
+      setError('');
+    }
+    if (tasks.length > 1) advance(tasks.slice(1));
+    else void run(t('Preparing three sentences…'), async () => advance((await api.fluencyPrompts(language, bridge)).exercises));
+  }
+
+  function check() {
+    if (!text) return setError(t('Write a phrase first.'));
+    void run(t('Checking your phrasing…'), async () => {
+      setFeedback(await api.fluencyFeedback(language, {text, bridge, source: task?.source,
+        example: mode === 'imitate' ? task?.example : undefined}));
+    });
+  }
+
+  let cursor = 0;
+  const marks = feedback?.fixes.map((fix, i) => {
+    const start = text.indexOf(fix.before, cursor);
+    const prefix = text.slice(cursor, start);
+    cursor = start + fix.before.length;
+    return <Text key={i}>{prefix}<Text style={styles.mark}>{fix.before}</Text></Text>;
+  });
+  const modes = {write: t('Write'), translate: t('Translate'), imitate: t('Imitate')};
+  return <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+    automaticallyAdjustKeyboardInsets>
+    <SectionLabel>{languageName(language)} · {level}</SectionLabel>
+    <View style={styles.tabs}>
+      {(Object.keys(modes) as Mode[]).map(key => <Pressable key={key} accessibilityRole="tab" disabled={!!busy}
+        accessibilityState={{selected: key === mode, disabled: !!busy}}
+        style={({pressed}) => [styles.tab, key === mode && styles.selected, pressed && styles.pressed]}
+        onPress={() => {
+          if (key === mode) return;
+          setMode(key);
+          setFeedback(undefined);
+          setError('');
+          setHidden(false);
+          if (key !== 'write' && !tasks.length) next();
+        }}><Text style={styles.link}>{modes[key]}</Text></Pressable>)}
+    </View>
+    {task && <View style={styles.row}>
+      <Body muted>{mode === 'translate' ? t('Translate into {language}', {language: languageName(language)})
+        : t('Read it, hide it, then say it your way')}</Body>
+      <Text style={styles.phrase}>{task.source}</Text>
+      {mode === 'imitate' && <>
+        {(!hidden || feedback) && <Text style={styles.phrase}>{task.example}</Text>}
+        {!feedback && <Button variant="text" onPress={() => setHidden(!hidden)}>{hidden ? t('Show example') : t('Hide example')}</Button>}
+      </>}
+    </View>}
+    {feedback ? <>
+      <Card>
+        <SectionLabel>{t('Your version')}</SectionLabel>
+        <Text style={styles.phrase}>{marks}{text.slice(cursor)}</Text>
+        <SectionLabel>{t('Natural')}</SectionLabel>
+        <Text style={styles.phrase}>{feedback.natural}</Text>
+        <Body>{feedback.note}</Body>
+        <Button variant="text" onPress={() => setFeedback(undefined)}>{t('Edit and retry')}</Button>
+      </Card>
+      {feedback.fixes.map((fix, i) => <View key={i} style={styles.row}>
+        <SectionLabel>{fix.kind}</SectionLabel>
+        <Text style={styles.phrase}><Text style={styles.strike}>{fix.before}</Text>{fix.after && ' → ' + fix.after}</Text>
+        <Body>{fix.why}</Body>
+      </View>)}
+      {mode === 'translate' && <View style={styles.row}><SectionLabel>{t('Model translation')}</SectionLabel>
+        <Text style={styles.phrase}>{task?.example}</Text></View>}
+      {feedback.variety && <View style={styles.row}><SectionLabel>{t('Variety')}</SectionLabel>
+        <Text style={styles.phrase}>{feedback.variety.clue}</Text><Body>{feedback.variety.why}</Body></View>}
+      {[feedback.casual, feedback.formal].map((tone, i) => <View key={i} style={styles.row}>
+        <SectionLabel>{i ? t('More formal') : t('More casual')}</SectionLabel>
+        <Text style={styles.phrase}>{tone.text}</Text><Body>{tone.why}</Body>
+      </View>)}
+      <Button loading={!!busy} onPress={() => {
+        if (task) next();
+        else {setFeedback(undefined); setDrafts({...drafts, write: ''});}
+      }}>{task ? t('Next sentence') : t('New sentence')}</Button>
+    </> : mode === 'write' || task ? <Card>
+      <TextInput multiline maxLength={400} editable={!busy} value={drafts[mode]} style={[styles.phrase, styles.field]}
+        accessibilityLabel={t('Your sentence')} placeholder={t('Type a phrase or a sentence…')}
+        onChangeText={value => {setError(''); setDrafts({...drafts, [mode]: value});}} />
+      <Button loading={!!busy} onPress={check}>{t('Check phrasing')}</Button>
+      {task && !busy && <Button variant="text" onPress={next}>{t('Skip')}</Button>}
+    </Card> : !busy && <Button onPress={next}>{t('Try again')}</Button>}
+    {!!busy && <Body>{busy}</Body>}
+    {!!error && <Text accessibilityRole="alert" style={styles.link}>{error}</Text>}
+    <Body muted>{t('AI feedback in {language} can contain mistakes. Leave out private details.', {language: languageName(bridge)})}</Body>
+  </ScrollView>;
+}
+
+const useStyles = createThemedStyles(colors => ({
+  screen: {flex: 1, backgroundColor: colors.canvas},
+  content: {padding: 20, gap: 16, paddingBottom: 72},
+  tabs: {flexDirection: 'row', flexWrap: 'wrap'},
+  tab: {flexGrow: 1, paddingHorizontal: 5, minHeight: 46, justifyContent: 'center', alignItems: 'center'},
+  selected: {borderBottomWidth: 2, borderBottomColor: colors.primary},
+  pressed: {opacity: .65},
+  row: {borderBottomColor: colors.line, borderBottomWidth: 1, paddingBottom: 16, gap: 6},
+  link: {color: colors.primary, fontSize: 15, fontFamily: fonts.sansSemibold},
+  phrase: {fontFamily: fonts.serifRegular, color: colors.ink, fontSize: 19, lineHeight: serifLineHeight(21)},
+  field: {minHeight: 112, textAlignVertical: 'top'},
+  mark: {textDecorationLine: 'underline', color: colors.primary},
+  strike: {textDecorationLine: 'line-through'},
+}));

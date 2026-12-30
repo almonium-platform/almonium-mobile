@@ -1,4 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
+import type { FluencyAttempt, FluencyExercise, FluencyFeedback } from "./fluency";
 import type { DailyShelf, DailyHistory, Issue } from './daily-read';
 import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
@@ -470,6 +471,10 @@ export const api = {
   wordHistory: (language: string, entry: string, offset: number) =>
     request<HistoryPage>(`/encounters/${encodeURIComponent(language)}?${new URLSearchParams({...entry && {entry}, offset: String(offset)})}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
+  fluencyPrompts: (language: string, bridge: string) =>
+    request<{exercises: FluencyExercise[]}>(`/fluency/${language}/prompts?bridge=${bridge}`, {method: "POST"}, 35_000),
+  fluencyFeedback: (language: string, attempt: FluencyAttempt) =>
+    request<FluencyFeedback>(`/fluency/${language}/feedback`, {method: "POST", body: JSON.stringify(attempt)}, 35_000),
   dailyRead: (language: string) =>
     request<DailyShelf>(`/daily-reads/${language}?offset=${-new Date().getTimezoneOffset()}`),
   // Studio may spend up to 25 seconds trying another provider. Only creation needs the extra time.
