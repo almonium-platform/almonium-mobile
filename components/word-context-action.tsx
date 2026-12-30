@@ -13,6 +13,7 @@ import { translationLine } from '@/src/translation-line';
 
 type Props = {
   target: object;
+  selectedWord?: string;
   lookup: DiscoverLookup;
   senseId?: string;
   resolved?: boolean;
@@ -23,7 +24,7 @@ type Props = {
 };
 
 /** The menu, confirmation and request all belong to the selection that started them. */
-export function WordContextAction({ target, lookup, senseId, resolved, premium, onSignIn, onResolve, onPremium }: Props) {
+export function WordContextAction({ target, selectedWord, lookup, senseId, resolved, premium, onSignIn, onResolve, onPremium }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -54,8 +55,9 @@ export function WordContextAction({ target, lookup, senseId, resolved, premium, 
     else resolution.mutate(target);
   }
 
-  const result = match ? t('Contextual meaning shown first') : t('No exact meaning found in this context.');
+  const result = t('No exact meaning found in this context.');
   const prompt = onSignIn ? t('Sign in to find the meaning in context')
+    : selectedWord ? t('What does “{word}” mean here?', {word: selectedWord})
     : lookup.senses.length > 1 ? t('Find the meaning in this sentence') : t('Find meaning in context');
   const confirming = !premium && offer && !offer.premium && offer.remaining > 0;
 
@@ -64,7 +66,12 @@ export function WordContextAction({ target, lookup, senseId, resolved, premium, 
     <View>
       <View style={styles.row}>
         <View style={styles.content}>
-          {completed ? <Text style={styles.line}>{result}</Text> :
+          {match ? <View accessibilityLiveRegion="polite">
+            <Text style={styles.line}>{t('In this sentence')}</Text>
+            <Text style={styles.answer}>{match.headword || lookup.entry}</Text>
+            {!!match.translations.length && <Text style={styles.answer}>{translationLine(match.translations)}</Text>}
+            {!!match.definition && <Text style={styles.definition}>{match.definition}</Text>}
+          </View> : completed ? <Text style={styles.line}>{result}</Text> :
             pending ? <LoadingMark /> :
             exhausted ? (
               <Text style={styles.line}>
@@ -102,6 +109,8 @@ const useStyles = createThemedStyles(colors => ({
   more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { borderTopWidth: 1, borderColor: colors.border, paddingVertical: 6 },
   item: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  answer: { color: colors.primary, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  definition: { color: colors.ink, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   line: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' },
   link: { color: colors.primary, fontWeight: '600' },
 }));

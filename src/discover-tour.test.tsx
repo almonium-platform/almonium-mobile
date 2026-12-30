@@ -300,7 +300,7 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
         expect(visible(sheet())).toContain('Choose a meaning to save.');
       }
       const request = async () => {
-        const action = sheet().find(node => String(node.type) === 'Button' && /attempt|meaning in (context|this sentence)/.test(visible(node)));
+        const action = sheet().find(node => String(node.type) === 'Button' && /attempt|mean here/.test(visible(node)));
         await act(async () => action.props.onPress());
         await settle();
       };
@@ -318,7 +318,7 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
         await act(async () => check.props.onPress());
         await settle();
       } else {
-        expect(visible(sheet())).toContain(plan === 'Premium' ? 'Find the meaning in this sentence' : 'Find meaning in context');
+        expect(visible(sheet())).toContain('What does “read” mean here?');
         await request();
       }
       if (plan === 'Premium') expect(route.allowance).not.toHaveBeenCalled();
@@ -334,7 +334,8 @@ for (const plan of ['Free', 'exhausted', 'Premium']) {
         await request();
       }
       expect(route.resolveWord).toHaveBeenCalledExactlyOnceWith('EN', passage, 'read', 13);
-      expect(visible(sheet())).toContain('Contextual meaning shown first');
+      expect(visible(sheet())).toContain('In this sentence');
+      expect(visible(sheet())).toContain('to follow written words');
       expect(sheet().findAllByProps({testID: 'sense'})[0].props.accessibilityState.selected).toBe(true);
       const check = await openMenu();
       await act(async () => check.props.onPress());

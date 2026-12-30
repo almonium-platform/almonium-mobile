@@ -5,15 +5,21 @@ import {Pressable, Text, View, type TextProps} from 'react-native';
 import {contextPreview} from '@/src/context-preview';
 import {createThemedStyles, fonts} from '@/src/theme';
 
-export function ContextPreview({text, entry, wordStart, style}: {
+export function ContextPreview({text, entry, wordStart, parts, style}: {
   text: string;
   entry: string;
   wordStart?: number;
+  parts?: [number, number][];
   style: TextProps['style'];
 }) {
   const {t} = useTranslation();
   const styles = useStyles();
-  const {full, preview} = useMemo(() => contextPreview(text, entry, wordStart), [text, entry, wordStart]);
+  const {full, preview} = useMemo(() => {
+    const points = Array.from(text);
+    return contextPreview(text, entry, wordStart, parts?.map(([a, b]) => ({
+      start: points.slice(0, a).join('').length, length: points.slice(a, b).join('').length,
+    })));
+  }, [text, entry, wordStart, parts]);
   const [expandedQuote, setExpandedQuote] = useState<typeof full>();
   const expanded = expandedQuote === full;
   return <View>

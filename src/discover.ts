@@ -137,6 +137,7 @@ export interface DiscoverLookup {
   matchedText?: string | null;
   additionalEntries?: DiscoverLookup[];
   homophones?: {word: string; varieties: string[]; senses: number[]}[];
+  contextParts?: [number, number][];
   resolutionStatus?: 'matched' | 'unmatched';
   entry: string;
   sourceContext: string | null;
@@ -378,6 +379,8 @@ export function parseDiscoverLookup(value: unknown): DiscoverLookup {
     ...(list(data.additionalEntries).length && {additionalEntries: list(data.additionalEntries).map(parseDiscoverLookup)}),
     ...(text(data.matchedText) && {matchedText: text(data.matchedText)}),
     entry: text(data.entry) ?? '',
+    ...(Array.isArray(data.contextParts) && {contextParts: data.contextParts.filter((part): part is [number, number] =>
+      Array.isArray(part) && part.length === 2 && part.every(Number.isInteger) && part[0] >= 0 && part[1] > part[0])}),
     ...(data.resolutionStatus === 'matched' || data.resolutionStatus === 'unmatched' ? {resolutionStatus: data.resolutionStatus} : {}),
     sourceContext: text(data.sourceContext),
     language: text(data.language) ?? '',

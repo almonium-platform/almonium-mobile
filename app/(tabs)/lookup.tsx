@@ -476,7 +476,8 @@ export default function LookupScreen() {
               {tokens.map((token, index) => {
                 const translation = showTranslations && token.senseId && token.unit?.status === 'matched'
                   ? translationLine(translations.data?.[token.senseId] ?? []) : '';
-                const active = wordTarget?.tokenIndex === index && wordTarget.sourceContext === token.context;
+                const active = wordTarget?.sourceContext === token.context && (wordTarget.tokenIndex === index ||
+                  (token.wordStart !== undefined && lookup?.contextParts?.some(([a, b]) => a <= token.wordStart! && token.wordStart! < b)));
                 return (
                   <Pressable
                     key={`${token.word}-${index}`}
@@ -508,17 +509,17 @@ export default function LookupScreen() {
                 routeVersion.current++;
                 setLookup(null);
                 resolve.mutate({language, passage}, {onSuccess: () => setExpandedPassage(passage)});
-              }}>{t('Find meanings for the whole text')}</Button>
+              }}>{t('Explain all words and phrases')}</Button>
             )}
             {unresolved && !profile?.premium && (
               <Pressable accessibilityRole="button" style={styles.breakdownToggle} onPress={() => setPaywallContext('general')}>
-                <Text style={styles.breakdownTitle}>{t('Find meanings for the whole text with Premium')}</Text>
+                <Text style={styles.breakdownTitle}>{t('Explain all words and phrases with Premium')}</Text>
               </Pressable>
             )}
             {unresolved && resolvingHere && resolve.isError && (
               <Text style={styles.errorText}>{t('Could not find meanings in context. Try again.')}</Text>
             )}
-            <Text style={styles.hint}>{t('Tap a word to open its dictionary sheet.')}</Text>
+            {!wordTarget && !resolve.isPending && <Text style={styles.hint}>{t('Tap a word to open its dictionary entry.')}</Text>}
           </View>
         )}
 
@@ -602,6 +603,8 @@ export default function LookupScreen() {
                 onLayout={sheets.length > 1 ? event => { sheetPositions.current[index] = event.nativeEvent.layout.y; } : undefined}
                 lookup={sheet}
                 contextEntry={wordTarget?.entry}
+                contextText={wordTarget?.sourceContext}
+                contextParts={sheet.contextParts ?? (wordTarget?.tokenIndex != null ? tokens[wordTarget.tokenIndex]?.unit?.parts : undefined)}
                 wordStart={wordTarget?.wordStart}
                 language={language}
                 startingSense={index === 0 ? startingSense : 0}
@@ -624,6 +627,7 @@ export default function LookupScreen() {
                 {index === 0 && profile && wordTarget?.sourceContext ? (
                   <WordContextAction
                     target={wordTarget}
+                    selectedWord={wordTarget.entry}
                     lookup={lookup}
                     senseId={wordTarget.senseId}
                     resolved={wordTarget.resolved}
@@ -664,13 +668,15 @@ export default function LookupScreen() {
 
 /** Each parent entry owns its selection, pronunciation player, examples and save state. */
 export function WordSheet({
-  lookup, language, sourceTitle, contextEntry, wordStart, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children, onLayout,
+  lookup, language, sourceTitle, contextEntry, contextText, contextParts, wordStart, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children, onLayout,
 }: {
   onLayout?: ViewProps['onLayout'];
   lookup: DiscoverLookup;
   language: string;
   sourceTitle?: string;
   contextEntry?: string;
+  contextText?: string;
+  contextParts?: [number, number][];
   wordStart?: number;
   startingSense: number;
   focusedGroup: number | null;
@@ -919,7 +925,7 @@ export function WordSheet({
       )}
       {!!lookup.sourceContext && <>
         <SectionLabel>{t('Where you met it')}</SectionLabel>
-        <ContextPreview text={lookup.sourceContext} entry={contextEntry || lookup.entry} wordStart={wordStart} style={styles.context} />
+        <ContextPreview text={contextText || lookup.sourceContext} parts={contextParts} entry={contextEntry || lookup.entry} wordStart={wordStart} style={styles.context} />
       </>}
       {meanings.toggle}
       <View style={styles.senses}>

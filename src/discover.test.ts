@@ -40,6 +40,11 @@ describe('discover text handling', () => {
 });
 
 describe('parseDiscoverLookup', () => {
+  it('keeps both parts of a separated contextual match', () => {
+    const contextParts = [[4, 10], [19, 23]];
+    expect(parseDiscoverLookup({entry: 'turn down', resolutionStatus: 'matched', contextParts}).contextParts).toEqual(contextParts);
+  });
+
   const legacy = {
     entry: 'house',
     sourceContext: null,
