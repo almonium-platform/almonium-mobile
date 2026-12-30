@@ -568,6 +568,7 @@ it('keeps clips first in the guest reader, speaks the matched form and ignores s
   audio.speak.mockClear();
   const lookup = parseDiscoverLookup({
     entry: 'run', language: 'EN', senses: [{index: 1, headword: 'run', definition: 'move fast'}],
+    contextGrammar: {label: 'Past simple', explanation: 'Ran describes a completed action.', verbForm: 'past'},
     pronunciations: ['en-US', 'en-GB'].map(variety => ({
       variety, ipa: '/ɹæn/', form: 'ran', matchesContext: true, senses: [1], clipUrl: '/clips/' + variety,
     })),
@@ -585,6 +586,7 @@ it('keeps clips first in the guest reader, speaks the matched form and ignores s
   try {
     const buttons = screen.root.findAllByProps({accessibilityRole: 'button'});
     expect(visible(screen.root)).not.toContain('word');
+    expect(visible(screen.root)).toContain('Ran describes a completed action.');
     expect(buttons.map(button => visible(button).trim())).toEqual(['British', 'American']);
     await act(async () => buttons[0].props.onPress());
     expect(audio.create).toHaveBeenCalledWith({uri: 'http://localhost/clips/en-GB'});

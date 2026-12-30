@@ -60,6 +60,10 @@ export function ReaderWordHeading({ lookup, sense, preferred, plainLetters }: {
           </View>
         );
       })}
+      {lookup.contextGrammar && <View>
+        <Text style={styles.grammar}>{lookup.contextGrammar.label}</Text>
+        <Text style={styles.meta}>{lookup.contextGrammar.explanation}</Text>
+      </View>}
       {player.failed && <Text accessibilityRole="alert" style={styles.meta}>{t('The clip could not be played. Please try again.')}</Text>}
     </View>
   );
@@ -72,5 +76,6 @@ const useStyles = createThemedStyles(colors => ({
   guide: { flexGrow: 1, gap: 4 },
   entry: { color: colors.ink, fontFamily: fonts.serif, fontSize: 26, lineHeight: titleLineHeight(26) },
   matched: { backgroundColor: colors.highlight, borderRadius: 12, padding: 4 },
+  grammar: { color: colors.primary, fontFamily: fonts.sansMedium, fontSize: 14 },
   meta: { color: colors.metadata, fontSize: 13 },
 }));

@@ -1192,7 +1192,7 @@ export default function ReaderScreen() {
             {!!lookup.sourceContext && <>
               <SectionLabel>{t('Where you met it')}</SectionLabel>
               <ContextPreview text={lookup.sourceContext} entry={selection?.surface || selection?.entry || lookup.entry}
-                wordStart={selection?.wordStart} style={styles.sourceContext} />
+                wordStart={selection?.wordStart} parts={lookup.contextParts} style={styles.sourceContext} />
             </>}
             {meanings.toggle}
             <View style={styles.senses}>
