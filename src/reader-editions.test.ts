@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translatedEditions, translationCredit, translationSourceId } from './reader-editions';
+import { byCefrLevel, chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translatedEditions, translationCredit, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -15,6 +15,16 @@ describe('edition-addressed reading', () => {
       translation, { ...translation, language: 'EN' }, { ...translation, workSlug: 'other' },
       { ...translation, editionSlug: undefined }, { ...translation, isTranslation: false },
     ])).toEqual([translation]);
+  });
+
+  it('orders editions and translations from A1 to C2 with provisional levels hidden last', () => {
+    expect([original, adapted].sort(byCefrLevel)).toEqual([adapted, original]);
+    const book = { workSlug: 'dracula', language: 'EN' };
+    const hard = { ...ukrainian, workSlug: book.workSlug, title: 'Дракула', isTranslation: true };
+    const easy = { ...hard, editionSlug: 'fr', language: 'FR', cefrLevel: 'A2' as const };
+    const unrated = { ...easy, editionSlug: 'de', language: 'DE', levelProvisional: true };
+    expect(translatedEditions(book, [unrated, hard, easy]).map(row => [row.editionSlug, row.cefrLevel]))
+      .toEqual([['fr', 'A2'], ['uk', 'C1'], ['de', null]]);
   });
 
   it('links to the original even without alignment or a learner in its language', () => {

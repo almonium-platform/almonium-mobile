@@ -1,3 +1,4 @@
+import { levelRank } from './shelf';
 import type { Translate } from './i18n';
 import type { BookDetails, BookEditionVariant, BookSummary } from './types';
 
@@ -37,11 +38,18 @@ export function isOtherEditionTranslation(variant: BookEditionVariant, primary?:
     && Boolean(variant.sourceEditionSlug) && variant.sourceEditionSlug !== primary.editionSlug;
 }
 
-type ShelfEdition = Pick<BookSummary, 'id' | 'workSlug' | 'editionSlug' | 'language' | 'title' | 'isTranslation'>;
+type ShelfEdition = Pick<BookSummary, 'id' | 'workSlug' | 'editionSlug' | 'language' | 'title' | 'isTranslation' | 'levelProvisional'> & Pick<BookEditionVariant, 'cefrLevel'>;
 
 export function translatedEditions(book: Pick<BookDetails, 'workSlug' | 'language'>, shelf: ShelfEdition[]) {
-  return shelf.filter((edition): edition is ShelfEdition & { editionSlug: string } =>
-    edition.workSlug === book.workSlug && edition.isTranslation && edition.language !== book.language && !!edition.editionSlug);
+  return shelf
+    .filter((edition): edition is ShelfEdition & { editionSlug: string } =>
+      edition.workSlug === book.workSlug && edition.isTranslation && edition.language !== book.language && !!edition.editionSlug)
+    .map(edition => ({ ...edition, cefrLevel: edition.levelProvisional ? null : edition.cefrLevel }))
+    .sort(byCefrLevel);
+}
+
+export function byCefrLevel(a: BookEditionVariant, b: BookEditionVariant) {
+  return levelRank(a.cefrLevel) - levelRank(b.cefrLevel);
 }
 
 export function originalEditionLink(book: Pick<BookDetails, 'isTranslation' | 'languageVariants'>, nativeEditions: BookEditionVariant[]) {

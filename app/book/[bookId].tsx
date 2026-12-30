@@ -28,12 +28,12 @@ import { useShelfAction } from '@/src/use-shelf-action';
 import { spellingLabel, spellingNote } from '@/src/edition-spelling';
 import { downloadBook, downloadedBooks, formattedDownloadSize, removeDownloadedBook } from '@/src/offline-books';
 import { createThemedStyles, fonts, titleLineHeight, useTheme } from '@/src/theme';
-import { editionKind, kindName, levelRank, pagesOf } from '@/src/shelf';
+import { editionKind, kindName, pagesOf } from '@/src/shelf';
 import { isUuid } from '@/src/uuid';
 import { readGuestProgress } from '@/src/guest';
 import { chapterLevelRange, type ChapterEnrichment } from '@/src/reader-chapters';
 import { groupChapters, groupTitle } from '@/src/chapter-outline';
-import { companionEditions, originalEditionLink, ownLanguageCompanion, translatedEditions, translationCredit } from '@/src/reader-editions';
+import { byCefrLevel, companionEditions, originalEditionLink, ownLanguageCompanion, translatedEditions, translationCredit } from '@/src/reader-editions';
 import type { BookDetails, BookEditionVariant } from '@/src/types';
 import { compareVocabulary, KNOWN_PERCENT, roundWords } from '@/src/vocabulary';
 
@@ -322,7 +322,7 @@ function Editions({ book, others, note, onOpen, onOpenWeb }: {
   const own: BookEditionVariant = here.find((variant) => variant.id === book.id) ?? book;
   const editions = here.some((variant) => variant.id === book.id) ? here : [own, ...here];
   const counted = compareVocabulary(editions);
-  const rows = [...editions].sort((a, b) => Number(b.editionType === 'original') - Number(a.editionType === 'original') || levelRank(b.cefrLevel) - levelRank(a.cefrLevel));
+  const rows = [...editions].sort(byCefrLevel);
   const facts = book.vocabulary ? [
     t('{words} words', { words: roundWords(book.vocabulary.words).toLocaleString() }),
     t('{headwords} different ones', { headwords: roundWords(book.vocabulary.headwords).toLocaleString() }),
@@ -369,6 +369,7 @@ function Editions({ book, others, note, onOpen, onOpenWeb }: {
               <Pressable key={edition.id} accessibilityRole="link" onPress={() => native ? onOpen(native) : onOpenWeb(edition.editionSlug)}
                 style={({ pressed }) => [styles.edition, pressed && styles.pressed]}>
                 <Text style={styles.editionName}>{languageName(edition.language)}</Text>
+                <Text style={styles.editionLevel}>{edition.cefrLevel ?? '—'}</Text>
                 <Text style={styles.translationTitle}>{edition.title}</Text>
               </Pressable>
             );
