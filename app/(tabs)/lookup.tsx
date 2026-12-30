@@ -18,6 +18,7 @@ import {
   Text,
   TextInput,
   View,
+  type ViewProps,
 } from 'react-native';
 
 import { AppHeader } from '@/components/app-header';
@@ -159,6 +160,7 @@ export default function LookupScreen() {
     : passageTokens(resolution.data);
   const [lookup, setLookup] = useState<DiscoverLookup | null>(null);
   const scroll = useRef<ScrollView>(null);
+  const sheetPositions = useRef<number[]>([]);
   const scrollContent = useRef<View>(null!);
   const targetHeading = useRef<View>(null);
   const [focusedGroup, setFocusedGroup] = useState<number | null>(null);
@@ -375,6 +377,14 @@ export default function LookupScreen() {
     lookupMutation.mutate({ version: routeVersion.current, entry, sourceContext, targetLanguage, senseId, resolved, targetLexemeId, wordStart, tokenIndex });
   }
 
+  const sheets = lookup ? [lookup, ...(lookup.additionalEntries ?? [])] : [];
+  function jumpToEntry(index: number) {
+    const top = sheetPositions.current[index];
+    if (top === undefined) return;
+    Keyboard.dismiss();
+    scroll.current?.scrollTo({y: Math.max(0, top - 12), animated: true});
+  }
+
   return (
     <View style={styles.screen}>
       <AppHeader
@@ -558,12 +568,28 @@ export default function LookupScreen() {
 
         {lookup && !lookupMutation.isPending && (
           <>
-            {!!lookup.additionalEntries?.length && (
-              <Text accessibilityRole="header" style={styles.usageHeading}>{lookup.entry}</Text>
+            {sheets.length > 1 && (
+              <View style={styles.entryJumps}>
+                {sheets.map((sheet, index) => {
+                  const first = sheet.senses[0];
+                  const part = partOfSpeechLabel(first?.partOfSpeech ?? null, t);
+                  return (
+                    <Pressable key={index} testID="entry-jump" accessibilityRole="button"
+                      onPress={() => jumpToEntry(index)}
+                      style={({pressed}) => [styles.entryJump, pressed && styles.entryJumpPressed]}>
+                      <Text style={styles.entryJumpText}>
+                        {first?.headword || sheet.entry}
+                        {part ? <Text style={styles.entryJumpPart}>{` · ${part}`}</Text> : null}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
-            {[lookup, ...(lookup.additionalEntries ?? [])].map((sheet, index) => (
+            {sheets.map((sheet, index) => (
               <WordSheet
                 key={`${lookupMutation.submittedAt}:${index}:${startingSense}`}
+                onLayout={sheets.length > 1 ? event => { sheetPositions.current[index] = event.nativeEvent.layout.y; } : undefined}
                 lookup={sheet}
                 language={language}
                 startingSense={index === 0 ? startingSense : 0}
@@ -626,8 +652,9 @@ export default function LookupScreen() {
 
 /** Each parent entry owns its selection, pronunciation player, examples and save state. */
 export function WordSheet({
-  lookup, language, sourceTitle, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children,
+  lookup, language, sourceTitle, startingSense, focusedGroup, targetHeading, openWord, openPart, onLimit, requestEntry, children, onLayout,
 }: {
+  onLayout?: ViewProps['onLayout'];
   lookup: DiscoverLookup;
   language: string;
   sourceTitle?: string;
@@ -765,7 +792,7 @@ export function WordSheet({
   }
 
   return (
-    <View testID="word-sheet" style={styles.wordSheet}>
+    <View testID="word-sheet" style={styles.wordSheet} onLayout={onLayout}>
       {children}
       <View style={styles.entryHeading}>
         <View style={styles.entryCopy}>
@@ -1231,7 +1258,12 @@ const useStyles = createThemedStyles((colors) => ({
   emptyNoticeHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   emptyNoticeHeadingText: { flex: 1 },
   emptyNoticeTitle: { color: colors.ink, fontFamily: fonts.sansSemibold, fontSize: 14.5, lineHeight: 21 },
-  usageHeading: { color: colors.ink, fontFamily: fonts.serif, fontSize: 20, lineHeight: titleLineHeight(20) },
+  entryJumps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  entryJump: { maxWidth: '100%', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 6,
+    borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  entryJumpPressed: { borderColor: colors.primary, backgroundColor: colors.accentSoft },
+  entryJumpText: { color: colors.primary, fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20 },
+  entryJumpPart: { fontFamily: fonts.sans },
   wordSheet: { gap: 14, padding: 16, borderRadius: 16, backgroundColor: colors.surface, ...shadows.card },
   entryHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   entryCopy: { flex: 1, gap: 4 },

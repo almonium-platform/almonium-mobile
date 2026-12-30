@@ -94,6 +94,7 @@ async function renderSheet(response: {entry: string; language: string; senses: u
     const find = (testID: string) => screen.root.findAllByProps({ testID });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(find('word-sheet'), response.entry).toHaveLength(1);
+    expect(find('entry-jump'), response.entry).toHaveLength(0);
     expect(find('sense'), response.entry).toHaveLength(response.senses.length);
     const result = {
       entry: response.entry, title: visible(find('headword')[0]), sheet: visible(find('word-sheet')[0]),
@@ -286,20 +287,30 @@ it('renders every usage parent with its own word, sound and selected meaning', a
   const entry = 'marry into the aristocracy';
   const parent = (headword: string, definition: string, ipa: string) => ({
     entry, language: 'EN', provider: 'lexicon',
-    senses: [{index: 1, headword, definition, collocations: [entry]}],
+    senses: [{index: 1, headword, partOfSpeech: headword === 'marry into' ? 'VERB' : 'NOUN', definition, collocations: [entry]}],
     pronunciations: [{variety: 'en-US', ipa, senses: [1]}],
   });
   const response = {...parent('marry into', 'join a family', '/mæɹi/'),
     additionalEntries: [parent('aristocracy', 'a social class', '/æɹ/')]};
   Object.assign(route, {text: entry, language: 'EN', recognized: true, response});
   const client = new QueryClient();
+  const scrollTo = vi.fn();
   let screen!: ReactTestRenderer;
   await act(async () => {
-    screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>);
+    screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>, {
+      createNodeMock: element => element.type === 'ScrollView' ? {scrollTo} : null,
+    });
   });
   try {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     const sheets = screen.root.findAllByProps({testID: 'word-sheet'});
+    const jumps = screen.root.findAllByProps({testID: 'entry-jump'});
+    expect(jumps.map(visible)).toEqual(['marry into · verb', 'aristocracy · noun']);
+    for (const [index, y] of [[1, 942], [0, 150], [1, 1056]]) {
+      sheets[index].props.onLayout({nativeEvent: {layout: {y}}});
+      jumps[index].props.onPress();
+      expect(scrollTo).toHaveBeenLastCalledWith({y: y - 12, animated: true});
+    }
     expect(sheets.map(sheet => visible(sheet.findByProps({testID: 'headword'})))).toEqual(['marry into', 'aristocracy']);
     expect(sheets.map(sheet => visible(sheet.findByProps({testID: 'usage-match'})))).toEqual([entry, entry]);
     expect(visible(sheets[0])).toContain('mæɹi');
