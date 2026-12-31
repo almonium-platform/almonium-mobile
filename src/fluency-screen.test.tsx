@@ -2,7 +2,9 @@ import {act, create, type ReactTestRenderer} from 'react-test-renderer';
 import {expect, it, vi} from 'vitest';
 import FluencyScreen from '../app/fluency';
 
-const api = vi.hoisted(() => ({fluencyPrompts: vi.fn(), fluencyFeedback: vi.fn()}));
+const api = vi.hoisted(() => ({
+  fluencyPrompts: vi.fn(), fluencyFeedback: vi.fn(), fluencyReviews: vi.fn().mockResolvedValue([]), forgetFluencyReview: vi.fn(),
+}));
 vi.mock('react-native', () => ({Text: 'Text', TextInput: 'Input', View: 'View', ScrollView: 'Scroll', Pressable: 'Pressable'}));
 vi.mock('expo-router', () => ({useLocalSearchParams: () => ({language: 'EN'})}));
 vi.mock('react-i18next', () => ({useTranslation: () => ({t: (text: string) => text})}));
@@ -111,5 +113,34 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   expect(output()).not.toContain('More');
   await press('Show example');
   expect(screen.root.findAllByProps({children: 'More'})).toHaveLength(1);
+  await act(async () => screen.unmount());
+});
+
+it('offers a returning learner a review without overwriting the current draft', async () => {
+  const review = {id: 'one', kind: 'Verb', pattern: 'take-a-photo', source: 'Зроби фото в музеї.'};
+  api.fluencyReviews.mockResolvedValueOnce([review]);
+  let screen!: ReactTestRenderer;
+  await act(async () => {screen = create(<FluencyScreen />);});
+  expect(api.fluencyReviews).toHaveBeenCalledWith('EN', 'UK');
+  const field = () => screen.root.findByProps({maxLength: 400});
+  const press = async (text: string) => {
+    await act(async () => {screen.root.findAll(node => node.props.onPress && node.children.includes(text))[0].props.onPress();});
+  };
+  await act(async () => field().props.onChangeText('Keep this draft'));
+  await press('Practise this');
+  expect(field().props.value).toBe('');
+  await press('← Back to trainer');
+  expect(field().props.value).toBe('Keep this draft');
+  await press('Practise this');
+  const text = 'Take a photo in the museum.';
+  api.fluencyFeedback.mockResolvedValueOnce({natural: text, fixes: []});
+  await act(async () => field().props.onChangeText(text));
+  await press('Check phrasing');
+  expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {
+    text, bridge: 'UK', source: review.source, focus: 'take a photo', pattern: review.pattern,
+  }, expect.any(Function));
+  await press('Done');
+  expect(field().props.value).toBe('Keep this draft');
+  expect(JSON.stringify(screen.toJSON())).not.toContain('Patterns to revisit');
   await act(async () => screen.unmount());
 });

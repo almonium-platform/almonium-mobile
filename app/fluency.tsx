@@ -1,12 +1,12 @@
 import {useLocalSearchParams} from 'expo-router';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 
 import {Body, Button, Card, SectionLabel} from '@/components/ui';
 import {api, ApiError} from '@/src/api';
 import {useAuth} from '@/src/auth-context';
-import type {FluencyExercise, FluencyFeedback, FluencyPreview} from '@/src/fluency';
+import type {FluencyExercise, FluencyFeedback, FluencyPreview, FluencyReview} from '@/src/fluency';
 import {languageName} from '@/src/languages';
 import {createThemedStyles, fonts, serifLineHeight} from '@/src/theme';
 
@@ -24,7 +24,7 @@ export default function FluencyScreen() {
 
 type Mode = 'write' | 'translate' | 'imitate';
 type Slot = Mode | 'practice';
-type Practice = {source: string; focus: string; kind: string; previous: FluencyPreview};
+type Practice = {source: string; focus: string; kind: string; pattern?: string | null; previous?: FluencyPreview};
 
 function Trainer({language, bridge, level}: {language: string; bridge: string; level: string}) {
   const {t} = useTranslation();
@@ -32,6 +32,16 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
   const [mode, setMode] = useState<Mode>('write');
   const [tasks, setTasks] = useState<FluencyExercise[]>([]);
   const [drafts, setDrafts] = useState({write: '', translate: '', imitate: '', practice: ''});
+  const [reviews, setReviews] = useState<FluencyReview[]>([]);
+  const [forgetting, setForgetting] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void api.fluencyReviews(language, bridge).then(items => {
+      if (active && Array.isArray(items)) setReviews(items);
+    }).catch(() => {}); // Suggestions are optional. Writing still works when they cannot load.
+    return () => {active = false;};
+  }, [language, bridge, level]);
+
   const [practice, setPractice] = useState<Practice>();
   const slot = practice ? 'practice' : mode;
   const [feedback, setFeedback] = useState<FluencyPreview>();
@@ -50,12 +60,32 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     ? task.source.trim() !== target && task.source.trim() !== task.example.trim()
     : mode === 'translate' || task.source.trim() !== task.example.trim());
 
+  async function forget(id: string) {
+    setForgetting(true);
+    setError('');
+    try {
+      await api.forgetFluencyReview(language, id);
+      setReviews(items => items.filter(item => item.id !== id));
+    } catch {
+      setError(t('Couldn’t forget this pattern. Try again.'));
+    } finally {
+      setForgetting(false);
+    }
+  }
+
+  function revisit(item: FluencyReview) {
+    setError('');
+    setDrafts({...drafts, practice: ''});
+    setTargets({...targets, practice: undefined});
+    setPractice({...item, focus: item.pattern.replaceAll('-', ' ')});
+  }
+
   function practise(fix: FluencyFeedback['fixes'][number]) {
     if (busy || !feedback || !fix.practice) return;
     setPractice({
       source: fix.practice, kind: fix.kind,
       focus: `${fix.kind}: ${fix.before} → ${fix.after}. ${fix.why}`.slice(0, 800),
-      previous: practice?.previous ?? feedback,
+      pattern: fix.pattern, previous: practice ? practice.previous : feedback,
     });
     setTargets({...targets, practice: undefined});
     setDrafts({...drafts, practice: ''});
@@ -131,12 +161,13 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
       return;
     }
     const body = practice
-      ? {text, bridge, source: practice.source, focus: practice.focus}
+      ? {text, bridge, source: practice.source, focus: practice.focus, pattern: practice.pattern ?? undefined}
       : {text, bridge, source: task?.source, example: mode === 'imitate' ? task?.example : undefined};
     const key = JSON.stringify([level, body]);
     void run('check', async () => {
       const result = lastCheck?.key === key ? lastCheck.result : await api.fluencyFeedback(language, body, setFeedback);
       setLastCheck({key, result});
+      if (practice) setReviews(items => items.filter(item => item.pattern !== practice.pattern));
       setFeedback(result);
     });
   }
@@ -170,7 +201,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     {practice ? <View style={styles.row}>
       <SectionLabel>{practice.kind}</SectionLabel>
       {practice.source !== target && <Text style={styles.phrase}>{practice.source}</Text>}
-      {!busy && <Button variant="text" onPress={backToFeedback}>{t('← Back to feedback')}</Button>}
+      {!busy && <Button variant="text" onPress={backToFeedback}>{practice.previous ? t('← Back to feedback') : t('← Back to trainer')}</Button>}
     </View> : task && <View style={styles.row}>
       <Body muted>{target ? (feedback ? t('From memory') : t('Say it again from memory'))
         : mode === 'translate' ? t('Translate into {language}', {language: languageName(language)})
@@ -217,7 +248,9 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
           <Text style={styles.phrase}>{tone.text}</Text><Body>{tone.why}</Body>
         </View>)}
       </>}
-      {!checking && <Button loading={!!busy} onPress={task ? next : newSentence}>{task ? t('Next sentence') : t('New sentence')}</Button>}
+      {!checking && (practice && !practice.previous
+        ? <Button onPress={backToFeedback}>{t('Done')}</Button>
+        : <Button loading={!!busy} onPress={task ? next : newSentence}>{task ? t('Next sentence') : t('New sentence')}</Button>)}
     </> : mode === 'write' || task ? <Card>
       {target && <>
         {(!task || !!practice) && <SectionLabel>{t('Say it again from memory')}</SectionLabel>}
@@ -226,7 +259,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         </Button>}
         {revealing && <Text style={styles.phrase}>{target}</Text>}
       </>}
-      <TextInput multiline autoFocus={!!target || !!practice} maxLength={400} editable={!busy} value={drafts[slot]} style={[styles.phrase, styles.field]}
+      <TextInput key={slot} multiline autoFocus={!!target || !!practice} maxLength={400} editable={!busy} value={drafts[slot]} style={[styles.phrase, styles.field]}
         accessibilityLabel={t('Your sentence')} placeholder={t('Type a phrase or a sentence…')}
         onChangeText={value => {setError(''); setDrafts({...drafts, [slot]: value});}} />
       <Button loading={!!busy} onPress={check}>{t('Check phrasing')}</Button>
@@ -235,6 +268,18 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
     </Card> : !busy && <Button onPress={next}>{t('Try again')}</Button>}
     {!!busy && <Body>{checking ? t('Checking your phrasing…') : t('Preparing three sentences…')}</Body>}
     {!!error && <Text accessibilityRole="alert" style={styles.link}>{error}</Text>}
+    {reviews.length > 0 && mode === 'write' && !feedback && !busy && !practice && !target && <Card>
+      <SectionLabel>{t('Patterns to revisit')}</SectionLabel>
+      <Body muted>{t('These came up in more than one sentence.')}</Body>
+      {reviews.map(item => <View key={item.id} style={styles.row}>
+        <SectionLabel>{item.kind}</SectionLabel>
+        <Text style={styles.phrase}>{item.source}</Text>
+        <View style={styles.tabs}>
+          <Button variant="text" disabled={forgetting} onPress={() => revisit(item)}>{t('Practise this')}</Button>
+          <Button variant="text" disabled={forgetting} onPress={() => void forget(item.id)}>{t('Forget pattern')}</Button>
+        </View>
+      </View>)}
+    </Card>}
     <Body muted>{t('AI feedback in {language} can contain mistakes. Leave out private details.', {language: languageName(bridge)})}</Body>
   </ScrollView>;
 }

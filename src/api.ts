@@ -1,7 +1,7 @@
 import type { QuizQuestion } from './chat-embed';
 import type { BookWord, ReviewBook } from './book-words';
 import { onlineManager } from '@tanstack/react-query';
-import { readFeedback, type FluencyAttempt, type FluencyExercise, type FluencyPreview } from "./fluency";
+import { readFeedback, type FluencyAttempt, type FluencyExercise, type FluencyPreview, type FluencyReview } from "./fluency";
 import type { DailyShelf, DailyHistory, Issue } from './daily-read';
 import type { HistoryPage, Observation } from './encounters';
 import type { Deck, DeckPage, Library, Rules } from './decks';
@@ -501,6 +501,10 @@ export const api = {
   wordHistory: (language: string, entry: string, offset: number) =>
     request<HistoryPage>(`/encounters/${encodeURIComponent(language)}?${new URLSearchParams({...entry && {entry}, offset: String(offset)})}`),
   reviewSummary: (language: string) => request<ReviewSummary>(`/review/summary/${language}`),
+  fluencyReviews: (language: string, bridge: string) =>
+    request<FluencyReview[]>(`/fluency/${language}/reviews?bridge=${bridge}`),
+  forgetFluencyReview: (language: string, id: string) =>
+    request<void>(`/fluency/${language}/reviews/${id}`, {method: 'DELETE'}),
   fluencyPrompts: (language: string, bridge: string) =>
     request<{exercises: FluencyExercise[]}>(`/fluency/${language}/prompts?bridge=${bridge}`, {method: "POST"}, 35_000),
   fluencyFeedback,
