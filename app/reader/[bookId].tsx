@@ -84,11 +84,12 @@ import {
   type ReaderSettings,
 } from '@/src/reader-settings';
 import { colors as lightColors, createThemedStyles, darkColors, fonts, titleLineHeight, shadows, useTheme } from '@/src/theme';
-import type { Bookshelf } from '@/src/types';
+import type { BookEditionVariant, Bookshelf } from '@/src/types';
 import { useLearningActivity } from '@/src/use-activity';
 import { isUuid } from '@/src/uuid';
 import { editionCode, editionName, editionTypeLabel, loadCompanionChoice, noCompanion, saveCompanionChoice } from '@/src/reader-companion';
-import { chooseCompanion, companionEditions, swapReaderParams } from '@/src/reader-editions';
+import { captureLevelScript, restoreLevelScript } from '@/src/reader-level';
+import { chooseCompanion, companionEditions, readingLevels, swapReaderParams } from '@/src/reader-editions';
 import { parallelModeScript, parallelScript } from '@/src/reader-parallel';
 import { glossScript } from '@/src/reader-gloss';
 import ChatShareSheet from '@/components/chat-share-sheet';
@@ -332,7 +333,7 @@ export default function ReaderScreen() {
   const { t } = useTranslation();
   const { colors, isDark, ready: themeReady, reduceMotion } = useTheme();
   const styles = useStyles();
-  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string; passage?: string }>();
+  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string; passage?: string; levelPlace?: string }>();
   const bookId = params.bookId;
   const validBookId = isUuid(bookId);
   const { firebaseUser, profile, loading: authLoading } = useAuth();
@@ -455,6 +456,11 @@ export default function ReaderScreen() {
   const sourceLanguage = infoQuery.data?.language ?? '';
   const variants = infoQuery.data?.languageVariants ?? [];
   const primaryEdition = variants.find(variant => variant.id === bookId);
+  const levels = readingLevels(variants, bookId);
+  const [levelVisible, setLevelVisible] = useState(false);
+  const [levelBusy, setLevelBusy] = useState(false);
+  const levelRequest = useRef<{ edition: BookEditionVariant; index: number } | null>(null);
+  useEffect(() => () => { levelRequest.current = null; }, [bookId]);
   const primarySlug = primaryEdition?.editionSlug;
   // Only the first chapter of this level is here: its end asks for the rest, and the book is not finished by it.
   const sample = primaryEdition?.sample;
@@ -496,8 +502,9 @@ export default function ReaderScreen() {
   const [companionChoice, setCompanionChoice] = useState<string | null | undefined>(undefined);
   const [companionVisible, setCompanionVisible] = useState(false);
   const companions = companionEditions(variants, bookId);
-  const companion = companionChoice === noCompanion ? undefined
-    : chooseCompanion(variants, bookId, companionChoice ?? params.parallel, profile?.fluentLangs ?? []);
+  const requestedCompanion = companionChoice ?? params.parallel;
+  const companion = requestedCompanion === noCompanion ? undefined
+    : chooseCompanion(variants, bookId, requestedCompanion, profile?.fluentLangs ?? []);
   const parallelLanguage = companion?.language;
   const wantsParallel = settings.parallel !== 'off' && Boolean(companion?.editionSlug && primarySlug);
   const parallelMode = parallelModes.find(mode => mode.value === settings.parallel);
@@ -599,7 +606,8 @@ export default function ReaderScreen() {
     setCompanionVisible(false);
     if (params.parallel) {
       setCompanionChoice(params.parallel);
-      void saveCompanionChoice(bookId, params.parallel);
+      // Carry the current view through a level switch without overwriting that edition's preference.
+      if (!params.levelPlace) void saveCompanionChoice(bookId, params.parallel);
     } else {
       void loadCompanionChoice(bookId).then(stored => setCompanionChoice(stored));
     }
@@ -768,6 +776,7 @@ export default function ReaderScreen() {
   const bookWords = useBookWords(sourceLanguage, validBookId && primarySlug ? bookId : undefined);
   const practiceWords = bookWords.data?.filter(word => word.sequence === practiceSequence) ?? [];
   const readingPiece = savedSequence(readingChapter?.anchor);
+  const showLevels = levels.length > 1 && readingPiece !== undefined;
   const savedCount = bookWords.data?.filter(word => word.sequence === readingPiece).length ?? 0;
   const savedLabel = savedCount ? t('Saved here · {count} · Practise these words', { count: savedCount }) : '';
   const saved = useMemo(() => savedLemmas(itemsQuery.data), [itemsQuery.data]);
@@ -849,8 +858,23 @@ export default function ReaderScreen() {
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
-          type?: string; words?: unknown; manual?: boolean; anchor?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
+          type?: string; place?: unknown; words?: unknown; manual?: boolean; anchor?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
+        if (payload.type === 'level-place') {
+          const request = levelRequest.current;
+          if (!request || request.index !== payload.chapter || typeof payload.place !== 'string') return;
+          const next = request.edition;
+          const chapter = savedSequence(chapters[request.index]?.anchor);
+          closeLevels();
+          if (chapter === undefined || !next.editionSlug) return;
+          if (guest && slug) void writeGuestProgress(slug, progressRef.current);
+          router.replace({ pathname: '/reader/[bookId]', params: {
+            bookId: next.id, slug: next.editionSlug, language: next.language, chapter: String(chapter),
+            parallel: parallelActive && companion?.editionSlug ? companion.editionSlug : noCompanion,
+            levelPlace: payload.place,
+          } });
+          return;
+        }
         if (payload.type === 'visible-words') {
           if (!firebaseUser || !sourceLanguage || looking.current) return;
           const entries = newlyVisible(payload.words, saved, exposure.seen);
@@ -877,7 +901,9 @@ export default function ReaderScreen() {
           if (!target || passage === null) looking.current = false;
           // After the kept-place scroll the page performs on load, so the jump is the last word.
           if (target) setTimeout(() => webView.current?.injectJavaScript(
-            passage === null ? chapterJumpScript(target.index) : passageLookScript(target.index, passage)), 450);
+            passage !== null ? passageLookScript(target.index, passage)
+              : wanted !== null && params.levelPlace ? restoreLevelScript(target.index, params.levelPlace)
+              : chapterJumpScript(target.index)), 450);
           return;
         }
         if (payload.type === 'look-ended') {
@@ -1019,6 +1045,41 @@ export default function ReaderScreen() {
     setCompanionChoice(choice);
     void saveCompanionChoice(bookId, choice);
     if (choice !== noCompanion && settings.parallel === 'off') update({ parallel: 'on-demand' });
+  }
+
+  function closeLevels() {
+    levelRequest.current = null;
+    setLevelBusy(false);
+    setLevelVisible(false);
+  }
+
+  async function changeLevel(edition: BookEditionVariant) {
+    if (edition.id === bookId) return closeLevels();
+    if (!edition.editionSlug || readingPiece === undefined || !readingChapter || levelRequest.current) return;
+    const request = { edition, index: readingChapter.index };
+    levelRequest.current = request;
+    setLevelBusy(true);
+    try {
+      const available = await api.bookChapters(edition.editionSlug);
+      if (levelRequest.current !== request) return;
+      if (!available.some(item => item.sequence === readingPiece)) {
+        closeLevels();
+        showNotice({ title: t('Reading level'), message: t('This chapter isn’t available at that level yet.'), tone: 'error' });
+        return;
+      }
+      // A WebView reloading between the check and the capture may never answer.
+      webView.current?.injectJavaScript(captureLevelScript(request.index));
+      setTimeout(() => {
+        if (levelRequest.current === request) levelFailed();
+      }, 3000);
+    } catch {
+      if (levelRequest.current === request) levelFailed();
+    }
+  }
+
+  function levelFailed() {
+    closeLevels();
+    showNotice({ title: t('Reading level'), message: t('Could not open this level. Try again.'), tone: 'error' });
   }
 
   function swapEditions() {
@@ -1423,11 +1484,18 @@ export default function ReaderScreen() {
               </SafeAreaView>
             ) : (
             <SafeAreaView edges={['bottom']} style={[styles.readerBar, night && styles.toolbarNight]}>
-              <ChromePill icon="list-outline" label={t('Contents')} active={contentsVisible} night={night} onPress={openContents} />
+              <ChromePill compact={showLevels} icon="list-outline" label={t('Contents')} active={contentsVisible} night={night} onPress={openContents} />
               {showWords && (
-                <ChromePill icon="bookmarks-outline" label={t('Words')} active={wordsVisible} night={night} onPress={openWords} />
+                <ChromePill compact={showLevels} icon="bookmarks-outline" label={t('Words')} active={wordsVisible} night={night} onPress={openWords} />
               )}
               <View style={styles.barSpacer} />
+              {showLevels && (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Reading level')} accessibilityValue={{ text: primaryEdition?.cefrLevel ?? editionCode(primaryEdition) }}
+                  accessibilityState={{ expanded: levelVisible }} onPress={() => setLevelVisible(true)}
+                  style={({ pressed }) => [styles.circle, night && styles.circleNight, pressed && styles.pillPressed]}>
+                  <Text style={[styles.levelCode, night && styles.nightText]}>{primaryEdition?.cefrLevel ?? '↕'}</Text>
+                </Pressable>
+              )}
               {companions.length > 0 && primarySlug && (
                 // Filled with the companion's code while one is open; outlined when the book is read alone.
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Companion edition')} accessibilityState={{ expanded: companionVisible }}
@@ -1711,6 +1779,28 @@ export default function ReaderScreen() {
       </Sheet>
 
       {/* Companion: mode and edition in one sheet, since on a phone two sheets for one decision is one too many. */}
+      <Sheet visible={levelVisible} onClose={closeLevels}>
+        <Text style={styles.settingsTitle}>{t('Reading level')}</Text>
+        <View style={styles.rows}>
+          {levels.map(edition => {
+            const selected = edition.id === bookId;
+            return (
+              <Pressable key={edition.id} accessibilityRole="radio" accessibilityState={{ selected, disabled: levelBusy }}
+                disabled={levelBusy} onPress={() => void changeLevel(edition)}
+                style={({ pressed }) => [styles.editionRow, selected && styles.rowRaised, pressed && styles.optionSelected]}>
+                <View style={styles.optionCopy}>
+                  <Text style={styles.rowTitle}>{editionTypeLabel(edition)}</Text>
+                  {edition.sample && <Text style={styles.rowNote}>{t('Sample')}</Text>}
+                </View>
+                <Text style={[styles.rowCode, selected && styles.rowCodeSelected]}>{edition.cefrLevel}</Text>
+                {selected && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+              </Pressable>
+            );
+          })}
+          {levelBusy && <Text style={styles.rowNote}>{t('Checking this chapter…')}</Text>}
+        </View>
+      </Sheet>
+
       <Sheet visible={companionVisible} onClose={() => setCompanionVisible(false)}>
         <Text style={styles.settingsTitle}>{t('Companion')}</Text>
         <View style={styles.rows}>
@@ -1813,17 +1903,18 @@ export default function ReaderScreen() {
 }
 
 /** A bottom-bar toggle: icon and label in a pill, tinted while its sheet is open. */
-function ChromePill({ icon, label, active, night, onPress }: {
+function ChromePill({ icon, label, active, night, onPress, compact }: {
+  compact?: boolean;
   icon: React.ComponentProps<typeof Ionicons>['name']; label: string; active: boolean; night: boolean; onPress(): void;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const ink = active ? (night ? darkColors.primary : colors.primary) : night ? colors.white : colors.ink;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: active }} onPress={onPress}
-      style={({ pressed }) => [styles.pill, night && styles.pillNight, active && (night ? styles.pillActiveNight : styles.pillActive), pressed && styles.pillPressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: active }} onPress={onPress}
+      style={({ pressed }) => [compact ? styles.circle : styles.pill, night && styles.pillNight, active && (night ? styles.pillActiveNight : styles.pillActive), pressed && styles.pillPressed]}>
       <Ionicons name={icon} size={17} color={ink} />
-      <Text style={[styles.pillText, { color: ink }]}>{label}</Text>
+      {!compact && <Text style={[styles.pillText, { color: ink }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -1950,6 +2041,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   headerBar: { height: 3, backgroundColor: colors.primary },
   toolbarNight: { backgroundColor: darkColors.surface },
   toolButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  levelCode: { color: colors.ink, fontFamily: fonts.sans, fontSize: 14, fontWeight: '600' },
   largeA: { color: colors.ink, fontFamily: fonts.serif, fontSize: 17 },
   nightText: { color: colors.white },
   sheetLoading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },

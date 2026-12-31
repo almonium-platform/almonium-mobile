@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCefrLevel, chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translatedEditions, translationCredit, translationSourceId } from './reader-editions';
+import { readingLevels, byCefrLevel, chooseCompanion, companionEditions, editionLabel, originalEditionLink, ownLanguageCompanion, isOtherEditionTranslation, parallelEditionPath, swapReaderParams, translatedEditions, translationCredit, translationSourceId } from './reader-editions';
 import { parallelScript } from './reader-parallel';
 import type { BookEditionVariant } from './types';
 
@@ -53,7 +53,7 @@ describe('edition-addressed reading', () => {
     expect(editionLabel(inherited, adapted)).toContain('not this adaptation');
     expect(editionLabel(direct, adapted)).not.toContain('not this adaptation');
   });
-  it('offers only other-language editions as companions; same-language ones belong to the book page', () => {
+  it('offers only other-language editions as companions', () => {
     expect(companionEditions([original, adapted, ukrainian], 'two')).toEqual([ukrainian]);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', 'original', ['UK'])).toEqual(ukrainian);
     expect(chooseCompanion([original, adapted, ukrainian], 'two', undefined, ['UK'])).toEqual(ukrainian);
@@ -126,4 +126,12 @@ it('requests and finds pending translations against the source from any edition'
   expect(translationSourceId({ ...translation, languageVariants: [] })).toBe(original.id);
   expect(translationSourceId({ ...translation, originalId: ukrainian.id })).toBe(original.id);
   expect(translationSourceId({ id: original.id, languageVariants: [] })).toBe(original.id);
+});
+
+it('keeps the current level, aligned siblings and their source separate from companions', () => {
+  const current = { ...adapted, sourceEditionSlug: original.editionSlug };
+  const sibling = { ...current, id: '4', editionSlug: 'b1', cefrLevel: 'B1' as const, aligned: true };
+  const source = { ...original, aligned: true };
+  expect(readingLevels([source, current, sibling, ukrainian, { ...sibling, id: '5', aligned: false },
+    { ...sibling, id: '6', sourceEditionSlug: 'other' }], current.id)).toEqual([sibling, current, source]);
 });

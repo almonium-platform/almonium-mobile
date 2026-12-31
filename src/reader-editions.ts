@@ -2,11 +2,17 @@ import { levelRank } from './shelf';
 import type { Translate } from './i18n';
 import type { BookDetails, BookEditionVariant, BookSummary } from './types';
 
-/**
- * The editions a book can be read with (design L): only ones in another language than the primary.
- * Same-language editions (the original, an adaptation) are switched on the book page, never from
- * inside the reader. Without the primary among the variants, language is unknown and the rest stay.
- */
+/** The same-language editions from this source, including the one currently open. */
+export function readingLevels(variants: BookEditionVariant[], primaryId: string) {
+  const primary = variants.find(item => item.id === primaryId);
+  const base = (item: BookEditionVariant) => item.editionType === 'adaptation' ? item.sourceEditionSlug : item.editionSlug;
+  if (!primary || !base(primary)) return [];
+  return variants.filter(item => item.editionSlug && item.language === primary.language
+    && base(item) === base(primary) && (item.id === primaryId || item.aligned))
+    .sort(byCefrLevel);
+}
+
+/** Companions use another language. Same-language adaptations belong in the level picker. */
 export function companionEditions(variants: BookEditionVariant[], primaryId: string) {
   const language = variants.find(variant => variant.id === primaryId)?.language;
   return variants.filter(variant => variant.id !== primaryId && variant.aligned === true && Boolean(variant.editionSlug)
