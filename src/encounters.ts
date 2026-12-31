@@ -81,5 +81,12 @@ export const visibleWordsScript = `
   document.querySelectorAll('p,li,blockquote,h1,h2,h3,h4,pre').forEach(block => observer.observe(block));
   document.addEventListener('scroll', schedule, {passive:true});
   document.addEventListener('visibilitychange', schedule);
+  window.stopVisibleWords = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    document.removeEventListener('scroll', schedule);
+    document.removeEventListener('visibilitychange', schedule);
+    window.reportVisibleWords = window.stopVisibleWords = undefined;
+  };
 })();
 true;`;

@@ -88,7 +88,8 @@ import type { BookEditionVariant, Bookshelf } from '@/src/types';
 import { useLearningActivity } from '@/src/use-activity';
 import { isUuid } from '@/src/uuid';
 import { editionCode, editionName, editionTypeLabel, loadCompanionChoice, noCompanion, saveCompanionChoice } from '@/src/reader-companion';
-import { captureLevelScript, restoreLevelScript } from '@/src/reader-level';
+import { paragraphControls, provideOriginal } from '@/src/reader-original';
+import { captureLevelScript, replaceLevelScript, restoreLevelScript } from '@/src/reader-level';
 import { chooseCompanion, companionEditions, readingLevels, swapReaderParams } from '@/src/reader-editions';
 import { parallelModeScript, parallelScript } from '@/src/reader-parallel';
 import { glossScript } from '@/src/reader-gloss';
@@ -200,13 +201,14 @@ const selectionScript = `
     document.addEventListener('click', function (event) {
       const mark = event.target.closest?.('[data-sense-id]');
       const target = event.target;
-      if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block], a, button') || window.getSelection()?.toString().trim()) return;
+      if (!target.closest?.('p, h2, h3, li, blockquote') || target.closest('.almonium-gloss, .almonium-character, .seg-pair, .aligned-sentence, [data-almonium-block]:not(.showing-original), a, button') || window.getSelection()?.toString().trim()) return;
       if (Date.now() - lastSelection < 350) return;
       window.__almoniumLightExpression(mark);
       if (mark) reportSelection(mark);
       else if (Intl.Segmenter) {
         const tapped = wordAtPoint(event.clientX, event.clientY, target, document.documentElement.lang);
         if (tapped) reportSelection(target, tapped.word, tapped.wider, tapped.range);
+        else window.__almoniumOriginal?.toggle(target.closest('[data-group]'));
       }
     });
     let lastSelection = 0;
@@ -264,6 +266,12 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         .almonium-selected { border-bottom: 2px solid ${accent}; }
         /* The sentence a visit came to look at: the lit tint, painted over a range so the markup is left alone. */
         ::highlight(${PASSAGE_HIGHLIGHT}) { background-color: ${tint}; color: inherit; }
+        .paragraph-level { display: inline-grid; place-items: center; padding: 0; margin-inline-start: 4px; height: 1.65em;
+          min-width: 44px; vertical-align: middle; color: ${metadata}; background: none; border: 0; font: inherit; user-select: none; }
+        .paragraph-level::after { content: attr(data-code) ' ↔'; font: 500 12px ${sans}; white-space: nowrap; }
+        .paragraph-level:disabled { opacity: .5; }
+        .showing-original { background: ${tint}; border-radius: 4px; }
+        .showing-original .paragraph-level { color: ${accent}; }
         .almonium-gloss { border-bottom: 1px dotted ${accent}; cursor: pointer; }
         .almonium-character { border-bottom: 1px solid ${accent}; cursor: pointer; }
         .almonium-gloss:focus, .almonium-character:focus { background: ${tint}; outline: none; }
@@ -327,19 +335,29 @@ function readerHtml(content: string) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" /></head><body>${content}</body></html>`;
 }
 
+// A new source prop navigates a WebView. Keep its first document for the lifetime of this presentation.
+const BookSurface = React.forwardRef<WebView, React.ComponentProps<typeof WebView> & { text: string }>(
+  function BookSurface({ text, ...props }, ref) {
+    const [source] = useState(() => ({ html: readerHtml(text) }));
+    return <WebView ref={ref} {...props} source={source} />;
+  },
+);
+
 const finishedKey = (bookId: string) => `almonium:finished:${bookId}`;
 
 export default function ReaderScreen() {
   const { t } = useTranslation();
   const { colors, isDark, ready: themeReady, reduceMotion } = useTheme();
   const styles = useStyles();
-  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string; passage?: string; levelPlace?: string }>();
-  const bookId = params.bookId;
+  const params = useLocalSearchParams<{ bookId: string; language?: string; title?: string; parallel?: string; slug?: string; chapter?: string; passage?: string }>();
+  const [activeLevel, setActiveLevel] = useState<{ id: string; slug: string }>();
+  const switching = useRef<{ chapter: number; place: string } | null>(null);
+  const bookId = activeLevel?.id ?? params.bookId;
   const validBookId = isUuid(bookId);
   const { firebaseUser, profile, loading: authLoading } = useAuth();
   // Without an account the same reader opens the public edition by slug: everything reads, keeping asks.
   const guest = !authLoading && !firebaseUser;
-  const slug = params.slug;
+  const slug = activeLevel?.slug ?? params.slug;
   const canOpen = validBookId && !authLoading && (guest ? Boolean(slug) : true);
   // Sign-in is a sheet over the reader; what it was opened for runs once the account exists.
   const [auth, setAuth] = useState<AuthReason | null>(null);
@@ -462,6 +480,8 @@ export default function ReaderScreen() {
   const levelRequest = useRef<{ edition: BookEditionVariant; index: number } | null>(null);
   useEffect(() => () => { levelRequest.current = null; }, [bookId]);
   const primarySlug = primaryEdition?.editionSlug;
+  const paragraphSource = primaryEdition?.editionType === 'adaptation'
+    ? levels.find(edition => edition.editionSlug === primaryEdition.sourceEditionSlug) : undefined;
   // Only the first chapter of this level is here: its end asks for the rest, and the book is not finished by it.
   const sample = primaryEdition?.sample;
   const original = restInOriginal(variants, primaryEdition);
@@ -602,12 +622,12 @@ export default function ReaderScreen() {
       finishedShown.current = value === 'true';
     });
     // A companion named by the link (the book page's parallel row) becomes this book's remembered one.
-    setCompanionChoice(undefined);
     setCompanionVisible(false);
+    if (activeLevel) return;
+    setCompanionChoice(undefined);
     if (params.parallel) {
       setCompanionChoice(params.parallel);
-      // Carry the current view through a level switch without overwriting that edition's preference.
-      if (!params.levelPlace) void saveCompanionChoice(bookId, params.parallel);
+      void saveCompanionChoice(bookId, params.parallel);
     } else {
       void loadCompanionChoice(bookId).then(stored => setCompanionChoice(stored));
     }
@@ -661,13 +681,19 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     if (!infoQuery.data) return;
+    if (activeLevel && carried.current === null) {
+      if (sync) analytics.track('book_opened', { book_id: String(bookId) });
+      return;
+    }
     if (!sync) {
       // A guest's place is this phone's alone.
       progressRef.current = infoQuery.data.progressPercentage ?? 0;
       setProgress(progressRef.current);
       return;
     }
+    let current = true;
     void sync.restorePending().then((pending) => {
+      if (!current) return;
       const restored = carried.current ?? pending ?? infoQuery.data.progressPercentage ?? 0;
       analytics.track('book_opened', { book_id: String(bookId) });
       progressRef.current = restored;
@@ -677,7 +703,8 @@ export default function ReaderScreen() {
         void sync.record(restored).then(() => sync.flush()).catch(() => undefined);
       } else if (pending !== null) void sync.flush().catch(() => undefined);
     });
-  }, [sync, infoQuery.data, bookId]);
+    return () => { current = false; };
+  }, [sync, infoQuery.data, bookId, activeLevel]);
 
   const flush = useCallback(async () => {
     if (!sync) return;
@@ -811,7 +838,12 @@ export default function ReaderScreen() {
       }];
     });
     // The headers push the text down, so a sentence being looked at is put back in view after them.
-    if (headers.length) webView.current?.injectJavaScript(chapterHeaderScript(headers) + passageLookRefreshScript);
+    const place = switching.current;
+    const target = place && chapters.find(item => item.anchor === `chapter-${place.chapter}`);
+    // Restore again in the same frame as the chapter descriptions, which change page height.
+    const restore = place && target ? restoreLevelScript(target.index, place.place) : '';
+    switching.current = null;
+    webView.current?.injectJavaScript(chapterHeaderScript(headers) + passageLookRefreshScript + restore);
   }, [chapterGroups, chapterMeta, chapters, chaptersReady, enrichment, t]);
 
   // The chapter end for the chapter being read, once its words have answered one way or the other.
@@ -860,6 +892,20 @@ export default function ReaderScreen() {
         const payload = JSON.parse(message) as {
           type?: string; place?: unknown; words?: unknown; manual?: boolean; anchor?: string; text?: string; context?: string; offset?: number; senseId?: string; companion?: unknown; wider?: unknown; chapters?: unknown; chapter?: unknown; chrome?: unknown; percentage?: unknown; blockId?: unknown; lemma?: unknown; visible?: unknown; quote?: unknown; name?: unknown; body?: unknown;
         };
+        if (payload.type === 'original-request' && paragraphSource?.editionSlug) {
+          const view = webView.current;
+          const source = paragraphSource.editionSlug;
+          void publicText(source).then(html => {
+            if (view === webView.current) view?.injectJavaScript(provideOriginal(html));
+          }, () => {
+            if (view === webView.current) view?.injectJavaScript(provideOriginal(null));
+          });
+          return;
+        }
+        if (payload.type === 'original-unavailable') {
+          showNotice({ title: t('Reading level'), message: t('The original paragraph isn’t available.'), tone: 'error' });
+          return;
+        }
         if (payload.type === 'level-place') {
           const request = levelRequest.current;
           if (!request || request.index !== payload.chapter || typeof payload.place !== 'string') return;
@@ -868,11 +914,14 @@ export default function ReaderScreen() {
           closeLevels();
           if (chapter === undefined || !next.editionSlug) return;
           if (guest && slug) void writeGuestProgress(slug, progressRef.current);
-          router.replace({ pathname: '/reader/[bookId]', params: {
-            bookId: next.id, slug: next.editionSlug, language: next.language, chapter: String(chapter),
-            parallel: parallelActive && companion?.editionSlug ? companion.editionSlug : noCompanion,
-            levelPlace: payload.place,
-          } });
+          switching.current = { chapter, place: payload.place };
+          setChaptersReady(false);
+          injectedEnds.current.clear();
+          setEndChapter(null);
+          endOnScreen.current = null;
+          looking.current = false;
+          setCompanionChoice(parallelActive && companion?.editionSlug ? companion.editionSlug : noCompanion);
+          setActiveLevel({ id: next.id, slug: next.editionSlug });
           return;
         }
         if (payload.type === 'visible-words') {
@@ -888,6 +937,11 @@ export default function ReaderScreen() {
           const found = parseReaderChapters(payload.chapters);
           setChapters(found);
           setChaptersReady(true);
+          const change = switching.current;
+          if (change) {
+            setCurrentChapter(found.findIndex(item => item.anchor === `chapter-${change.chapter}`));
+            return;
+          }
           const wanted = startChapter.current;
           const passage = startPassage.current;
           startChapter.current = null;
@@ -902,7 +956,6 @@ export default function ReaderScreen() {
           // After the kept-place scroll the page performs on load, so the jump is the last word.
           if (target) setTimeout(() => webView.current?.injectJavaScript(
             passage !== null ? passageLookScript(target.index, passage)
-              : wanted !== null && params.levelPlace ? restoreLevelScript(target.index, params.levelPlace)
               : chapterJumpScript(target.index)), 450);
           return;
         }
@@ -1047,6 +1100,14 @@ export default function ReaderScreen() {
     if (choice !== noCompanion && settings.parallel === 'off') update({ parallel: 'on-demand' });
   }
 
+  function publicText(editionSlug: string) {
+    return queryClient.fetchQuery({
+      queryKey: ['public-book-text', editionSlug],
+      queryFn: () => api.publicBookText(editionSlug),
+      staleTime: 10 * 60_000, retry: false, networkMode: 'offlineFirst',
+    });
+  }
+
   function closeLevels() {
     levelRequest.current = null;
     setLevelBusy(false);
@@ -1060,9 +1121,30 @@ export default function ReaderScreen() {
     levelRequest.current = request;
     setLevelBusy(true);
     try {
-      const available = await api.bookChapters(edition.editionSlug);
+      const next = edition.editionSlug;
+      const other = parallelActive ? companion?.editionSlug : undefined;
+      // Fill the exact queries used by the next render while this edition remains on screen.
+      const [available, text, pair] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: ['book-chapters', firebaseUser?.uid, next], queryFn: () => api.bookChapters(next),
+          staleTime: 10 * 60_000, retry: false, networkMode: 'offlineFirst',
+        }),
+        publicText(next),
+        other && queryClient.fetchQuery({
+          queryKey: ['book-parallel-edition', next, other], queryFn: () => api.publicParallelEditionText(next, other),
+          staleTime: 10 * 60_000, retry: false, networkMode: 'offlineFirst',
+        }),
+        guest ? queryClient.fetchQuery({
+          queryKey: ['public-book-info', next],
+          queryFn: async () => ({ ...await api.publicBook(next), progressPercentage: await readGuestProgress(next) }),
+          staleTime: 60_000, retry: false, networkMode: 'offlineFirst',
+        }) : queryClient.fetchQuery({
+          queryKey: ['book-info', firebaseUser?.uid, edition.id], queryFn: () => api.bookInfo(edition.id),
+          staleTime: 60_000, retry: false, networkMode: 'offlineFirst',
+        }),
+      ]);
       if (levelRequest.current !== request) return;
-      if (!available.some(item => item.sequence === readingPiece)) {
+      if (!available.some(item => item.sequence === readingPiece) || !(pair || text).includes(`id="chapter-${readingPiece}"`)) {
         closeLevels();
         showNotice({ title: t('Reading level'), message: t('This chapter isn’t available at that level yet.'), tone: 'error' });
         return;
@@ -1212,6 +1294,20 @@ export default function ReaderScreen() {
     }
   }
 
+  const content = parallelActive ? parallelQuery.data : textQuery.data;
+  const prepare = (parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : '')
+    + chapterDiscoveryScript
+    + (paragraphSource ? paragraphControls(paragraphSource.cefrLevel || '↔', primaryEdition?.cefrLevel || '↔',
+      t('Show original paragraph'), t('Show adapted paragraph')) : '');
+  useEffect(() => {
+    const target = switching.current;
+    if (!target || !content || !activeLevel) return;
+    webView.current?.injectJavaScript(replaceLevelScript(content, prepare, target.chapter, target.place));
+    openReader();
+    // Only an explicit level switch replaces the body. Appearance changes have their own scripts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLevel]);
+
   if (!validBookId || (guest && !slug)) {
     return (
       <View style={styles.center}>
@@ -1232,7 +1328,6 @@ export default function ReaderScreen() {
   const errorMessage = isUnavailableInCountry(error)
     ? t('It isn’t available in your country.')
     : error instanceof Error ? error.message : t('Please try again.');
-  const content = parallelActive ? parallelQuery.data : textQuery.data;
   const savedInLanguage = itemsQuery.data?.length ?? 0;
   const lookup = wordWaitOver && selectionQuery.data ? wantedLater(selectionQuery.data) : selectionQuery.data;
   const senseIndex = chosenSense ?? (lookup ? initialSenseIndex(lookup, selection?.context, selection?.senseId) : -1);
@@ -1381,11 +1476,11 @@ export default function ReaderScreen() {
       )}
       {content && infoQuery.data && progress !== null && !loading && !error && !unavailable && (
         <>
-          <WebView
+          <BookSurface
             key={parallelActive ? `companion-${companion?.editionSlug}` : 'single'}
             ref={webView}
-            source={{ html: readerHtml(content) }}
-            injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : ''}${chapterDiscoveryScript}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
+            text={content}
+            injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${prepare}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
             onLoad={openReader}
             onLoadStart={() => { setHighlight(null); setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
             onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom))}
@@ -1797,7 +1892,7 @@ export default function ReaderScreen() {
               </Pressable>
             );
           })}
-          {levelBusy && <Text style={styles.rowNote}>{t('Checking this chapter…')}</Text>}
+          {levelBusy && <Text style={styles.rowNote}>{t('Opening this level…')}</Text>}
         </View>
       </Sheet>
 

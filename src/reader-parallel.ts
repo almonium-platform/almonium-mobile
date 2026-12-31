@@ -73,7 +73,7 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
       function hitAt(target) {
         var el = target && target.nodeType === 1 ? target : target && target.parentElement;
         if (!el || !el.closest) return null;
-        if (el.closest('.almonium-chapter-end, .almonium-chapter-head, .almonium-demand, .almonium-gloss, a, button')) return 'ignore';
+        if (el.closest('.showing-original, .almonium-chapter-end, .almonium-chapter-head, .almonium-demand, .almonium-gloss, a, button')) return 'ignore';
         var span = el.closest('.aligned-sentence[data-alignment], .almonium-companion[data-alignment]');
         var block = el.closest(BLOCKS);
         var origin = block && (block.__almoniumOrigin || block);
@@ -220,11 +220,13 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
         if (mode === 'inline') layoutInline();
       }
 
-      document.addEventListener('selectionchange', function () {
+      const events = new AbortController();
+      const listen = (type, listener) => document.addEventListener(type, listener, {signal: events.signal});
+      listen('selectionchange', function () {
         var selection = window.getSelection();
         if (selection && selection.toString().trim()) lastSelectionAt = Date.now();
       });
-      document.addEventListener('click', function (event) {
+      listen('click', function (event) {
         var selection = window.getSelection();
         // A tap that only dismisses a word selection is not a sentence tap.
         if ((selection && selection.toString().trim()) || Date.now() - lastSelectionAt < 350) return;
@@ -233,10 +235,10 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
         if (!hit) { clear(); return; }
         select(hit);
       });
-      document.addEventListener('keydown', function (event) { if (event.key === 'Escape') clear(); });
+      listen('keydown', function (event) { if (event.key === 'Escape') clear(); });
 
       if (mode === 'inline') layoutInline();
-      window.__almoniumParallel = { setMode: setMode, clear: clear };
+      window.__almoniumParallel = { setMode: setMode, clear: clear, dispose: () => { events.abort(); window.__almoniumParallel = undefined; } };
     })();
   `;
 }

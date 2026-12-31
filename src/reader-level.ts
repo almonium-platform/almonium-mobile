@@ -1,9 +1,9 @@
 import { chapterJumpScript } from './reader-chapters';
 
 // Both scripts use the same reading line and the same chapter bounds in the continuous WebView.
-function chapterGeometry(index: number) {
+function chapterGeometry(index: number | 'index') {
   return `
-    var chapters = window.__almoniumChapters || [], heading = chapters[${index}], next = chapters[${index + 1}];
+    var chapters = window.__almoniumChapters || [], heading = chapters[${index}], next = chapters[${index} + 1];
     if (!heading) return;
     var section = heading.closest('section.chapter');
     var blocks = section ? section.querySelectorAll('[data-group]') : [];
@@ -33,9 +33,14 @@ export function captureLevelScript(index: number) {
 }
 
 export function restoreLevelScript(index: number, place: string) {
+  if (!Number.isSafeInteger(index) || index < 0) return 'true;';
+  return restoreAt(index, place);
+}
+
+function restoreAt(index: number | 'index', place: string) {
   const match = /^([a-f0-9-]{36}|):([01]\.\d{5}):([01]\.\d{5})$/.exec(place);
-  if (!Number.isSafeInteger(index) || index < 0 || !match || Number(match[2]) > 1 || Number(match[3]) > 1) {
-    return chapterJumpScript(index);
+  if (!match || Number(match[2]) > 1 || Number(match[3]) > 1) {
+    return index === 'index' ? 'true;' : chapterJumpScript(index);
   }
   return `(function () {
     ${chapterGeometry(index)}
@@ -49,5 +54,22 @@ export function restoreLevelScript(index: number, place: string) {
     }
     window.__almoniumScrollReset = true;
     window.scrollBy(0, Math.max(top, target - line));
+  })(); true;`;
+}
+
+/** Replace the text inside the existing document. The reader chrome, fonts, layout and selection handlers stay. */
+export function replaceLevelScript(html: string, prepare: string, sequence: number, place: string) {
+  if (!Number.isSafeInteger(sequence) || sequence < 0) return 'true;';
+  return `(function () {
+    const next = new DOMParser().parseFromString(${JSON.stringify(html)}, 'text/html');
+    window.__almoniumParallel?.dispose();
+    window.__almoniumOriginal = undefined;
+    window.stopVisibleWords?.();
+    window.getSelection()?.removeAllRanges();
+    document.body.replaceChildren(...Array.from(next.body.childNodes));
+    ${prepare}
+    const index = window.__almoniumChapters.findIndex(heading => heading.id === 'chapter-${sequence}');
+    if (index >= 0) { ${restoreAt('index', place)} }
+    document.dispatchEvent(new Event('scroll'));
   })(); true;`;
 }
