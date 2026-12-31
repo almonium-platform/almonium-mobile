@@ -4,40 +4,45 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { api, ApiError } from '@/src/api';
-import type { DiscoverLookup, DiscoverSense } from '@/src/discover';
+import type { DiscoverLookup } from '@/src/discover';
 import { languageName } from '@/src/languages';
 import { createThemedStyles, fonts } from '@/src/theme';
 import { GoogleTranslateCredit } from './google-translate-credit';
 
 type Props = {
   lookup: DiscoverLookup;
-  sense: DiscoverSense;
+  text: string | null;
+  supplied?: string | null;
+  privateContext?: boolean;
   onSignIn?: () => void;
 };
 
-export function DefinitionTranslation({ lookup, sense, onSignIn }: Props) {
+export function InlineTranslation({ lookup, text, supplied, privateContext, onSignIn }: Props) {
   const { language, translationLanguage: target } = lookup;
-  const definition = sense.definition;
-  if (lookup.provider !== 'lexicon' || !language || !target || language === target || !definition?.trim()) return null;
-  return <Translation key={JSON.stringify([language, target, definition])}
-    language={language} target={target} definition={definition} onSignIn={onSignIn} />;
+  if (!language || !target || language === target || !text?.trim()) return null;
+  const saved = supplied?.trim();
+  if (!saved && Array.from(text).length > 2000) return null;
+  // The encountered sentence may be from a private book or a conversation.
+  const mode = onSignIn ? 'cache' : privateContext ? 'reader' : 'discover';
+  return <Translation key={JSON.stringify([language, target, text, saved, mode])} mode={mode}
+    language={language} target={target} text={text} saved={saved} onSignIn={onSignIn} />;
 }
 
-function Translation({ language, target, definition, onSignIn }: {
-  language: string; target: string; definition: string; onSignIn?: () => void;
+function Translation({ language, target, text, saved, mode, onSignIn }: {
+  language: string; target: string; text: string; saved?: string; mode: 'cache' | 'reader' | 'discover'; onSignIn?: () => void;
 }) {
   const { t } = useTranslation();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
-  // The definition is published dictionary text. Reader selections never enter this shared cache.
   const request = useMutation({
-    mutationFn: () => api.translatePassage(language, target, [definition], onSignIn ? 'cache' : 'discover'),
+    mutationFn: () => api.translatePassage(language, target, [text], mode),
     retry: false,
     networkMode: 'always',
   });
-  const line = request.data?.[0];
+  const line = saved || request.data?.[0];
   const label = languageName(target);
-  const action = t('Translate into {language} with Google', {language: label});
+  const action = saved ? t('Translate into {language}', {language: label})
+    : t('Translate into {language} with Google', {language: label});
   return <View style={styles.container}>
     <Pressable accessibilityRole="button" accessibilityState={{expanded: open}}
       accessibilityLabel={target === 'UK' ? `Українською · ${action}` : action}
@@ -53,7 +58,7 @@ function Translation({ language, target, definition, onSignIn }: {
     {open && <View accessibilityLiveRegion="polite" style={styles.result}>
       {line ? <>
         <Text selectable accessibilityLanguage={target.toLowerCase()} style={styles.translation}>{line}</Text>
-        <GoogleTranslateCredit />
+        {!saved && <GoogleTranslateCredit />}
       </> : request.isPending ? <Text style={styles.note}>{t('Translating…')}</Text>
         : request.isSuccess && onSignIn ? (
           <Pressable accessibilityRole="button" style={styles.toggle} onPress={event => { event.stopPropagation(); onSignIn(); }}>

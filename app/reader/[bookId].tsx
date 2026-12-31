@@ -1,4 +1,4 @@
-import { DefinitionTranslation } from '@/components/definition-translation';
+import { InlineTranslation } from '@/components/inline-translation';
 import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { WordHistory } from '@/components/word-history';
@@ -1393,6 +1393,8 @@ export default function ReaderScreen() {
               <SectionLabel>{t('Where you met it')}</SectionLabel>
               <ContextPreview text={lookup.sourceContext} entry={selection?.surface || selection?.entry || lookup.entry}
                 wordStart={selection?.wordStart} parts={lookup.contextParts} style={styles.sourceContext} />
+              <InlineTranslation lookup={lookup} text={lookup.sourceContext} privateContext
+                onSignIn={guest ? () => askAccount({kind: 'signin'}) : undefined} />
             </>}
             {meanings.toggle}
             <View style={styles.senses}>
@@ -1418,9 +1420,9 @@ export default function ReaderScreen() {
                           )}
                         </View>
                       </Pressable>
-                      {meanings.showsDefinition(sense) && (
+                      {lookup.provider === 'lexicon' && meanings.showsDefinition(sense) && (
                         <View style={styles.definitionTranslation}>
-                          <DefinitionTranslation lookup={lookup} sense={sense}
+                          <InlineTranslation lookup={lookup} text={sense.definition}
                             onSignIn={guest ? () => askAccount({ kind: 'signin' }) : undefined} />
                         </View>
                       )}

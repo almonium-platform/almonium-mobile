@@ -1,4 +1,4 @@
-import { DefinitionTranslation } from '@/components/definition-translation';
+import { InlineTranslation } from '@/components/inline-translation';
 import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
@@ -745,6 +745,7 @@ export function WordSheet({
   const queryClient = useQueryClient();
   const showNotice = useNotice();
   const meanings = useMeaningMode(lookup, profile);
+  const signInForTranslation = profile ? undefined : () => router.push('/(auth)/sign-in');
   const [senseIndex, setSenseIndex] = useState(startingSense);
   /** Where the language does not lead with its transcription, the reader opened it on this sheet. */
   const [transcriptionOpen, setTranscriptionOpen] = useState(false);
@@ -976,6 +977,7 @@ export function WordSheet({
       {!!lookup.sourceContext && <>
         <SectionLabel>{t('Where you met it')}</SectionLabel>
         <ContextPreview text={contextText || lookup.sourceContext} parts={contextParts} entry={contextEntry || lookup.entry} wordStart={wordStart} style={styles.context} />
+        <InlineTranslation lookup={lookup} text={contextText || lookup.sourceContext} privateContext onSignIn={signInForTranslation} />
       </>}
       {meanings.toggle}
       <View style={styles.senses}>
@@ -1085,8 +1087,9 @@ export function WordSheet({
                     {secondary}
                   </Text>
                 )}
-                <DefinitionTranslation lookup={lookup} sense={sense}
-                  onSignIn={profile ? undefined : () => router.push('/(auth)/sign-in')} />
+                {lookup.provider === 'lexicon' && (
+                  <InlineTranslation lookup={lookup} text={sense.definition} onSignIn={signInForTranslation} />
+                )}
                 {index === senseIndex && !!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
                 {index === senseIndex && sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
                 {index === senseIndex && sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
@@ -1095,9 +1098,7 @@ export function WordSheet({
                   sense.examples.map((example, exampleIndex) => (
                     <View key={`${exampleIndex}-${example.text}`} style={styles.example}>
                       <Text style={styles.context}>“{example.text}”</Text>
-                      {!!example.translation && (
-                        <Text style={styles.exampleTranslation}>{example.translation}</Text>
-                      )}
+                      <InlineTranslation lookup={lookup} text={example.text} supplied={example.translation} onSignIn={signInForTranslation} />
                     </View>
                   ))}
                 {index === senseIndex && fromBooks.length > 0 && (
@@ -1108,17 +1109,19 @@ export function WordSheet({
                     {(allFromBooks ? fromBooks : fromBooks.slice(0, 1)).map((example, at) => {
                       const parts = bookExampleParts(example);
                       return (
-                        <Pressable
-                          key={`${at}-${example.book.editionSlug}`}
-                          testID="book-example"
-                          accessibilityRole="link"
-                          onPress={() => void openBookExample(example)}
-                          style={({ pressed }) => [styles.bookExample, (pressed || example === openingExample) && styles.bookExamplePressed]}>
-                          <Text style={styles.context}>
-                            {parts.before}<Text style={styles.bookExampleWord}>{parts.word}</Text>{parts.after}
-                          </Text>
-                          <Text style={styles.bookSource}>{bookSourceLine(example.book, t)}</Text>
-                        </Pressable>
+                        <View key={`${at}-${example.book.editionSlug}`}>
+                          <Pressable
+                            testID="book-example"
+                            accessibilityRole="link"
+                            onPress={() => void openBookExample(example)}
+                            style={({ pressed }) => [styles.bookExample, (pressed || example === openingExample) && styles.bookExamplePressed]}>
+                            <Text style={styles.context}>
+                              {parts.before}<Text style={styles.bookExampleWord}>{parts.word}</Text>{parts.after}
+                            </Text>
+                            <Text style={styles.bookSource}>{bookSourceLine(example.book, t)}</Text>
+                          </Pressable>
+                          <InlineTranslation lookup={lookup} text={example.text} onSignIn={signInForTranslation} />
+                        </View>
                       );
                     })}
                     {!allFromBooks && fromBooks.length > 1 && (
@@ -1390,7 +1393,6 @@ const useStyles = createThemedStyles((colors) => ({
   usageMatch: { color: colors.primary, textDecorationLine: 'underline' },
   collocation: { color: colors.ink, fontFamily: fonts.serifRegular, fontSize: 14 },
   example: { gap: 2 },
-  exampleTranslation: { color: colors.metadata, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19 },
   context: { color: colors.muted, fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
   // Sentences from our books under a sense: a quiet label sets them apart from the dictionary's examples, and each
   // sentence, with the book and whose text it is under it, opens the reader there.

@@ -5,7 +5,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 
-import { DefinitionTranslation } from '@/components/definition-translation';
+import { InlineTranslation } from '@/components/inline-translation';
 import { AffixGuide } from '@/components/affix-guide';
 import { ReaderWordHeading } from '@/components/reader-word-heading';
 import LookupScreen from '../app/(tabs)/lookup';
@@ -291,7 +291,7 @@ it('checks the public cache only for guests and clears the previous answer when 
   const event = {stopPropagation: vi.fn()};
   const client = new QueryClient();
   const sheet = (target: string) => <QueryClientProvider client={client}>
-    <DefinitionTranslation lookup={{...lookup, translationLanguage: target}} sense={lookup.senses[0]} onSignIn={signIn} />
+    <InlineTranslation lookup={{...lookup, translationLanguage: target}} text={lookup.senses[0].definition} onSignIn={signIn} />
   </QueryClientProvider>;
   let screen!: ReactTestRenderer;
   route.translate.mockReset().mockResolvedValueOnce(['перше світло']).mockResolvedValueOnce([]);
@@ -768,6 +768,38 @@ it('opens on the saved sense and switches the highlighted sound on tap', async (
   await renderSheet(sheet, ['/bæs/', '/beɪs/']);
 });
 
+it('reveals a supplied dictionary example without a request and keeps the encountered sentence private', async () => {
+  const lookup = parseDiscoverLookup({entry: 'dawn', language: 'EN', translationLanguage: 'UK', provider: 'lexicon',
+    senses: [{index: 1, headword: 'dawn', examples: [{text: 'At dawn.', translation: 'На світанку.'}]}]});
+  const example = lookup.senses[0].examples[0];
+  const event = {stopPropagation: vi.fn()};
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  route.translate.mockReset().mockResolvedValueOnce(['Світає.']);
+  try {
+    await act(async () => {
+      screen = create(<QueryClientProvider client={client}>
+        <InlineTranslation lookup={lookup} text={example.text} supplied={example.translation} />
+        <InlineTranslation lookup={lookup} text="Dawn breaks." privateContext />
+      </QueryClientProvider>);
+    });
+    const buttons = screen.root.findAll(node => String(node.type) === 'Pressable');
+    expect(visible(screen.root)).not.toContain('На світанку.');
+    await act(async () => buttons[0].props.onPress(event));
+    expect(visible(screen.root)).toContain('На світанку.');
+    expect(visible(screen.root)).not.toContain('Google Translate');
+    expect(route.translate).not.toHaveBeenCalled();
+    await act(async () => buttons[1].props.onPress(event));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['Dawn breaks.'], 'reader');
+    expect(visible(screen.root)).toContain('Світає.');
+  } finally {
+    route.translate.mockReset();
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
 it('shows book sentences under the sense each shows and opens the reader at a tapped one', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const book = { editionSlug: 'anne-b1', title: 'Anne of Green Gables', author: 'L. M. Montgomery', cefrLevel: 'B1', editionType: 'adaptation' };
@@ -775,7 +807,7 @@ it('shows book sentences under the sense each shows and opens the reader at a ta
   Object.assign(route, {
     text: 'kind', language: 'EN', recognized: true, asked: [], pushed: [], notices: [],
     response: {
-      entry: 'kind', language: 'EN', provider: 'lexicon',
+      entry: 'kind', language: 'EN', translationLanguage: 'UK', provider: 'lexicon',
       senses: [
         { index: 1, key: 'sort', headword: 'kind', definition: 'a sort of thing' },
         { index: 2, key: 'gentle', headword: 'kind', definition: 'gentle and caring' },
@@ -807,6 +839,12 @@ it('shows book sentences under the sense each shows and opens the reader at a ta
     expect(find('book-example').map(visible)).toEqual(['All kinds of mornings are interesting. Anne of Green Gables · B1 version']);
     expect(find('book-example')[0].findAllByType('Text' as never).map(visible)).toContain('kinds');
 
+    route.translate.mockReset().mockResolvedValueOnce(['Кожен ранок цікавий.']);
+    const translate = find('from-books')[0].find(node => String(node.type) === 'Pressable' && visible(node).trim() === 'Українською');
+    await act(async () => translate.props.onPress({stopPropagation: vi.fn()}));
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', [sentence.text], 'discover');
+    expect(route.pushed).toEqual([]);
+    route.translate.mockReset();
     await act(async () => { find('more-from-books')[0].props.onPress(); });
     expect(find('more-from-books')).toHaveLength(0);
     expect(find('book-example').map(visible)).toEqual([
