@@ -1,10 +1,10 @@
 export type FluencyExercise = {source: string; example: string};
-export type FluencyAttempt = {bridge: string; text: string} & Partial<FluencyExercise>;
+export type FluencyAttempt = {bridge: string; text: string; focus?: string} & Partial<FluencyExercise>;
 type Tone = {text: string; why: string};
 export type FluencyFeedback = {
   natural: string;
   note: string;
-  fixes: {kind: string; before: string; after: string; why: string}[];
+  fixes: {kind: string; before: string; after: string; why: string; practice?: string | null}[];
   casual: Tone;
   formal: Tone;
   variety?: {clue: string; why: string};

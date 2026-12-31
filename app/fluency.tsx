@@ -23,34 +23,59 @@ export default function FluencyScreen() {
 }
 
 type Mode = 'write' | 'translate' | 'imitate';
+type Slot = Mode | 'practice';
+type Practice = {source: string; focus: string; kind: string; previous: FluencyPreview};
 
 function Trainer({language, bridge, level}: {language: string; bridge: string; level: string}) {
   const {t} = useTranslation();
   const styles = useStyles();
   const [mode, setMode] = useState<Mode>('write');
   const [tasks, setTasks] = useState<FluencyExercise[]>([]);
-  const [drafts, setDrafts] = useState({write: '', translate: '', imitate: ''});
+  const [drafts, setDrafts] = useState({write: '', translate: '', imitate: '', practice: ''});
+  const [practice, setPractice] = useState<Practice>();
+  const slot = practice ? 'practice' : mode;
   const [feedback, setFeedback] = useState<FluencyPreview>();
   const [lastCheck, setLastCheck] = useState<{key: string; result: FluencyFeedback}>();
-  const [targets, setTargets] = useState<Partial<Record<Mode, string>>>({});
+  const [targets, setTargets] = useState<Partial<Record<Slot, string>>>({});
   const [revealing, setRevealing] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<'prepare' | 'check' | ''>('');
   const [error, setError] = useState('');
   const task = mode === 'write' ? undefined : tasks[0];
-  const text = drafts[mode].trim();
+  const text = drafts[slot].trim();
   const checking = busy === 'check';
-  const target = targets[mode];
+  const target = targets[slot];
   const matched = !!feedback && target === text;
   const showSource = task && (target
     ? task.source.trim() !== target && task.source.trim() !== task.example.trim()
     : mode === 'translate' || task.source.trim() !== task.example.trim());
 
+  function practise(fix: FluencyFeedback['fixes'][number]) {
+    if (busy || !feedback || !fix.practice) return;
+    setPractice({
+      source: fix.practice, kind: fix.kind,
+      focus: `${fix.kind}: ${fix.before} → ${fix.after}. ${fix.why}`.slice(0, 800),
+      previous: practice?.previous ?? feedback,
+    });
+    setTargets({...targets, practice: undefined});
+    setDrafts({...drafts, practice: ''});
+    setFeedback(undefined);
+    setRevealing(false);
+    setError('');
+  }
+
+  function backToFeedback() {
+    setFeedback(practice?.previous);
+    setPractice(undefined);
+    setRevealing(false);
+    setError('');
+  }
+
   function retry(fromMemory: boolean) {
     if (busy || !feedback) return;
-    setTargets({...targets, [mode]: fromMemory ? feedback.natural.trim() : undefined});
+    setTargets({...targets, [slot]: fromMemory ? feedback.natural.trim() : undefined});
     if (fromMemory) {
-      setDrafts({...drafts, [mode]: ''});
+      setDrafts({...drafts, [slot]: ''});
       setHidden(true);
     }
     setRevealing(false);
@@ -59,8 +84,9 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
   }
 
   function newSentence() {
-    setTargets({...targets, write: undefined});
-    setDrafts({...drafts, write: ''});
+    setPractice(undefined);
+    setTargets({...targets, write: undefined, practice: undefined});
+    setDrafts({...drafts, write: '', practice: ''});
     setRevealing(false);
     setFeedback(undefined);
     setError('');
@@ -84,9 +110,10 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
   function next() {
     function advance(batch: FluencyExercise[]) {
       setTasks(batch);
+      setPractice(undefined);
       setTargets({write: targets.write});
       setRevealing(false);
-      setDrafts({...drafts, translate: '', imitate: ''});
+      setDrafts({...drafts, translate: '', imitate: '', practice: ''});
       setFeedback(undefined);
       setHidden(false);
       setError('');
@@ -103,7 +130,9 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
       setFeedback({natural: text, fixes: []});
       return;
     }
-    const body = {text, bridge, source: task?.source, example: mode === 'imitate' ? task?.example : undefined};
+    const body = practice
+      ? {text, bridge, source: practice.source, focus: practice.focus}
+      : {text, bridge, source: task?.source, example: mode === 'imitate' ? task?.example : undefined};
     const key = JSON.stringify([level, body]);
     void run('check', async () => {
       const result = lastCheck?.key === key ? lastCheck.result : await api.fluencyFeedback(language, body, setFeedback);
@@ -130,6 +159,7 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
         onPress={() => {
           if (key === mode) return;
           setMode(key);
+          setPractice(undefined);
           setRevealing(false);
           setFeedback(undefined);
           setError('');
@@ -137,7 +167,11 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
           if (key !== 'write' && !tasks.length) next();
         }}><Text style={styles.link}>{modes[key]}</Text></Pressable>)}
     </View>
-    {task && <View style={styles.row}>
+    {practice ? <View style={styles.row}>
+      <SectionLabel>{practice.kind}</SectionLabel>
+      {practice.source !== target && <Text style={styles.phrase}>{practice.source}</Text>}
+      {!busy && <Button variant="text" onPress={backToFeedback}>{t('← Back to feedback')}</Button>}
+    </View> : task && <View style={styles.row}>
       <Body muted>{target ? (feedback ? t('From memory') : t('Say it again from memory'))
         : mode === 'translate' ? t('Translate into {language}', {language: languageName(language)})
         : t('Read it, hide it, then say it your way')}</Body>
@@ -172,8 +206,9 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
           <SectionLabel>{fix.kind}</SectionLabel>
           <Text style={styles.phrase}><Text style={styles.strike}>{fix.before}</Text>{fix.after && ' → ' + fix.after}</Text>
           <Body>{fix.why}</Body>
+          {!busy && !!fix.practice && <Button variant="text" onPress={() => practise(fix)}>{t('Practise this')}</Button>}
         </View>)}
-        {mode === 'translate' && <View style={styles.row}><SectionLabel>{t('Model translation')}</SectionLabel>
+        {!practice && mode === 'translate' && <View style={styles.row}><SectionLabel>{t('Model translation')}</SectionLabel>
           <Text style={styles.phrase}>{task?.example}</Text></View>}
         {feedback.variety && <View style={styles.row}><SectionLabel>{t('Variety')}</SectionLabel>
           <Text style={styles.phrase}>{feedback.variety.clue}</Text><Body>{feedback.variety.why}</Body></View>}
@@ -185,18 +220,18 @@ function Trainer({language, bridge, level}: {language: string; bridge: string; l
       {!checking && <Button loading={!!busy} onPress={task ? next : newSentence}>{task ? t('Next sentence') : t('New sentence')}</Button>}
     </> : mode === 'write' || task ? <Card>
       {target && <>
-        {!task && <SectionLabel>{t('Say it again from memory')}</SectionLabel>}
+        {(!task || !!practice) && <SectionLabel>{t('Say it again from memory')}</SectionLabel>}
         {!busy && <Button variant="text" onPress={() => setRevealing(!revealing)}>
           {revealing ? t('Hide phrasing') : t('Show phrasing')}
         </Button>}
         {revealing && <Text style={styles.phrase}>{target}</Text>}
       </>}
-      <TextInput multiline autoFocus={!!target} maxLength={400} editable={!busy} value={drafts[mode]} style={[styles.phrase, styles.field]}
+      <TextInput multiline autoFocus={!!target || !!practice} maxLength={400} editable={!busy} value={drafts[slot]} style={[styles.phrase, styles.field]}
         accessibilityLabel={t('Your sentence')} placeholder={t('Type a phrase or a sentence…')}
-        onChangeText={value => {setError(''); setDrafts({...drafts, [mode]: value});}} />
+        onChangeText={value => {setError(''); setDrafts({...drafts, [slot]: value});}} />
       <Button loading={!!busy} onPress={check}>{t('Check phrasing')}</Button>
-      {task && !busy && <Button variant="text" onPress={next}>{t('Skip')}</Button>}
-      {!task && target && !busy && <Button variant="text" onPress={newSentence}>{t('New sentence')}</Button>}
+      {!practice && task && !busy && <Button variant="text" onPress={next}>{t('Skip')}</Button>}
+      {!practice && !task && target && !busy && <Button variant="text" onPress={newSentence}>{t('New sentence')}</Button>}
     </Card> : !busy && <Button onPress={next}>{t('Try again')}</Button>}
     {!!busy && <Body>{checking ? t('Checking your phrasing…') : t('Preparing three sentences…')}</Body>}
     {!!error && <Text accessibilityRole="alert" style={styles.link}>{error}</Text>}

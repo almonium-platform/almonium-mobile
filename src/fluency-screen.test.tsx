@@ -23,10 +23,10 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   let finish!: () => void;
   const pending = new Promise<void>(resolve => finish = resolve);
   api.fluencyFeedback.mockRejectedValueOnce(new Error()).mockImplementation(async (language, body, preview) => {
-    preview({natural: first.example, fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}]});
+    preview({natural: first.example, fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation', practice: 'Зроби фото в музеї.'}]});
     await pending;
     return {
-      natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation'}],
+      natural: first.example, note: 'Good', fixes: [{kind: 'Verb', before: 'made', after: 'took', why: 'Collocation', practice: 'Зроби фото в музеї.'}],
       casual: {text: 'Shot', why: 'Short'}, formal: {text: 'Photograph', why: 'Full'},
     };
   });
@@ -56,6 +56,7 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   expect(output()).toContain('Collocation');
   expect(output()).not.toContain('Photograph');
   expect(output()).not.toContain('Edit and retry');
+  expect(output()).not.toContain('Practise this');
   await act(async () => finish());
   expect(output()).toContain('Photograph');
   expect(output()).toContain('Collocation');
@@ -82,6 +83,27 @@ it('keeps the draft on failure, hides the example and checks imitation against i
   await act(async () => input().props.onChangeText(alternative));
   await press('Check phrasing');
   expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {text: alternative, bridge: 'UK', ...first}, expect.any(Function));
+  await press('Practise this');
+  expect(input().props.value).toBe('');
+  expect(output()).toContain('Зроби фото в музеї.');
+  expect(output()).not.toContain(first.source);
+  expect(output()).not.toContain(first.example);
+  expect(api.fluencyFeedback).toHaveBeenCalledTimes(3);
+  const answer = 'Take a photo in the museum.';
+  await act(async () => input().props.onChangeText(answer));
+  api.fluencyFeedback.mockResolvedValueOnce({natural: answer, fixes: [], note: 'Good use of take.'});
+  await press('Check phrasing');
+  expect(api.fluencyFeedback).toHaveBeenLastCalledWith('EN', {
+    text: answer, bridge: 'UK', source: 'Зроби фото в музеї.', focus: 'Verb: made → took. Collocation',
+  }, expect.any(Function));
+  expect(output()).toContain('Good use of take.');
+  expect(output()).not.toContain('Practise this');
+  await press('← Back to feedback');
+  expect(output()).toContain(first.source);
+  expect(output()).toContain('Practise this');
+  await press('Edit and retry');
+  expect(input().props.value).toBe(alternative);
+  await press('Check phrasing');
   await press('Next sentence');
   expect(output()).not.toContain('Show phrasing');
   expect(screen.root.findAllByProps({children: 'More'})).toHaveLength(1);
