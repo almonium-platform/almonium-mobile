@@ -23,6 +23,7 @@ import { ChatProvider } from '@/src/chat-client';
 import { CrestProvider } from '@/src/crest-context';
 import { UiLocaleProvider, useUiLocale } from '@/src/i18n-context';
 import { persistOptions, queryClient } from '@/src/query-client';
+import { readerOrientation } from '@/src/navigation';
 import { NoticeProvider } from '@/src/notice-context';
 import { ThemeProvider, useTheme, fonts } from '@/src/theme';
 
@@ -111,7 +112,7 @@ function ThemedRootLayout() {
                   <Stack.Screen name="wanted" options={{ title: t('Wanted') }} />
                   <Stack.Screen
                     name="reader/[bookId]"
-                    options={{ orientation: 'default', title: t('Reader'), headerBackTitle: t('Library') }}
+                    options={{ orientation: readerOrientation(Platform.OS), title: t('Reader'), headerBackTitle: t('Library') }}
                   />
                   <Stack.Screen name="item/new" options={{ title: t('Add a word') }} />
                   <Stack.Screen name="item/[itemId]" options={{ title: '' }} />
