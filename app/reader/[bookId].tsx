@@ -1,3 +1,4 @@
+import { DefinitionTranslation } from '@/components/definition-translation';
 import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { WordHistory } from '@/components/word-history';
@@ -1400,23 +1401,30 @@ export default function ReaderScreen() {
                   const selected = index === senseIndex;
                   const muted = senseIndex >= 0 && !selected;
                   return (
-                    <Pressable
-                      key={`${sense.index}-${sense.headword}`}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      disabled={wordSaved}
-                      onPress={() => setChosenSense(index)}
-                      style={[styles.sense, index > 0 && styles.senseDivider]}>
-                      <Text style={[styles.senseIndex, muted && styles.senseIndexMuted]}>{sense.index}</Text>
-                      <View style={styles.definitionCopy}>
-                        <Text style={[styles.definitionText, muted && styles.definitionMuted]}>
-                          {meanings.lead(sense) || t('Meaning not supplied')}
-                        </Text>
-                        {senseMarks(sense.labels, sense.regions, t).length > 0 && (
-                          <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
-                        )}
-                      </View>
-                    </Pressable>
+                    <View key={`${sense.index}-${sense.headword}`}>
+                      <Pressable
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        disabled={wordSaved}
+                        onPress={() => setChosenSense(index)}
+                        style={[styles.sense, index > 0 && styles.senseDivider]}>
+                        <Text style={[styles.senseIndex, muted && styles.senseIndexMuted]}>{sense.index}</Text>
+                        <View style={styles.definitionCopy}>
+                          <Text style={[styles.definitionText, muted && styles.definitionMuted]}>
+                            {meanings.lead(sense) || t('Meaning not supplied')}
+                          </Text>
+                          {senseMarks(sense.labels, sense.regions, t).length > 0 && (
+                            <Text style={styles.senseMarks}>{senseMarks(sense.labels, sense.regions, t).join(' · ')}</Text>
+                          )}
+                        </View>
+                      </Pressable>
+                      {meanings.showsDefinition(sense) && (
+                        <View style={styles.definitionTranslation}>
+                          <DefinitionTranslation lookup={lookup} sense={sense}
+                            onSignIn={guest ? () => askAccount({ kind: 'signin' }) : undefined} />
+                        </View>
+                      )}
+                    </View>
                   );
                 })
               ) : (
@@ -2177,6 +2185,7 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   senseDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   senseIndex: { width: 16, color: colors.primary, fontSize: 12, paddingTop: 3 },
   senseIndexMuted: { color: colors.metadata },
+  definitionTranslation: { marginLeft: 28 },
   definitionCopy: { flex: 1, gap: 7 },
   definitionText: { color: colors.ink, fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22, textAlign: 'left' },
   definitionMuted: { color: colors.muted, fontFamily: fonts.sans },

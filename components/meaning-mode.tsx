@@ -22,6 +22,9 @@ export function useMeaningMode(lookup: DiscoverLookup | undefined, profile: User
   const canSwitch = lookup?.senses.some(sense => sense.definition && sense.translations.length);
   return {
     toggle: canSwitch ? <MeaningMode definitions={definitions} onChange={value => choose({visit, definitions: value})} /> : null,
+    showsDefinition(sense: DiscoverSense) {
+      return !!sense.definition && (definitions || !translationLine(sense.translations));
+    },
     lead(sense: DiscoverSense) {
       const line = translationLine(sense.translations);
       return definitions ? sense.definition || line : line || sense.definition;

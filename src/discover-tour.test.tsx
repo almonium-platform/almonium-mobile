@@ -5,6 +5,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 
+import { DefinitionTranslation } from '@/components/definition-translation';
 import { AffixGuide } from '@/components/affix-guide';
 import { ReaderWordHeading } from '@/components/reader-word-heading';
 import LookupScreen from '../app/(tabs)/lookup';
@@ -241,6 +242,80 @@ it.each([
     }
   } finally {
     Object.assign(route, {level: '', lead: ''});
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
+it('reveals just the requested Ukrainian definition without changing the selected sense', async () => {
+  Object.assign(route, {text: 'dawn', language: 'EN', response: {
+    entry: 'dawn', language: 'EN', translationLanguage: 'UK', provider: 'lexicon', senses: [
+      {index: 1, headword: 'dawn', translations: ['світанок'], definition: 'the first light'},
+      {index: 2, headword: 'dawn', definition: 'the beginning of something'},
+    ],
+  }});
+  route.translate.mockReset().mockResolvedValue(['початок чогось']);
+  const client = new QueryClient();
+  let screen!: ReactTestRenderer;
+  try {
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    const buttons = () => screen.root.findAll(node => String(node.type) === 'Pressable' && visible(node).trim() === 'Українською');
+    const first = () => screen.root.findAllByProps({testID: 'sense'})[0];
+    await act(async () => first().props.onPress());
+    expect(route.translate).not.toHaveBeenCalled();
+    expect(buttons()).toHaveLength(2);
+    const event = {stopPropagation: vi.fn()};
+    await act(async () => buttons()[1].props.onPress(event));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['the beginning of something'], 'discover');
+    expect(visible(screen.root)).toContain('початок чогось');
+    expect(visible(screen.root)).toContain('the beginning of something');
+    expect(first().props.accessibilityState.selected).toBe(true);
+    await act(async () => buttons()[1].props.onPress(event));
+    expect(visible(screen.root)).not.toContain('початок чогось');
+    await act(async () => buttons()[1].props.onPress(event));
+    expect(route.translate).toHaveBeenCalledTimes(1);
+  } finally {
+    route.translate.mockReset();
+    await act(async () => screen.unmount());
+    client.clear();
+  }
+});
+
+it('checks the public cache only for guests and clears the previous answer when the language changes', async () => {
+  const lookup = parseDiscoverLookup({entry: 'dawn', language: 'EN', translationLanguage: 'UK', provider: 'lexicon',
+    senses: [{index: 1, headword: 'dawn', definition: 'the first light'}]});
+  const signIn = vi.fn();
+  const event = {stopPropagation: vi.fn()};
+  const client = new QueryClient();
+  const sheet = (target: string) => <QueryClientProvider client={client}>
+    <DefinitionTranslation lookup={{...lookup, translationLanguage: target}} sense={lookup.senses[0]} onSignIn={signIn} />
+  </QueryClientProvider>;
+  let screen!: ReactTestRenderer;
+  route.translate.mockReset().mockResolvedValueOnce(['перше світло']).mockResolvedValueOnce([]);
+  try {
+    await act(async () => { screen = create(sheet('UK')); });
+    const buttons = () => screen.root.findAll(node => String(node.type) === 'Pressable');
+    const open = async () => {
+      await act(async () => buttons()[0].props.onPress(event));
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    };
+    await open();
+    expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['the first light'], 'cache');
+    expect(visible(screen.root)).toContain('перше світло');
+    await act(async () => screen.update(sheet('DE')));
+    expect(visible(screen.root)).not.toContain('перше світло');
+    await open();
+    expect(route.translate).toHaveBeenLastCalledWith('EN', 'DE', ['the first light'], 'cache');
+    expect(visible(buttons()[1])).toContain('Sign in to translate with Google');
+    await act(async () => buttons()[1].props.onPress(event));
+    expect(signIn).toHaveBeenCalledOnce();
+    await act(async () => screen.update(sheet('EN')));
+    expect(buttons()).toHaveLength(0);
+  } finally {
+    route.translate.mockReset();
     await act(async () => screen.unmount());
     client.clear();
   }

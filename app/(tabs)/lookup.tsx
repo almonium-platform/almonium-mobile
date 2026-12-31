@@ -1,3 +1,4 @@
+import { DefinitionTranslation } from '@/components/definition-translation';
 import { LoadingMark } from '@/components/loading-mark';
 import { ContextPreview } from '@/components/context-preview';
 import { MeaningMode, useMeaningMode } from '@/components/meaning-mode';
@@ -1084,6 +1085,8 @@ export function WordSheet({
                     {secondary}
                   </Text>
                 )}
+                <DefinitionTranslation lookup={lookup} sense={sense}
+                  onSignIn={profile ? undefined : () => router.push('/(auth)/sign-in')} />
                 {index === senseIndex && !!sense.senseSpellings?.length && <Text style={styles.saidWith}>{t('Spelled')}  {sense.senseSpellings.join(' · ')}</Text>}
                 {index === senseIndex && sense.glossNotes?.map((note, at) => <Text key={at} style={styles.hint}>{note}</Text>)}
                 {index === senseIndex && sense.hints?.map((hint, at) => <Text key={at} style={styles.saidWith}>{t('Hint')}  {hint}</Text>)}
