@@ -265,8 +265,12 @@ it('shows a saved whole-text breakdown with a single row per expression without 
   try {
     await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
     for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 12)); });
-    const toggle = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).includes('Show full breakdown'));
+    const toggle = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).includes('Hide breakdown'));
+    expect(toggle.props.accessibilityState.expanded).toBe(true);
+    expect(visible(screen.root)).toContain('This phrase has no finite verb.');
+    await act(async () => toggle.props.onPress());
     expect(visible(screen.root)).not.toContain('This phrase has no finite verb.');
+    expect(visible(toggle)).toContain('Show full breakdown');
     await act(async () => toggle.props.onPress());
     expect(visible(screen.root)).toContain('This phrase has no finite verb.');
     expect(visible(screen.root)).toContain('Location');

@@ -275,7 +275,7 @@ export default function LookupScreen() {
     }
     const multiword = tokenizeSentence(text).length > 1 || /[.!?…。！？]$/u.test(text);
     const showPassage = () => {
-      setExpandedPassage('');
+      setExpandedPassage(text);
       setShowTranslations(false);
       if (passage === text) void refetchPassage();
       else setPassage(text);
@@ -548,7 +548,8 @@ export default function LookupScreen() {
               <Button onPress={() => {
                 routeVersion.current++;
                 setLookup(null);
-                resolve.mutate({language, passage}, {onSuccess: () => setExpandedPassage(passage)});
+                setExpandedPassage(passage);
+                resolve.mutate({language, passage});
               }}>{t('Explain the grammar and vocabulary')}</Button>
             )}
             {unresolved && !profile?.premium && (
