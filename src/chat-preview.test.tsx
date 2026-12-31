@@ -5,6 +5,9 @@ import { i18next } from './i18n';
 import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import type { BookDetails } from './types';
+import type { StreamChat } from 'stream-chat';
+import { quizPlay } from './quiz-play';
+import { toChatMessage } from './chat';
 import { ChatQuiz } from '@/components/chat-quiz';
 import { ChatPreview, openEmbed } from '@/components/chat-embed';
 import { api } from './api';
@@ -172,5 +175,49 @@ it('waits for a guess before looking up the correct choice and saves only on req
     expect(JSON.stringify(view.toJSON())).toContain('Added to my words');
   } finally {
     await act(async () => { view.unmount(); client.clear(); });
+  }
+});
+
+it('shares the selected text only in a friend DM and restores it to the sender on the right message', async () => {
+  const query = new QueryClient();
+  const link = { kind: 'quiz' as const, id: 'card', caption: '', round: 42, url: 'https://almonium.com/c/card?quiz=42' };
+  const raw = { id: 'quiz1', user: { id: 'sender' }, created_at: new Date(), text: link.url };
+  const sendReaction = vi.fn().mockResolvedValue({});
+  const channel = vi.fn(() => ({ sendReaction }));
+  const recipient = { userID: 'friend', channel } as unknown as StreamChat;
+  const sender = { userID: 'sender', channel } as unknown as StreamChat;
+  const message = toChatMessage(raw, 'friend', 'private:private_123').quizMessage!;
+  expect(quizPlay(link, { ...message, cid: 'self:friend' }, recipient)).toBeUndefined();
+  expect(quizPlay(link, { ...message, cid: 'private:almo_me_en' }, recipient)).toBeUndefined();
+  const question = { language: 'FR', prompt: 'mer', reverse: false, choices: ['tide', 'sea', 'bay', 'sand'] };
+  query.setQueryData(['chat-quiz', link.url], question);
+  vi.mocked(api.publicSharedCard).mockResolvedValue({
+    language: 'FR', word: { entry: 'mer', translations: ['sea'] },
+  } as Awaited<ReturnType<typeof api.publicSharedCard>>);
+  let view!: ReactTestRenderer;
+  const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  const render = (play: ReturnType<typeof quizPlay>, key: string) =>
+    <QueryClientProvider client={query}><ChatQuiz key={key} link={link} play={play} /></QueryClientProvider>;
+  await act(async () => { view = create(render(quizPlay(link, message, recipient), 'friend')); });
+  try {
+    expect(JSON.stringify(view.toJSON())).toContain('share your answer');
+    await act(async () => { view.root.findAllByProps({ accessibilityRole: 'button' })[0].props.onPress(); });
+    await settle();
+    expect(channel).toHaveBeenCalledWith('private', 'private_123');
+    const data = { type: 'quiz_answer', quiz_url: link.url, quiz_choice: 'tide' };
+    expect(sendReaction).toHaveBeenCalledWith('quiz1', data);
+    const reaction = { ...data, user: { id: 'friend', name: 'Pat' }, message_id: 'quiz1' };
+    const incoming = { ...message, latest_reactions: [reaction] };
+    expect(quizPlay({ ...link, url: link.url + '1' }, incoming, sender)?.reply).toBeUndefined();
+    await act(async () => { view.update(render(quizPlay(link, message, sender), 'sender')); });
+    expect(JSON.stringify(view.toJSON())).toContain('Waiting for an answer');
+    expect(view.root.findAllByProps({ accessibilityRole: 'button' }).every(button => button.props.disabled)).toBe(true);
+    await act(async () => { view.update(render(quizPlay(link, incoming, sender), 'sender')); });
+    await settle();
+    expect(JSON.stringify(view.toJSON())).toContain('Pat chose tide');
+    expect(JSON.stringify(view.toJSON())).toContain('The answer is sea.');
+    expect(sendReaction).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => { view.unmount(); query.clear(); });
   }
 });

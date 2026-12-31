@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TFunction } from 'i18next';
 import type { Channel } from 'stream-chat';
 
+import { quizPlay } from '@/src/quiz-play';
 import { ChatQuiz } from '@/components/chat-quiz';
 import { ChatPreview, openEmbed } from '@/components/chat-embed';
 import { chatEmbed } from '@/src/chat-embed';
@@ -520,6 +521,7 @@ function Bubble({
   const { colors } = useTheme();
   const styles = useStyles();
 
+  const { client } = useChat();
   const embed = message.deleted ? null : chatEmbed(message.text, config.webBaseUrl);
   const showNotice = useNotice();
   return (
@@ -563,7 +565,7 @@ function Bubble({
       {embed && (
         <>
           {!!embed.caption && <Text style={[styles.messageText, message.own && styles.messageTextOwn]}>{embed.caption}</Text>}
-          {embed.kind === 'quiz' ? <ChatQuiz key={embed.url} link={embed} /> : <ChatPreview link={embed} allowRematch={!lifted} />}
+          {embed.kind === 'quiz' ? <ChatQuiz key={embed.url} link={embed} play={quizPlay(embed, message.quizMessage, client)} /> : <ChatPreview link={embed} allowRematch={!lifted} />}
         </>
       )}
       <View style={[styles.bubbleLine, embed && { justifyContent: 'flex-end' }]}>
@@ -610,7 +612,7 @@ const emptySnapshot: Snapshot = {
 };
 
 function snapshotOf(channel: Channel, userId: string, firstUnreadId: string | null, t: TFunction): Snapshot {
-  const messages = channel.state.messages.map((message) => toChatMessage(message, userId));
+  const messages = channel.state.messages.map((message) => toChatMessage(message, userId, channel.cid));
   const other = interlocutor(channel, userId);
   const typing = Object.keys(channel.state.typing).filter((id) => id !== userId);
   const lastOwn = [...messages].reverse().find((message) => message.own);

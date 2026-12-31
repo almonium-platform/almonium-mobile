@@ -204,3 +204,15 @@ chats, using the current friendship list as the source of recipients. Send
 the caption and URL together as plain text. Saved Messages uses the existing
 self channel. Game invitations originate in the web lobby, with one private
 message per selected friend.
+
+### Single-card quiz answers
+
+A card URL ending in `?quiz={round}` opens one four-choice question. Saved
+Messages is solo practice. In a friendship DM, the sender waits and the
+recipient sees that tapping a choice shares it. Both clients use a Stream
+reaction of type `quiz_answer` on the original message. Its `quiz_url` is
+the exact quiz link and `quiz_choice` is the selected text. This keeps
+ordinary emoji and the original message intact. Stream identifies the player.
+Read the recipient’s own reactions or the sender’s latest reactions on the
+message, matching the message ID and URL so edits cannot inherit answers from
+a different round. Each client checks the choice against the shared card.

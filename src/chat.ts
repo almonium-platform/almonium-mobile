@@ -6,6 +6,7 @@
  * app. See `docs/CHAT_INTEGRATION.md`. Keep this module free of React and React Native imports so
  * the rules stay unit-testable.
  */
+import type { QuizMessage } from './quiz-play';
 import { msg, t } from '@/src/i18n';
 
 /** The type is the only reliable answer to "what kind of channel is this?". Never the name. */
@@ -36,7 +37,7 @@ interface ChannelLike {
   state?: { members: Record<string, { user?: UserLike | null }> };
 }
 
-interface MessageLike {
+interface MessageLike extends QuizMessage {
   id: string;
   text?: string;
   type?: string;
@@ -151,6 +152,7 @@ export interface ChatMessage {
   authorImage?: string;
   createdAt: Date;
   own: boolean;
+  quizMessage?: QuizMessage;
   deleted: boolean;
   /** Quotes are the "Reply" action, on for `private`. Threads are a different feature, and off. */
   quoted?: { id: string; text: string; authorName?: string };
@@ -158,7 +160,7 @@ export interface ChatMessage {
   link?: { label: string; url: string };
 }
 
-export function toChatMessage(message: MessageLike, currentUserId: string): ChatMessage {
+export function toChatMessage(message: MessageLike, currentUserId: string, cid = message.cid): ChatMessage {
   return {
     id: message.id,
     text: message.type === 'deleted' ? t('Message deleted') : message.text ?? '',
@@ -167,6 +169,9 @@ export function toChatMessage(message: MessageLike, currentUserId: string): Chat
     authorImage: message.user?.image,
     createdAt: new Date(message.created_at),
     own: message.user?.id === currentUserId,
+    quizMessage: message.text?.includes('?quiz=') ? {
+      id: message.id, cid, user: message.user, latest_reactions: message.latest_reactions, own_reactions: message.own_reactions,
+    } : undefined,
     deleted: message.type === 'deleted',
     quoted: message.quoted_message
       ? {
