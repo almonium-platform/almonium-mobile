@@ -520,10 +520,7 @@ export default function LookupScreen() {
                     </>}
                     <Pressable
                       accessibilityRole="button"
-                      onPress={() => {
-                        setExpandedPassage('');
-                        openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index);
-                      }}
+                      onPress={() => openWord(token.word, token.context, language, token.senseId, !unresolved, undefined, token.wordStart, index)}
                       style={[showBreakdown && token.unit ? styles.breakdownRow : styles.token, active && styles.tokenActive]}>
                       <Text style={[styles.tokenText, active && styles.tokenTextActive]}>{token.label}</Text>
                       {showBreakdown && token.unit && <>
@@ -538,6 +535,12 @@ export default function LookupScreen() {
                         {!!token.unit.meaning && !token.unit.definition && <Text style={styles.hint}>{t('No dictionary match')}</Text>}
                       </>}
                     </Pressable>
+                    {showBreakdown && lookup && wordTarget?.tokenIndex === index && (
+                      <Pressable accessibilityRole="button" onPress={() => jumpToEntry(0)} style={styles.breakdownToggle}>
+                        <Text style={styles.breakdownTitle}>{t('Open dictionary entry')} · {shown?.entry}</Text>
+                        <Ionicons name="arrow-down" size={16} color={colors.primary} />
+                      </Pressable>
+                    )}
                     {showBreakdown && token.unit?.grammar && <GrammarNote note={token.unit.grammar} language={language} />}
                   </Fragment>
                 );
@@ -641,7 +644,7 @@ export default function LookupScreen() {
             {sheets.map((sheet, index) => (
               <WordSheet
                 key={`${lookupMutation.submittedAt}:${index}:${startingSense}:${alone?.entry ?? ''}`}
-                onLayout={sheets.length > 1 ? event => { sheetPositions.current[index] = event.nativeEvent.layout.y; } : undefined}
+                onLayout={event => { sheetPositions.current[index] = event.nativeEvent.layout.y; }}
                 lookup={sheet}
                 contextEntry={wordTarget?.entry}
                 contextText={wordTarget?.sourceContext}

@@ -249,7 +249,9 @@ it.each([
 it('shows a saved whole-text breakdown with a single row per expression without requesting another analysis', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const text = 'A river bank opposite the bank.';
-  Object.assign(route, {text, language: 'EN', recognized: false, premium: false});
+  Object.assign(route, {text, language: 'EN', recognized: false, premium: false, response: {
+    entry: 'bank', language: 'EN', senses: [{index: 1, headword: 'bank', definition: 'A financial institution'}],
+  }});
   route.resolveWord.mockReset();
   route.translate.mockReset().mockResolvedValue(['Берег річки навпроти банку.']);
   route.translations.mockReset().mockResolvedValue({shore: ['берег', 'узбережжя']});
@@ -261,9 +263,12 @@ it('shows a saved whole-text breakdown with a single row per expression without 
     {headword: 'bank', parts: [[26, 30]], status: 'matched', senseId: 'finance', definition: 'A financial institution'},
   ]}]});
   const client = new QueryClient();
+  const scrollTo = vi.fn();
   let screen!: ReactTestRenderer;
   try {
-    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>); });
+    await act(async () => { screen = create(<QueryClientProvider client={client}><LookupScreen /></QueryClientProvider>, {
+      createNodeMock: element => element.type === 'ScrollView' ? {scrollTo} : null,
+    }); });
     for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 12)); });
     const toggle = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).includes('Hide breakdown'));
     expect(toggle.props.accessibilityState.expanded).toBe(true);
@@ -291,6 +296,17 @@ it('shows a saved whole-text breakdown with a single row per expression without 
     expect(route.translations).toHaveBeenCalledExactlyOnceWith('EN', 'UK', ['shore', 'finance']);
     expect(visible(screen.root)).toContain('Берег річки навпроти банку.');
     expect(route.translate).toHaveBeenCalledExactlyOnceWith('EN', 'UK', [text]);
+    const bank = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).startsWith('bank'));
+    await act(async () => bank.props.onPress());
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });
+    expect(toggle.props.accessibilityState.expanded).toBe(true);
+    expect(visible(screen.root)).toContain('This phrase has no finite verb.');
+    expect(visible(screen.root)).toContain('берег, узбережжя');
+    expect(scrollTo).not.toHaveBeenCalled();
+    screen.root.findByProps({testID: 'word-sheet'}).props.onLayout({nativeEvent: {layout: {y: 800}}});
+    const jump = screen.root.find(node => String(node.type) === 'Pressable' && visible(node).trim() === 'Open dictionary entry · bank');
+    await act(async () => jump.props.onPress());
+    expect(scrollTo).toHaveBeenCalledWith({y: 788, animated: true});
     expect(route.resolveWord).not.toHaveBeenCalled();
   } finally {
     route.cached.mockReset();
