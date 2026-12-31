@@ -125,7 +125,7 @@ export function Sheet({
     : { transform: [{ translateY: closed.value * height.value }] });
 
   return (
-    <Modal transparent animationType="none" visible={mounted} onRequestClose={close}>
+    <Modal supportedOrientations={['portrait', 'landscape']} transparent animationType="none" visible={mounted} onRequestClose={close}>
       <GestureHandlerRootView style={styles.root}>
         <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[styles.scrim, scrim]}>
           <Pressable accessibilityLabel={t('Close')} style={StyleSheet.absoluteFill} onPress={close} />
@@ -139,7 +139,7 @@ export function Sheet({
               { maxHeight },
               travel,
             ]}>
-            <SafeAreaView edges={['bottom']} style={styles.sheet}>
+            <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheet}>
               <GestureDetector gesture={drag}>
                 <View testID="sheet-handle" style={styles.handle}>
                   <View style={styles.grabber} />

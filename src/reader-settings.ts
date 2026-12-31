@@ -13,7 +13,11 @@ export type ReaderFace = 'literata' | 'plex' | 'atkinson';
  * Side by side is dropped below 600pt: two columns of Literata at 19pt do not fit. The mode is a
  * device setting; which companion, if any, a book opens with is remembered per book.
  */
-export type ParallelMode = 'off' | 'on-demand' | 'inline';
+export type ParallelMode = 'off' | 'on-demand' | 'inline' | 'side';
+
+export function visibleParallelMode(mode: ParallelMode, width: number, height: number): ParallelMode {
+  return mode === 'side' && (width < 600 || width <= height) ? 'on-demand' : mode;
+}
 
 export interface ReaderSettings {
   fontSize: number;
@@ -28,10 +32,11 @@ export const readerFaces: { value: ReaderFace; label: string; note?: string }[] 
   { value: 'atkinson', label: 'Atkinson Hyperlegible', note: msg('easier to tell letters apart') },
 ];
 
-/** The two phone modes first; "off" is the device default of opening a book on its own. */
+/** The reading modes first; "off" is the device default of opening a book on its own. */
 export const parallelModes: { value: ParallelMode; label: string; note: string }[] = [
   { value: 'on-demand', label: msg('On demand'), note: msg('Tap a sentence to open its companion under it.') },
   { value: 'inline', label: msg('Inline'), note: msg('Every sentence followed by its companion, in smaller grey.') },
+  { value: 'side', label: msg('Side by side'), note: msg('Two columns in wide landscape. On demand otherwise.') },
   { value: 'off', label: msg('This edition only'), note: msg('No companion on the page.') },
 ];
 
@@ -56,8 +61,8 @@ export function normalizeReaderSettings(value: unknown, defaultTheme: ReaderThem
         ? 'atkinson'
         : 'literata';
   const parallel: ParallelMode =
-    stored.parallel === 'inline'
-      ? 'inline'
+    stored.parallel === 'inline' || stored.parallel === 'side'
+      ? stored.parallel
       : stored.parallel === 'off' || stored.parallel === false
         ? 'off'
         : 'on-demand';

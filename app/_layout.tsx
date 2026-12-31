@@ -92,6 +92,7 @@ function ThemedRootLayout() {
               <NoticeProvider>
                 <Stack
                   screenOptions={{
+                    orientation: 'portrait_up',
                     headerStyle: { backgroundColor: colors.canvas },
                     headerShadowVisible: false,
                     headerTintColor: colors.ink,
@@ -110,7 +111,7 @@ function ThemedRootLayout() {
                   <Stack.Screen name="wanted" options={{ title: t('Wanted') }} />
                   <Stack.Screen
                     name="reader/[bookId]"
-                    options={{ title: t('Reader'), headerBackTitle: t('Library') }}
+                    options={{ orientation: 'default', title: t('Reader'), headerBackTitle: t('Library') }}
                   />
                   <Stack.Screen name="item/new" options={{ title: t('Add a word') }} />
                   <Stack.Screen name="item/[itemId]" options={{ title: '' }} />

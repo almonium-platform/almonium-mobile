@@ -38,6 +38,28 @@ describe('companion choice', () => {
 });
 
 describe('parallel runtime', () => {
+  it('switches the existing paragraph pairs into and out of columns without reloading', () => {
+    const classes = new Set<string>();
+    const document = {
+      body: { classList: {
+        toggle: (name: string, on: boolean) => on ? classes.add(name) : classes.delete(name),
+        remove: (name: string) => classes.delete(name),
+      } },
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    };
+    const page = new EventTarget();
+    const run = (script: string) => new Function('window', 'document', script)(page, document);
+    run(parallelScript('UK', 'side'));
+    expect(classes.has('almonium-side')).toBe(true);
+    run(parallelModeScript('on-demand'));
+    expect(classes.has('almonium-side')).toBe(false);
+    run(parallelModeScript('side'));
+    expect(classes.has('almonium-side')).toBe(true);
+    run('window.__almoniumParallel.dispose()');
+    expect(classes.has('almonium-side')).toBe(false);
+  });
+
   it('is absent without a companion and switches mode in place', () => {
     expect(parallelScript('UK', 'off')).toBe('');
     expect(parallelModeScript('off')).toBe('true;');

@@ -41,7 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: identity.name,
   slug: 'almonium',
   version: '1.0.0',
-  orientation: 'portrait',
+  orientation: 'default',
   icon: identity.icon,
   scheme: identity.scheme,
   userInterfaceStyle: 'automatic',

@@ -52,10 +52,33 @@ describe('reader chapter navigation', () => {
     expect(chapterJumpScript(-1)).toBe('true;');
     expect(chapterJumpScript(2)).toContain('[2]');
   });
+  it('holds the same point in the paragraph when the reader rotates and columns reflow', () => {
+    const listeners: Record<string, () => void> = {};
+    let rect = { top: 100, height: 400 };
+    const block = { isConnected: true, getBoundingClientRect: () => rect };
+    const page = {
+      scrollY: 600, innerWidth: 390, innerHeight: 900,
+      elementFromPoint: () => ({ closest: () => block }),
+      addEventListener: (name: string, fn: () => void) => { listeners[name] = fn; },
+      scrollBy: (_x: number, y: number) => { rect.top -= y; },
+      ReactNativeWebView: { postMessage: () => {} },
+    };
+    const run = (callback: () => void) => callback();
+    new Function('window', 'document', 'setTimeout', 'requestAnimationFrame', positionScript)(page, page, run, run);
+    page.innerWidth = 900;
+    page.innerHeight = 390;
+    rect = { top: -200, height: 100 };
+    listeners.resize();
+    expect(rect.top).toBe(80);
+    rect = { top: 400, height: 240 };
+    listeners['almonium-mode']();
+    expect(rect.top).toBe(10);
+  });
   it('recognizes a chapter aligned below a tall toolbar after a language switch', () => {
     const positions: number[] = [];
     const page = {
       scrollY: 800,
+      elementFromPoint: () => null,
       __almoniumChapters: [-600, 165.4, 1200].map(top => ({ getBoundingClientRect: () => ({ top }) })),
       getComputedStyle: () => ({ scrollMarginTop: '165px' }),
       addEventListener: () => {},

@@ -9,7 +9,8 @@ import type { ParallelMode } from './reader-settings';
  * group under it (the tint), and in On demand the group's companion sentences open in a block
  * right after it, splitting the paragraph there; the tap on the same group, or elsewhere, closes
  * it. Inline puts every group's companion after it in the same flow, smaller and grey, and a tap
- * tints both halves. Where a paragraph has no groups the whole paragraph is the unit.
+ * tints both halves. Side by side keeps each pair intact in a two-column grid.
+ * Where a paragraph has no groups the whole paragraph is the unit.
  *
  * The runtime stays on `window.__almoniumParallel` so a mode change never reloads the page.
  */
@@ -19,7 +20,7 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
     (function () {
       var fluent = ${JSON.stringify(fluent.toUpperCase())};
       var reduceMotion = ${reduceMotion ? 'true' : 'false'};
-      var mode = ${JSON.stringify(mode)};
+      var mode;
       var BLOCKS = 'p, h1, h2, h3, h4, blockquote, div.poem';
       var units = [];
       var state = { key: null, lit: [], demand: null };
@@ -86,6 +87,9 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
       }
 
       function litNodes(hit) {
+        if (mode === 'side') {
+          return hit.id ? primarySpans(hit.id).concat(secondarySpans(hit.unit, hit.id)) : [hit.unit.primary, hit.unit.secondary];
+        }
         if (hit.id) return primarySpans(hit.id).concat(mode === 'inline' ? companionSpans(hit.id) : []);
         var nodes = [hit.unit.primary];
         var next = hit.unit.block.nextElementSibling;
@@ -213,11 +217,13 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
       }
 
       function setMode(next) {
-        if (next !== 'inline' && next !== 'on-demand') return;
+        if (next === mode || (next !== 'inline' && next !== 'on-demand' && next !== 'side')) return;
         clear();
-        clearInline();
+        if (mode === 'inline') clearInline();
         mode = next;
+        document.body.classList.toggle('almonium-side', mode === 'side');
         if (mode === 'inline') layoutInline();
+        window.dispatchEvent(new Event('almonium-mode'));
       }
 
       const events = new AbortController();
@@ -237,8 +243,15 @@ export function parallelScript(fluent: string, mode: ParallelMode, reduceMotion 
       });
       listen('keydown', function (event) { if (event.key === 'Escape') clear(); });
 
-      if (mode === 'inline') layoutInline();
-      window.__almoniumParallel = { setMode: setMode, clear: clear, dispose: () => { events.abort(); window.__almoniumParallel = undefined; } };
+      setMode(${JSON.stringify(mode)});
+      window.__almoniumParallel = {
+        setMode: setMode, clear: clear,
+        dispose: function () {
+          events.abort();
+          document.body.classList.remove('almonium-side');
+          window.__almoniumParallel = undefined;
+        }
+      };
     })();
   `;
 }

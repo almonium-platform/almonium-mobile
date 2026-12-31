@@ -144,8 +144,32 @@ export function chapterNumber(chapter: ReaderChapter) {
 export const positionScript = `
   (function () {
     var lastChapter = -2, lastShown = true, anchorY = window.scrollY, ticking = false;
+    // Rotation and a companion change can reflow the book in either order. Keep the same
+    // paragraph at the reading line through both, even when its height changes.
+    var place;
+    function restorePlace() {
+      if (place && place.block.isConnected) {
+        var rect = place.block.getBoundingClientRect();
+        window.__almoniumScrollReset = true;
+        window.scrollBy(0, rect.top + rect.height * place.fraction - window.innerHeight / 3);
+      }
+      schedule();
+    }
+    window.addEventListener('resize', restorePlace);
+    window.addEventListener('almonium-mode', restorePlace);
     function measure() {
       ticking = false;
+      var lineY = window.innerHeight / 3;
+      // The reading line can fall in the margin between paragraphs.
+      function blockAt(y) {
+        return document.elementFromPoint(window.innerWidth / 3, y)?.closest('p, h2, h3, blockquote, div.poem');
+      }
+      var block = blockAt(lineY) || blockAt(lineY + 32);
+      place = null;
+      if (block && window.scrollY > 0) {
+        var rect = block.getBoundingClientRect();
+        if (rect.height) place = {block: block, fraction: (lineY - rect.top) / rect.height};
+      }
       var y = window.scrollY;
       var nodes = window.__almoniumChapters || [];
       // A jump aligns the heading to its scroll margin below the floating reader controls.

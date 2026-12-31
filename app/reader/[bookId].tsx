@@ -7,6 +7,7 @@ import { Connections } from '@/components/book-connections';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { StatusBar } from 'expo-status-bar';
 import { getLocales } from 'expo-localization';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,9 +21,10 @@ import {
   Share,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { ReaderWordHeading } from '@/components/reader-word-heading';
@@ -79,6 +81,7 @@ import {
   defaultReaderSettings,
   loadReaderSettings,
   parallelModes,
+  visibleParallelMode,
   readerFaces,
   saveReaderSettings,
   type ReaderSettings,
@@ -160,8 +163,9 @@ const selectionScript = `
       let node = tapped || range.startContainer;
       if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
       // A word in companion text is looked up in the companion's language; the context is one edition's text only.
-      const companion = Boolean(node && node.closest && node.closest('.almonium-companion, .almonium-companion-paragraph, .almonium-demand'));
-      const paragraph = node && node.closest ? node.closest(companion ? '.almonium-companion, .almonium-companion-paragraph, .almonium-demand' : 'p, h2, h3, li, blockquote') : null;
+      const secondary = node?.closest?.('.almonium-secondary, .almonium-companion, .almonium-companion-paragraph, .almonium-demand');
+      const companion = Boolean(secondary);
+      const paragraph = secondary || node?.closest?.('p, h2, h3, li, blockquote');
       let context = text;
       let offset;
       if (paragraph && paragraph.contains(range.startContainer)) {
@@ -220,7 +224,7 @@ const selectionScript = `
   })();
 `;
 
-function appearanceScript(settings: ReaderSettings, fontCss: string, progress: number) {
+function appearanceScript(settings: Omit<ReaderSettings, 'parallel'>, fontCss: string, progress: number) {
   const night = settings.theme === 'night';
   const background = night ? darkColors.canvas : lightColors.canvas;
   const foreground = night ? darkColors.ink : lightColors.ink;
@@ -261,6 +265,12 @@ function appearanceScript(settings: ReaderSettings, fontCss: string, progress: n
         a { color: ${lightColors.primary} !important; }
         /* Alignment is invisible until asked for: sentence spans have no paint at rest. */
         .almonium-secondary { display: none !important; }
+        body.almonium-side { max-width: 1100px !important; }
+        .almonium-side [data-almonium-block] > .seg-pair {
+          display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px;
+          align-items: start; overflow-wrap: anywhere;
+        }
+        .almonium-side .seg-pair > .almonium-secondary { display: block !important; color: ${companion}; }
         .aligned-sentence, .segment, .almonium-companion { background: none; outline: none !important; -webkit-tap-highlight-color: transparent; }
         .almonium-lit, .almonium-piece { background: ${tint}; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; padding: 1px 0; }
         .almonium-selected { border-bottom: 2px solid ${accent}; }
@@ -527,7 +537,10 @@ export default function ReaderScreen() {
     : chooseCompanion(variants, bookId, requestedCompanion, profile?.fluentLangs ?? []);
   const parallelLanguage = companion?.language;
   const wantsParallel = settings.parallel !== 'off' && Boolean(companion?.editionSlug && primarySlug);
-  const parallelMode = parallelModes.find(mode => mode.value === settings.parallel);
+  const { width, height } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const visibleMode = visibleParallelMode(settings.parallel, width, height);
+  const parallelMode = parallelModes.find(mode => mode.value === visibleMode);
   const canStudyCompanion = guest || profile?.learners.some(learner => learner.active && learner.language === companion?.language);
   const parallelQuery = useQuery({
     queryKey: ['book-parallel-edition', primarySlug, companion?.editionSlug],
@@ -650,8 +663,8 @@ export default function ReaderScreen() {
 
   // A mode change is applied on the page; only a different companion reloads it.
   useEffect(() => {
-    webView.current?.injectJavaScript(parallelModeScript(settings.parallel));
-  }, [settings.parallel]);
+    webView.current?.injectJavaScript(parallelModeScript(visibleMode));
+  }, [visibleMode]);
 
   // The pieces of a tapped expression stay lit while its sheet is open.
   useEffect(() => {
@@ -733,14 +746,18 @@ export default function ReaderScreen() {
     void saveReaderSettings(settings);
   }, [settings, settingsLoaded]);
 
+  const { face, fontSize, theme } = settings;
   useEffect(() => {
-    webView.current?.injectJavaScript(appearanceScript(settings, fontCss, progressRef.current));
-  }, [fontCss, settings]);
+    webView.current?.injectJavaScript(appearanceScript({ face, fontSize, theme }, fontCss, progressRef.current));
+  }, [face, fontCss, fontSize, theme]);
 
   useEffect(() => {
-    insets.current = { top: topHeight, bottom: bottomHeight };
-    webView.current?.injectJavaScript(layoutScript(topHeight, bottomHeight));
-  }, [topHeight, bottomHeight]);
+    // The page already clears the system bars. Only reserve the controls that overlap it.
+    const top = Math.max(0, topHeight - safe.top);
+    const bottom = Math.max(0, bottomHeight - safe.bottom);
+    insets.current = { top, bottom };
+    webView.current?.injectJavaScript(layoutScript(top, bottom));
+  }, [topHeight, bottomHeight, safe.top, safe.bottom]);
 
   const showChrome = useCallback((shown: boolean) => {
     if (chromeState.current === shown) return;
@@ -1295,7 +1312,7 @@ export default function ReaderScreen() {
   }
 
   const content = parallelActive ? parallelQuery.data : textQuery.data;
-  const prepare = (parallelActive && parallelLanguage ? parallelScript(parallelLanguage, settings.parallel, reduceMotion) : '')
+  const prepare = (parallelActive && parallelLanguage ? parallelScript(parallelLanguage, visibleMode, reduceMotion) : '')
     + chapterDiscoveryScript
     + (paragraphSource ? paragraphControls(paragraphSource.cefrLevel || '↔', primaryEdition?.cefrLevel || '↔',
       t('Show original paragraph'), t('Show adapted paragraph')) : '');
@@ -1449,7 +1466,8 @@ export default function ReaderScreen() {
   );
 
   return (
-    <View style={[styles.container, night && styles.containerNight]}>
+    <SafeAreaView style={[styles.container, night && styles.containerNight]}>
+      <StatusBar style={night ? 'light' : 'dark'} />
       <Stack.Screen options={{ headerShown: false }} />
       {unavailable && <UnavailableInCountry guest={guest} />}
       {loading && !unavailable && !error && (
@@ -1483,7 +1501,7 @@ export default function ReaderScreen() {
             injectedJavaScript={`${appearanceScript(settings, fontCss, progress)}${layoutScript(insets.current.top, insets.current.bottom)}${prepare}${positionScript}${baseProgressScript}${selectionScript}${glossScript}true;`}
             onLoad={openReader}
             onLoadStart={() => { setHighlight(null); setChapters([]); setChaptersReady(false); setCurrentChapter(-1); setEndChapter(null); endOnScreen.current = null; injectedEnds.current.clear(); showChrome(true); }}
-            onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom))}
+            onLoadEnd={() => webView.current?.injectJavaScript(layoutScript(insets.current.top, insets.current.bottom) + parallelModeScript(visibleMode))}
             onMessage={onMessage}
             onShouldStartLoadWithRequest={(request) => {
               if (request.url.startsWith('about:blank')) return true;
@@ -1496,15 +1514,15 @@ export default function ReaderScreen() {
           {/* The chrome floats over the page and leaves on a scroll down; the text is the surface. */}
           <Animated.View
             onLayout={event => setTopHeight(event.nativeEvent.layout.height)}
-            style={[styles.topChrome, { transform: [{ translateY: topTravel }] }]}>
+            style={[styles.topChrome, { left: safe.left, right: safe.right, transform: [{ translateY: topTravel }] }]}>
             {guest ? (
               <GuestHeader onBack={() => router.back()} night={night}
                 onSignIn={() => askAccount({ kind: 'signin' })}>
                 {parallelActive && companion && (
                   <View style={styles.provenanceRow}>
-                    <Text numberOfLines={1} style={styles.provenance}>{editionCode(primaryEdition) || sourceLanguage} ↔ {editionCode(companion)}</Text>
+                    <Text numberOfLines={1} style={[styles.provenance, night && { color: darkColors.muted }]}>{editionCode(primaryEdition) || sourceLanguage} ↔ {editionCode(companion)}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('Change companion mode')} onPress={() => setCompanionVisible(true)} hitSlop={8} style={styles.modeLink}>
-                      <Text style={styles.modeLinkText}>{parallelMode ? t(parallelMode.label) : ''}</Text>
+                      <Text style={[styles.modeLinkText, night && { color: darkColors.primary }]}>{parallelMode ? t(parallelMode.label) : ''}</Text>
                     </Pressable>
                   </View>
                 )}
@@ -1519,9 +1537,9 @@ export default function ReaderScreen() {
                 {parallelActive && companion ? (
                   // With a companion open the line is provenance: the codes either side of the arrow, and the mode.
                   <View style={styles.provenanceRow}>
-                    <Text numberOfLines={1} style={styles.provenance}>{editionCode(primaryEdition) || sourceLanguage} ↔ {editionCode(companion)}</Text>
+                    <Text numberOfLines={1} style={[styles.provenance, night && { color: darkColors.muted }]}>{editionCode(primaryEdition) || sourceLanguage} ↔ {editionCode(companion)}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('Change companion mode')} onPress={() => setCompanionVisible(true)} hitSlop={8} style={styles.modeLink}>
-                      <Text style={styles.modeLinkText}>{parallelMode ? t(parallelMode.label) : ''}</Text>
+                      <Text style={[styles.modeLinkText, night && { color: darkColors.primary }]}>{parallelMode ? t(parallelMode.label) : ''}</Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -1545,7 +1563,7 @@ export default function ReaderScreen() {
           </Animated.View>
           <Animated.View
             onLayout={event => setBottomHeight(event.nativeEvent.layout.height)}
-            style={[styles.bottomChrome, { transform: [{ translateY: highlight ? 0 : bottomTravel }] }]}>
+            style={[styles.bottomChrome, { left: safe.left, right: safe.right, transform: [{ translateY: highlight ? 0 : bottomTravel }] }]}>
             {highlight ? (
               <SafeAreaView edges={['bottom']} style={[styles.readerBar, night && styles.toolbarNight]}>
                 {highlight.word && <ChromePill icon="book-outline" label={t('Look up')} night={night} active={false}
@@ -1993,7 +2011,7 @@ export default function ReaderScreen() {
 
       <PaywallModal context={paywallContext ?? 'general'} visible={Boolean(paywallContext)} onClose={() => setPaywallContext(null)} />
       <AuthSheet reason={auth} onClose={() => { afterAuth.current = null; setAuth(null); }} onSignedIn={() => undefined} />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -2014,9 +2032,22 @@ function ChromePill({ icon, label, active, night, onPress, compact }: {
   );
 }
 
-/** The mode row's ink-and-grey drawing: a companion line under a sentence, or a paragraph of alternating weights. */
+/** A miniature of the selected reading layout. */
 function ModeDiagram({ mode }: { mode: ReaderSettings['parallel'] }) {
   const styles = useStyles();
+  if (mode === 'side') {
+    return (
+      <View style={[styles.diagram, { flexDirection: 'row' }]}>
+        {[styles.barInk, styles.bar].map((color, index) => (
+          <View key={index} style={{ flex: 1, gap: 4 }}>
+            <View style={[styles.bar, color]} />
+            <View style={[styles.bar, color]} />
+            <View style={[styles.bar, color, { width: '70%' }]} />
+          </View>
+        ))}
+      </View>
+    );
+  }
   if (mode === 'inline') {
     return (
       <View style={styles.diagram}>
@@ -2053,8 +2084,8 @@ const useStyles = createThemedStyles((colors, isDark) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32, backgroundColor: colors.canvas },
   status: { color: colors.muted, fontSize: 15, textAlign: 'center' },
   errorTitle: { color: colors.ink, fontSize: 20, fontWeight: '600', textAlign: 'center' },
-  topChrome: { position: 'absolute', top: 0, left: 0, right: 0 },
-  bottomChrome: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  topChrome: { position: 'absolute', top: 0 },
+  bottomChrome: { position: 'absolute', bottom: 0 },
   readerHeader: { backgroundColor: colors.canvas },
   readerBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, backgroundColor: colors.canvas, borderTopWidth: 1, borderTopColor: colors.line },
   barSpacer: { flex: 1 },
